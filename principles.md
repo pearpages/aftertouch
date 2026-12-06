@@ -25,7 +25,7 @@ match report and the same state hash, bit for bit.
 ([ADR-0003](docs/adr/0003-stack-canvas-deterministic-engine.md),
 [ADR-0007](docs/adr/0007-deterministic-floats.md),
 [ADR-0008](docs/adr/0008-simulate-with-engine.md)).
-*Check:* `pnpm typecheck` (the engine's tsconfig has no DOM); ESLint bans and a replay test to come ([#2](https://github.com/pearpages/aftertouch/issues/2), [#3](https://github.com/pearpages/aftertouch/issues/3)).
+*Check:* `pnpm typecheck` (the engine's tsconfig has no DOM); the determinism tests in `packages/engine/src/pipeline/step.test.ts`; ESLint bans and a full replay test to come ([#2](https://github.com/pearpages/aftertouch/issues/2), [#3](https://github.com/pearpages/aftertouch/issues/3)).
 
 **P3. The manager decides the teams; the game never adds its own difficulty.** Who plays,
 the formation, the tactic and every attribute come from the match sheet. There is no
@@ -39,7 +39,7 @@ attribute is written there first, then coded. In code, only the engine's attribu
 reads raw attributes; everything else reads the `PlayerParams` it derives.
 *Why:* it is the contract with the manager's attribute model; tuning it in code alone, or
 reading attributes in scattered places, makes the two drift.
-*Check:* No script: no code yet; an ESLint import rule to come ([#2](https://github.com/pearpages/aftertouch/issues/2)).
+*Check:* `tests/engine-attributes.test.ts`; an ESLint import rule to come ([#2](https://github.com/pearpages/aftertouch/issues/2)).
 
 ## Contract
 

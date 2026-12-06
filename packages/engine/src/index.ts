@@ -1,2 +1,15 @@
-// The package's public API. Empty until its first slice lands (see issue #9).
-export {}
+// The engine's facade: the only door the client uses (ADR-0010).
+export { createMatch } from './model/create-match.ts'
+export { step } from './pipeline/step.ts'
+export { hashState } from './model/hash.ts'
+export { ANGLES, type BinaryAngle } from './math/angle.ts'
+export {
+  PITCH_LENGTH_M,
+  PITCH_WIDTH_M,
+  PITCH_HALF_LENGTH_M,
+  PITCH_HALF_WIDTH_M,
+} from './model/pitch.ts'
+export { TICKS_PER_SECOND } from './model/time.ts'
+export type { Command } from './model/command.ts'
+export type { MatchState, Ball, PlayerBody } from './model/state.ts'
+export type { PlayerParams } from './model/attributes.ts'
