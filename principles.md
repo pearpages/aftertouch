@@ -25,7 +25,7 @@ match report and the same state hash, bit for bit.
 ([ADR-0003](docs/adr/0003-stack-canvas-deterministic-engine.md),
 [ADR-0007](docs/adr/0007-deterministic-floats.md),
 [ADR-0008](docs/adr/0008-simulate-with-engine.md)).
-*Check:* `pnpm typecheck` (the engine's tsconfig has no DOM); the determinism tests in `packages/engine/src/pipeline/step.test.ts`; ESLint bans and a full replay test to come ([#2](https://github.com/pearpages/aftertouch/issues/2), [#3](https://github.com/pearpages/aftertouch/issues/3)).
+*Check:* `pnpm typecheck` (no DOM in the engine); `pnpm lint` bans inexact `Math`, `Math.random`, `Date` and `performance` there; the determinism tests in `packages/engine/src/pipeline/step.test.ts`; a full replay test to come ([#3](https://github.com/pearpages/aftertouch/issues/3)).
 
 **P3. The manager decides the teams; the game never adds its own difficulty.** Who plays,
 the formation, the tactic and every attribute come from the match sheet. There is no
@@ -39,7 +39,7 @@ attribute is written there first, then coded. In code, only the engine's attribu
 reads raw attributes; everything else reads the `PlayerParams` it derives.
 *Why:* it is the contract with the manager's attribute model; tuning it in code alone, or
 reading attributes in scattered places, makes the two drift.
-*Check:* `tests/engine-attributes.test.ts`; an ESLint import rule to come ([#2](https://github.com/pearpages/aftertouch/issues/2)).
+*Check:* `pnpm lint` (no `.attributes` or `Attributes` outside model/attributes.ts); `tests/engine-attributes.test.ts`.
 
 ## Contract
 
@@ -57,14 +57,14 @@ or skips a step; `contract` imports nothing. The client reads engine state and s
 it never writes state.
 *Why:* keeps the engine headless and the contract light enough for Futbol Manager to import
 alone ([ADR-0004](docs/adr/0004-manager-integration-contract.md)).
-*Check:* No script: no code yet; ESLint `no-restricted-imports` to come ([#2](https://github.com/pearpages/aftertouch/issues/2)).
+*Check:* `pnpm lint` (`no-restricted-imports`) and pnpm's strict `node_modules`.
 
 **P8. Engine systems never import each other.** Physics, referee, clock, ai, fatigue and
 events use only the model and math layers, and talk through the state and the event log.
 Imports inside the engine go only downward: math → model → systems → pipeline → facade.
 *Why:* keeps each system deep and changeable on its own
 ([ADR-0010](docs/adr/0010-layered-deep-modules.md)).
-*Check:* No script: no code yet; ESLint `no-restricted-imports` per folder to come ([#2](https://github.com/pearpages/aftertouch/issues/2)).
+*Check:* `pnpm lint` (`no-restricted-imports` per engine folder).
 
 ## Engine code
 
@@ -77,7 +77,7 @@ carries its unit wherever it could be misread (`reachM`, `delayTicks`).
 **P10. `engine` and `contract` hold plain data and free functions: no classes.**
 *Why:* the state must stay serialisable, clonable and hashable
 ([ADR-0010](docs/adr/0010-layered-deep-modules.md)).
-*Check:* No script: no code yet; an ESLint `ClassDeclaration` ban to come ([#2](https://github.com/pearpages/aftertouch/issues/2)).
+*Check:* `pnpm lint` (`no-restricted-syntax`).
 
 **P11. Nothing allocates inside `step`.** No object or array literals, no `map`/`filter`/
 spread in the tick path; write into preallocated buffers.
