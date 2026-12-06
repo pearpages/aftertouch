@@ -26,7 +26,7 @@ the additions are for a 60 Hz physics engine. Why the engine is shaped this way:
 | Types | `PascalCase` | `MatchState`, `PlayerParams` |
 | Functions, variables | `camelCase` | `advance`, `nearestToBall` |
 | Tuning constants | `SCREAMING_SNAKE` | `BALL_FRICTION_PER_TICK` |
-| Test builders | `aThing()` | `aSheet().withHome(team)` |
+| Test builders | `aThing(overrides)` | `aSheet({ home: aTeam({ tactic: 80 }) })` |
 
 - **Units in the engine** are metres, ticks and binary angles (0–1023, P9). A name carries its
   unit wherever it could be misread: `reachM`, `delayTicks`, `speedMPerTick`, `headingAngle`.
@@ -79,7 +79,7 @@ types). A tuning constant always says why it has its value.
 - One shot: `pnpm test -- --run`, never watch mode.
 - A test's name states a behaviour (`a ball out over the touchline gives a throw-in to the
   other side`), not a function name.
-- Build inputs with builders (`aSheet()`, `aPlayer().withPace(90)`), not long copied JSON.
+- Build inputs with builders (`aSheet()`, `aPlayer({ position: 'GK' })`, from `@aftertouch/contract/testing`), not long copied JSON.
 - Pure decisions get plain unit tests; whole matches get replay tests (same state hash, same
   report) and harnesses (distribution bands).
 

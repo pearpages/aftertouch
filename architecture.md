@@ -34,7 +34,7 @@ direction.
 
 | Package | Owns | Constraint |
 |---|---|---|
-| contract | The match sheet and match report types, their version and validation | No dependencies |
+| contract | The match sheet and match report types, their version, `validateSheet`, and builders for tests (`@aftertouch/contract/testing`) | No dependencies |
 | engine | Simulation, rules, AI, clock, the event log and the report | Its tsconfig has no DOM lib, so it cannot touch the browser |
 | client | Game loop, renderer, camera, input, menus, sound, i18n | Reads engine state; never writes it |
 | demo | The standalone friendlies site | Mounts the client with two sample sheets |

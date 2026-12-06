@@ -48,7 +48,7 @@ the version in `docs/match-contract.md`, and the engine refuses a sheet whose ve
 not support.
 *Why:* Futbol Manager depends on it and saves careers across versions
 ([ADR-0004](docs/adr/0004-manager-integration-contract.md)).
-*Check:* No script: no code yet; a contract test to come ([#4](https://github.com/pearpages/aftertouch/issues/4)).
+*Check:* `packages/contract/src/validate-sheet.test.ts`.
 
 ## Structure
 
