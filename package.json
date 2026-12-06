@@ -1,0 +1,40 @@
+{
+  "name": "aftertouch",
+  "version": "0.0.0",
+  "description": "An original 90s-style top-down football action game for the browser, and the match engine for Futbol Manager.",
+  "homepage": "https://aftertouch.pearpages.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pearpages/aftertouch.git"
+  },
+  "bugs": {
+    "url": "https://github.com/pearpages/aftertouch/issues"
+  },
+  "author": "pearpages",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "packageManager": "pnpm@11.15.0",
+  "engines": {
+    "node": ">=24.16.0"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @aftertouch/demo dev",
+    "build": "pnpm -r build",
+    "test": "vitest",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit -p tsconfig.json && pnpm -r --parallel exec tsc --noEmit",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "26.2.0",
+    "eslint": "10.8.1",
+    "prettier": "3.9.6",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.67.0",
+    "vite": "8.2.1",
+    "vitest": "4.1.11"
+  }
+}

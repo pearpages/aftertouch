@@ -16,13 +16,22 @@ are borrowed.
 
 ## Install
 
-Not runnable yet. It will use [mise](https://mise.jdx.dev) to pin Node and pnpm, the same way
-Futbol Manager does.
+Requires [mise](https://mise.jdx.dev), which pins Node and pnpm.
+
+```sh
+mise trust && mise install && pnpm install
+```
 
 ## Usage
 
-Not runnable yet. The plan: a standalone demo at <https://aftertouch.pearpages.com> for
-friendlies, keyboard and gamepad on the desktop, and a package that Futbol Manager embeds.
+```sh
+pnpm dev               # the demo on a local dev server (an empty pitch for now)
+pnpm test -- --run     # every test, once
+pnpm build             # the demo into packages/demo/dist
+```
+
+The plan: a standalone demo at <https://aftertouch.pearpages.com> for friendlies, keyboard and
+gamepad on the desktop, and a package that Futbol Manager embeds.
 
 ## Documentation
 

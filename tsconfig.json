@@ -1,0 +1,9 @@
+{
+  // Type-checks the repo's own config and the repo-level tests. Each package has its own.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "types": ["node"]
+  },
+  "include": ["*.ts", "*.js", "tests"]
+}

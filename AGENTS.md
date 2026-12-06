@@ -43,9 +43,12 @@ Knowledge standard: craft v4 (`/craft:scaffold check` upgrades it)
 
 ## Development commands
 
-None yet: there is no `package.json`. When the workspace lands, list here the dev server, the
-one-shot test run (`pnpm test -- --run`, never watch mode), lint, type check, build and the
-headless match simulator.
+Setup once: `mise trust && mise install && pnpm install`.
+
+- `pnpm dev`: the demo on a local dev server
+- `pnpm test -- --run`: every package's tests, once (never plain `pnpm test`: watch mode)
+- `pnpm lint`, `pnpm typecheck`, `pnpm format:check`
+- `pnpm build`: the demo into `packages/demo/dist`
 
 ## Pitfalls that have bitten before
 

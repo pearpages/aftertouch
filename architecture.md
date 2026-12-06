@@ -164,12 +164,18 @@ automatically to the one nearest the ball, with a button to switch by hand when 
 
 ## Build, test, deploy
 
-Not set up yet. The plan: Vite builds the demo to static files for GitHub Pages, and the
-packages for Futbol Manager to consume; CI runs lint, type check and tests on every push.
+A pnpm workspace of four packages under `packages/`, with Node and pnpm pinned in `mise.toml`.
+Versions are decided only in [docs/stack.md](docs/stack.md). Every package is consumed from
+source: nothing is compiled, `noEmit` is on and relative imports carry `.ts`. `pnpm build`
+runs Vite on the demo only, into static files for GitHub Pages; packaging the library for
+Futbol Manager comes with the integration (#28). `contract` and `engine` have no DOM lib in
+their tsconfig (P2). Prettier formats code, not Markdown: prose is wrapped by hand. CI is #7.
 
 ### How it's tested
 
-No tests yet. The plan: unit tests per engine module (ball physics, the referee's state
+Vitest, with one named project per package plus `workspace` (repo-level tests in `tests/`,
+such as the check that `contract` and `engine` have no runtime dependencies). Tests sit next
+to the code. The plan from here: unit tests per engine module (ball physics, the referee's state
 machine, clock and stoppage time); replay tests where a recorded match must always give the
 same state hash and the same match report; harness tests that
 simulate many AI-vs-AI matches headless and assert distribution bands (goals per match,

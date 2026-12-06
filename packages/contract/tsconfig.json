@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // No "DOM" (P2): `document`, `fetch` and `performance` are type errors here.
+    "lib": ["ES2023"],
+    "types": []
+  },
+  "include": ["src"]
+}
