@@ -1,0 +1,41 @@
+# Decisions
+
+Architecture Decision Records for Aftertouch. Each ADR in `docs/adr/` records one choice, its
+context and its trade-off. The rules that follow from them are in
+[principles.md](principles.md).
+
+New ADR: copy the format below, take the next number, and add a line here. An accepted ADR
+is not edited; reversing it means a new ADR whose status says `Supersedes NNNN`, and the old
+one's status becomes `Superseded by NNNN`. ADRs are proposed to the user before they are
+accepted.
+
+| # | Decision | Status | Date |
+|---|---|---|---|
+| [0001](docs/adr/0001-project-knowledge-files.md) | Project knowledge lives in principles, architecture, decisions and security; work in GitHub Issues | Accepted | 2026-12-06 |
+| [0002](docs/adr/0002-original-game-genre-mechanics.md) | An original game with the genre's mechanics, not a copy of Goal! | Accepted | 2026-12-06 |
+| [0003](docs/adr/0003-stack-canvas-deterministic-engine.md) | TypeScript, Canvas 2D, no engine; a pure deterministic engine at 60 Hz | Accepted | 2026-12-06 |
+| [0004](docs/adr/0004-manager-integration-contract.md) | Own repo; Futbol Manager embeds a package through a versioned match sheet and report | Accepted | 2026-12-06 |
+| [0005](docs/adr/0005-attributes-and-tactics-drive-play.md) | Attributes and tactics drive play; no difficulty selector | Accepted | 2026-12-06 |
+| [0006](docs/adr/0006-match-length-and-first-release-scope.md) | Halves of 2–4 minutes, 3 + 3 by default; first-release rules and controls | Accepted | 2026-12-06 |
+| [0007](docs/adr/0007-deterministic-floats.md) | Deterministic floats, with transcendental `Math` banned in the engine | Accepted | 2026-12-06 |
+| [0008](docs/adr/0008-simulate-with-engine.md) | A simulated match runs on the engine, not on the manager's Poisson resolver | Accepted | 2026-12-06 |
+| [0009](docs/adr/0009-canvas-menus.md) | In-match menus are drawn on the canvas, not in HTML or React | Accepted | 2026-12-06 |
+| [0010](docs/adr/0010-layered-deep-modules.md) | A layered engine of deep, segregated systems; functional at the edge, imperative in the hot loop | Accepted | 2026-12-06 |
+
+## Format
+
+```md
+# NNNN. Title
+
+- **Date:** YYYY-MM-DD
+- **Status:** Proposed | Accepted | Superseded by NNNN
+
+## Context
+What forces the choice.
+
+## Decision
+What we do.
+
+## Consequences
+What gets better (+) and what it costs (−).
+```

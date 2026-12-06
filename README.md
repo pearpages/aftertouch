@@ -1,0 +1,45 @@
+# Aftertouch
+
+A fast, top-down football action game for the browser, in the spirit of the early-90s
+Amiga and PC football games: the ball runs loose off your feet, and you bend it after the
+kick.
+
+It is also the match engine for [Futbol Manager](https://futbol.pearpages.com): the manager
+hands Aftertouch a match sheet (its eleven, its tactic and every player's attributes), you play
+the match, and the result goes back to the manager as a full match report. A match is two
+halves of 2, 3 or 4 minutes (3 + 3 by default), plus stoppage time.
+
+Aftertouch is an original game. Its name, art and sound are its own; only the genre's mechanics
+are borrowed.
+
+**Status:** designed, not built yet. Open work is in [GitHub Issues](https://github.com/pearpages/aftertouch/issues).
+
+## Install
+
+Not runnable yet. It will use [mise](https://mise.jdx.dev) to pin Node and pnpm, the same way
+Futbol Manager does.
+
+## Usage
+
+Not runnable yet. The plan: a standalone demo at <https://aftertouch.pearpages.com> for
+friendlies, keyboard and gamepad on the desktop, and a package that Futbol Manager embeds.
+
+## Documentation
+
+- [architecture.md](architecture.md): how the game is put together
+- [docs/match-contract.md](docs/match-contract.md): the match sheet in, the match report out
+- [docs/attribute-mapping.md](docs/attribute-mapping.md): how the manager's attributes become
+  physics and AI
+- [decisions.md](decisions.md): why things are the way they are
+
+Contributors and agents start at [AGENTS.md](AGENTS.md).
+
+## Contributing
+
+This is a personal project and it doesn't take contributions. To report a security problem,
+see [security.md](security.md).
+
+## License
+
+Proprietary, all rights reserved. The source is published for viewing only. See
+[LICENSE](LICENSE).

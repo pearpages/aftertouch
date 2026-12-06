@@ -1,0 +1,32 @@
+# Attribute mapping
+
+**Status:** draft. Which parameters each attribute drives is agreed; the curves are not.
+
+How the eight attributes of Futbol Manager's attribute model become physics and AI in
+Aftertouch. Attributes are used as given (1–99, a first-division squad sits at about 45–99),
+with no rescaling. Curves are tuned so a 62 against a 93 is felt without deciding a match on
+its own. A new use of an attribute is written here first ([P4](../principles.md)). Why:
+[ADR-0005](adr/0005-attributes-and-tactics-drive-play.md).
+
+| Attribute | Drives |
+|---|---|
+| pace | Acceleration and top speed |
+| dribbling | How far the ball runs ahead when dribbling, and turning radius |
+| passing | Angle and power error on passes and crosses (the engine adds the noise) |
+| finishing | Angle error and power on shots |
+| tackling | Tackle reach and success, and a lower foul risk |
+| heading | Reach and accuracy on aerial balls |
+| keeping | Keeper reflexes, diving reach, and catching against parrying |
+| stamina | How fast a player tires in the match; tiredness lowers pace and adds error |
+
+## Tactic
+
+- **Formation:** each player's base position, which shifts with the ball.
+- **Slider (0–100):** moves the whole block (0 = low block, 100 = all-out attack), and sets
+  how direct the AI's passing is and how hard it presses. Same meaning as in the manager:
+  a split between attack and defence, plus tempo.
+
+## Open
+
+- The curve for each attribute, and the harness bands that check it against the manager's
+  model (follow-up issue).

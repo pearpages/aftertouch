@@ -1,0 +1,177 @@
+# Architecture
+
+How Aftertouch is built. It explains *how* things work. The rules that follow from it are in
+[principles.md](principles.md), the reasons for each choice in
+[decisions.md](decisions.md), the security surface in [security.md](security.md), and open
+work in [GitHub Issues](https://github.com/pearpages/aftertouch/issues). When code and this file
+disagree, the code is right and this file is a bug.
+
+**Status:** designed, no code yet. This file describes the agreed design; each section
+becomes a description of the code as it lands.
+
+## Shape
+
+A browser game in TypeScript, drawn on a Canvas 2D with no game engine, built with Vite into
+static files. It ships two ways:
+
+- a **standalone demo** served from GitHub Pages at `aftertouch.pearpages.com`, for
+  friendlies between two sample teams;
+- a **package** that Futbol Manager imports: a pure engine plus a mountable player that takes
+  a match sheet and resolves to a match report.
+
+No backend. The toolchain mirrors Futbol Manager's: mise pins Node and pnpm, a pnpm workspace,
+Vitest.
+
+## Modules
+
+The core idea: **the engine is a pure function, `step(state, commands)`, that advances one
+tick.** Everything around it (the human, the AI, the screen, the sound, the report) either
+sends it commands or reads its state.
+
+Planned workspace packages. Imports flow only `demo → client → engine → contract`; Futbol
+Manager imports `client` and `contract`. An ESLint `no-restricted-imports` rule enforces the
+direction.
+
+| Package | Owns | Constraint |
+|---|---|---|
+| contract | The match sheet and match report types, their version and validation | No dependencies |
+| engine | Simulation, rules, AI, clock, the event log and the report | Its tsconfig has no DOM lib, so it cannot touch the browser |
+| client | Game loop, renderer, camera, input, menus, sound, i18n | Reads engine state; never writes it |
+| demo | The standalone friendlies site | Mounts the client with two sample sheets |
+
+### Inside the engine
+
+Five layers. Imports go only downward, and modules within the systems layer never import
+each other (P8, [ADR-0010](docs/adr/0010-layered-deep-modules.md)):
+
+```
+4  facade     createMatch · step · simulateMatch · buildReport   ← all the client sees
+3  pipeline   step: the ordered list of systems in one tick (thin on purpose)
+2  systems    physics · referee · clock · ai · fatigue · events   (never import each other)
+1  model      state (types + pure queries), params (from attributes), tuning
+0  math       vectors, binary angles, trig tables, seeded PRNG
+```
+
+| Layer | Module | Owns | Interface |
+|---|---|---|---|
+| 4 | facade | The engine's public API | `createMatch(sheet)`, `step(state, commands)`, `simulateMatch(sheet)`, `buildReport(state)` |
+| 3 | pipeline | The order of systems in one tick: commands → AI → fatigue → physics → referee → clock | One function; no logic of its own |
+| 2 | physics | Integration, contacts, possession, ball height and aftertouch spin | `advance(state, params)` |
+| 2 | referee | The rules as a declarative transition table: in play, throw-in, corner, goal kick, free kick, penalty, half-time, shoot-out; fouls and cards | `judge(state, events)` |
+| 2 | clock | Ticks → match minute, stoppage time, end of half | `tick(state, events)` |
+| 2 | ai | Team brain (target positions every ~10 ticks) and scored player roles | `decide(state, side, out)` |
+| 2 | fatigue | Stamina drain and its effect on params | `drain(state, params)` |
+| 2 | events | Appending to the event log | `emit(events, event)` |
+| 1 | state | `MatchState`: plain, serialisable, clonable, hashable; pure queries over it | Types and read-only queries |
+| 1 | attributes | The **only** reader of raw attributes: a declarative curve table → `PlayerParams` at kickoff | `toParams(player)` |
+| 1 | tuning | Named constants with unit and reason, one file per system | Constants |
+| 1 | formations | Each formation as a table of base positions | Data |
+| 1 | report | Folds the event log into a `MatchReport` | `buildReport(events, state)` |
+| 0 | math | Vectors as scalars, binary angles (0–1023), trig tables, sfc32 | Pure functions |
+
+**How the layers stay deep and separate.** Each system hides a lot behind one to three
+functions; the pipeline is the one shallow module, and it is a readable list, not a place for
+logic. SRP is applied per module, as one reason to change: the laws of the game → referee, the
+feel of the ball → physics, how the AI plays → ai, the contract → contract and attributes.
+
+**Functional core, imperative where it is hot.**
+
+- **Functional at the edge:** `step` is deterministic, `simulateMatch` is a pure function of
+  the sheet, and the report is a fold over the event log.
+- **Decide, then apply:** the logic that thinks (AI scoring, is this tackle a foul, where does
+  this pass go) is pure functions that change nothing and are tested without a match. Each
+  system has one function that writes state.
+- **Declarative where it is data:** formations, the referee's transitions, the attribute
+  curves, the AI roles and every tuning constant are tables.
+- **Imperative in the hot loop:** physics writes into preallocated buffers, with no new
+  objects and no `map`/`filter` per tick, so the garbage collector never stutters at 60 Hz.
+
+There are no ports or adapters inside the engine: it has no outside world.
+
+- **One command type** for both the human and the AI: `Move`, `Kick`, `Aftertouch`,
+  `Switch`, `ChangeTactic`, `Substitute`. The AI can do nothing the human cannot (P3).
+- **The state is mutated inside `step`, but stays plain data.** With 22 players, mutating in
+  place is simpler and faster than building a new state each tick, and plain data can still
+  be cloned for tests and hashed to check determinism.
+- **Attributes are read once.** Only the attributes module imports raw attributes (P4, lint).
+- **The AI has two layers.** The team brain recomputes target positions every ~10 ticks from
+  the formation, where the ball is and the tactic slider. The player brain picks a role (go
+  for the ball, support, mark, keep goal) and turns it into commands.
+- **The event log is the source of truth** for the report, the sound and the on-screen
+  score; none of them reads the state to guess what happened.
+- **Floats, kept deterministic** ([ADR-0007](docs/adr/0007-deterministic-floats.md)):
+  `+ − × ÷` and `Math.sqrt` only. `Math.sin`, `cos`, `tan`, `atan2`, `exp`, `log`, `pow` and
+  `Math.random` are banned in the engine by lint; trig comes from our own tables.
+
+### Inside the client
+
+- **A fixed-step loop with an accumulator:** the engine steps at 60 Hz and the renderer
+  interpolates between the last two states, so a 120 Hz screen does not speed the game up.
+- **Input → commands per tick.** Aftertouch is the stick or arrow direction held while the
+  ball is in the air just after a kick.
+- **A recording is the sheet, the seed and the human's commands.** It gives replays, replay
+  tests and reproducible bug reports.
+- **Menus (pause, tactic, subs) are drawn on the canvas in pixel art**, with no React or HTML
+  overlay ([ADR-0009](docs/adr/0009-canvas-menus.md)). Focus and keyboard/gamepad navigation
+  are ours to write.
+- **The outside world sits behind small interfaces:** `Renderer`, `InputSource`, `AudioOut`
+  and `WallClock`. The client's own logic (the loop, menus, player switching) is tested with
+  fakes, without a browser.
+- **The API Futbol Manager uses:**
+
+  ```ts
+  playMatch(el: HTMLElement, sheet: MatchSheet, opts): Promise<MatchReport>
+  simulateMatch(sheet: MatchSheet): MatchReport // the engine, headless
+  ```
+
+  When the player chooses "simulate", the manager calls `simulateMatch`, so a simulated match
+  comes from the same engine as a played one, with a full report
+  ([ADR-0008](docs/adr/0008-simulate-with-engine.md)). The rest of the round stays on the
+  manager's Poisson resolver.
+
+```mermaid
+flowchart LR
+  demo --> client
+  client --> engine
+  engine --> contract
+  manager["Futbol Manager"] --> client
+  manager --> contract
+```
+
+## Data flow
+
+1. Futbol Manager builds a **match sheet**: both teams, the eleven and the bench, formation,
+   tactic slider (0–100), every player's eight attributes, the seed, the half length and
+   whether the match needs a winner. See [docs/match-contract.md](docs/match-contract.md).
+2. The client validates it and starts the engine. The human controls the manager's club;
+   the AI controls the other side. Each frame, input becomes engine commands; the engine
+   steps at 60 Hz and the renderer draws its state.
+3. The engine maps attributes to physics and AI as written in
+   [docs/attribute-mapping.md](docs/attribute-mapping.md). The formation sets each player's
+   base position; the slider moves the block, and sets how direct the AI is and how hard it
+   presses.
+4. The match clock shows 90 real minutes compressed into two halves of 2, 3 or 4 minutes
+   (3 + 3 by default). Stoppages (goals, fouls, injuries, subs) add stoppage time, shown in
+   match minutes and rounded like on TV (+1 to +5). A drawn match that needs a winner goes
+   straight to penalties.
+5. On the final whistle the engine emits a **match report**: score, events with their match
+   minute (goals with scorer and assist, cards, injuries, subs, tactic changes), minutes
+   played per player and basic stats. The manager applies it.
+
+Rules in the first release: throw-ins, corners, goal kicks, fouls and free kicks, yellow and
+red cards, penalties and up to five subs. Offside comes later. The controlled player switches
+automatically to the one nearest the ball, with a button to switch by hand when defending.
+
+## Build, test, deploy
+
+Not set up yet. The plan: Vite builds the demo to static files for GitHub Pages, and the
+packages for Futbol Manager to consume; CI runs lint, type check and tests on every push.
+
+### How it's tested
+
+No tests yet. The plan: unit tests per engine module (ball physics, the referee's state
+machine, clock and stoppage time); replay tests where a recorded match must always give the
+same state hash and the same match report; harness tests that
+simulate many AI-vs-AI matches headless and assert distribution bands (goals per match,
+stronger side's win rate) against the manager's model. One command, run once:
+`pnpm test -- --run`, never watch mode.
