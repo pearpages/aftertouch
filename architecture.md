@@ -102,9 +102,10 @@ There are no ports or adapters inside the engine: it has no outside world.
   for the ball, support, mark, keep goal) and turns it into commands.
 - **The event log is the source of truth** for the report, the sound and the on-screen
   score; none of them reads the state to guess what happened.
-- **Floats, kept deterministic** ([ADR-0007](docs/adr/0007-deterministic-floats.md)):
-  `+ − × ÷` and `Math.sqrt` only. `Math.sin`, `cos`, `tan`, `atan2`, `exp`, `log`, `pow` and
-  `Math.random` are banned in the engine by lint; trig comes from our own tables.
+- **Floats, kept deterministic** ([ADR-0007](docs/adr/0007-deterministic-floats.md),
+  [ADR-0011](docs/adr/0011-exact-math-helpers.md)): `+ − × ÷` and the exact `Math` helpers
+  only. Every inexact `Math` function, `Math.random`, `Date` and `performance` are banned in
+  the engine by lint (tests excepted); trig comes from our own tables.
 
 ### Inside the client
 
@@ -175,6 +176,9 @@ Futbol Manager comes with the integration (#28). `contract` and `engine` have no
 their tsconfig (P2). Prettier formats code, not Markdown: prose is wrapped by hand. CI is #7.
 
 ### How it's tested
+
+The principles a lint rule can guard (P2, P4, P7, P8, P10) are in `eslint.config.js`, and
+`tests/boundaries.test.ts` plants a violation of each to prove the rule still fires.
 
 Vitest, with one named project per package plus `workspace` (repo-level tests in `tests/`,
 such as the check that `contract` and `engine` have no runtime dependencies). Tests sit next
