@@ -1,0 +1,17 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: #101010;
+}
+
+.demo {
+  display: grid;
+  place-items: center;
+  height: 100%;
+}
+
+.demo__pitch {
+  image-rendering: pixelated;
+  background: #2e7d32;
+}

@@ -1,0 +1,5 @@
+pnpm-lock.yaml
+dist/
+coverage/
+# Prose is wrapped by hand; Prettier would rewrite the ADRs' +/− lists and *Why:* markers.
+*.md

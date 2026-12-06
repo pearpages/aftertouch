@@ -25,7 +25,7 @@ match report and the same state hash, bit for bit.
 ([ADR-0003](docs/adr/0003-stack-canvas-deterministic-engine.md),
 [ADR-0007](docs/adr/0007-deterministic-floats.md),
 [ADR-0008](docs/adr/0008-simulate-with-engine.md)).
-*Check:* No script: no code yet; DOM-less tsconfig, ESLint bans and a replay test to come ([#2](https://github.com/pearpages/aftertouch/issues/2), [#3](https://github.com/pearpages/aftertouch/issues/3)).
+*Check:* `pnpm typecheck` (the engine's tsconfig has no DOM); ESLint bans and a replay test to come ([#2](https://github.com/pearpages/aftertouch/issues/2), [#3](https://github.com/pearpages/aftertouch/issues/3)).
 
 **P3. The manager decides the teams; the game never adds its own difficulty.** Who plays,
 the formation, the tactic and every attribute come from the match sheet. There is no

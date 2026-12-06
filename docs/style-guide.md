@@ -16,7 +16,7 @@ the additions are for a 60 Hz physics engine. Why the engine is shaped this way:
   `exactOptionalPropertyTypes`, `verbatimModuleSyntax`, `erasableSyntaxOnly` (so no `enum`, no
   `namespace`, no constructor parameter properties). The engine's tsconfig has no DOM lib.
 - Relative imports carry `.ts`; never `.js`.
-- Dependency versions are exact and decided in one place.
+- Dependency versions are exact and decided only in [stack.md](stack.md).
 
 ## Names
 
