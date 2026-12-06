@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest'
+import { aSheet } from '@aftertouch/contract/testing'
+import { createMatch } from '../model/create-match.ts'
+import { hashState } from '../model/hash.ts'
+import { PITCH_HALF_LENGTH_M, PITCH_HALF_WIDTH_M, PLAYABLE_MARGIN_M } from '../model/pitch.ts'
+import type { Command } from '../model/command.ts'
+import { step } from './step.ts'
+
+const NONE: readonly Command[] = []
+const move = (player: number, direction: number | null): Command => ({
+  type: 'move',
+  player,
+  direction,
+})
+
+/** Steps a match for `ticks`, sending `script[tick]` at the ticks it names. */
+const play = (ticks: number, script: Record<number, readonly Command[]> = {}) => {
+  const state = createMatch(aSheet())
+  for (let t = 0; t < ticks; t++) step(state, script[t] ?? NONE)
+  return state
+}
+
+describe('step', () => {
+  it('advances the tick by one', () => {
+    expect(play(3).tick).toBe(3)
+  })
+
+  it('moves a player the way a move command points, and keeps the intent until it changes', () => {
+    const before = createMatch(aSheet()).players[5]!
+    const after = play(30, { 0: [move(5, 0)] }).players[5]!
+    expect(after.x).toBeGreaterThan(before.x)
+    expect(after.y).toBeCloseTo(before.y, 12)
+    expect(after.facing).toBe(0)
+  })
+
+  it('accelerates to the player’s top speed and never past it', () => {
+    const state = createMatch(aSheet())
+    const top = state.players[5]!.params.topSpeedMPerTick
+    step(state, [move(5, 256)])
+    const speeds: number[] = []
+    for (let t = 0; t < 200; t++) {
+      step(state, NONE)
+      const p = state.players[5]!
+      speeds.push(Math.hypot(p.vx, p.vy))
+    }
+    expect(Math.max(...speeds)).toBeLessThanOrEqual(top + 1e-12)
+    expect(speeds.at(-1)).toBeCloseTo(top, 12)
+  })
+
+  it('slows a player to a stop when the intent is cleared', () => {
+    const state = play(60, { 0: [move(5, 256)], 30: [move(5, null)] })
+    const p = state.players[5]!
+    expect([p.vx, p.vy]).toEqual([0, 0])
+  })
+
+  it('keeps players within the playable area around the pitch', () => {
+    const state = play(60 * 20, { 0: [move(5, 0), move(16, 768)] })
+    for (const i of [5, 16]) {
+      const p = state.players[i]!
+      expect(Math.abs(p.x)).toBeLessThanOrEqual(PITCH_HALF_WIDTH_M + PLAYABLE_MARGIN_M)
+      expect(Math.abs(p.y)).toBeLessThanOrEqual(PITCH_HALF_LENGTH_M + PLAYABLE_MARGIN_M)
+    }
+  })
+
+  it('refuses a command for a player who is not on the pitch: that is a bug in the caller', () => {
+    const state = createMatch(aSheet())
+    expect(() => step(state, [move(22, 0)])).toThrow(/no player in slot 22/)
+  })
+})
+
+describe('determinism (P2)', () => {
+  const recorded: Record<number, readonly Command[]> = {
+    0: [move(5, 100), move(16, 600)],
+    40: [move(5, 300), move(9, 0)],
+    90: [move(5, null)],
+    120: [move(16, 1023)],
+  }
+
+  it('gives the same state hash when the same recorded commands are played twice', () => {
+    expect(hashState(play(240, recorded))).toBe(hashState(play(240, recorded)))
+  })
+
+  it('gives a different hash when one command differs', () => {
+    const changed = { ...recorded, 40: [move(5, 301), move(9, 0)] }
+    expect(hashState(play(240, changed))).not.toBe(hashState(play(240, recorded)))
+  })
+})

@@ -1,0 +1,13 @@
+import type { BinaryAngle } from '../math/angle.ts'
+
+/**
+ * What a human or the AI asks of a player, in one type for both (P3). Commands reach the
+ * engine through `step`; recordings of a match are its commands, tick by tick.
+ */
+export type Command = {
+  readonly type: 'move'
+  /** The player's slot: 0–10 home, 11–21 away, in the order of the sheet's starters. */
+  readonly player: number
+  /** Where to run, or null to stop. Kept until the next move command for that player. */
+  readonly direction: BinaryAngle | null
+}

@@ -52,11 +52,14 @@ each other (P8, [ADR-0010](docs/adr/0010-layered-deep-modules.md)):
 0  math       vectors, binary angles, trig tables, seeded PRNG
 ```
 
+Folders in `packages/engine/src/`: `math/` (layer 0), `model/` (1), `systems/<system>/` (2),
+`pipeline/` (3) and `index.ts` (the facade).
+
 | Layer | Module | Owns | Interface |
 |---|---|---|---|
-| 4 | facade | The engine's public API | `createMatch(sheet)`, `step(state, commands)`, `simulateMatch(sheet)`, `buildReport(state)` |
+| 4 | facade | The engine's public API | `createMatch(sheet)`, `step(state, commands)`, `hashState(state)`; later `simulateMatch(sheet)`, `buildReport(state)` |
 | 3 | pipeline | The order of systems in one tick: commands → AI → fatigue → physics → referee → clock | One function; no logic of its own |
-| 2 | physics | Integration, contacts, possession, ball height and aftertouch spin | `advance(state, params)` |
+| 2 | physics | Integration, contacts, possession, ball height and aftertouch spin. Each player's params live on their body in the state | `advancePlayers(state)`; the ball's step comes with #12 |
 | 2 | referee | The rules as a declarative transition table: in play, throw-in, corner, goal kick, free kick, penalty, half-time, shoot-out; fouls and cards | `judge(state, events)` |
 | 2 | clock | Ticks → match minute, stoppage time, end of half | `tick(state, events)` |
 | 2 | ai | Team brain (target positions every ~10 ticks) and scored player roles | `decide(state, side, out)` |

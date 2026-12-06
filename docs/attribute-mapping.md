@@ -19,6 +19,17 @@ its own. A new use of an attribute is written here first ([P4](../principles.md)
 | keeping | Keeper reflexes, diving reach, and catching against parrying |
 | stamina | How fast a player tires in the match; tiredness lowers pace and adds error |
 
+## Curves in use
+
+Provisional and linear until #5 tunes them. `a` is the attribute, 1–99.
+
+| Parameter | Curve | At 1 | At 62 | At 99 |
+|---|---|---|---|---|
+| Top speed (pace) | 6 + 3 × (a − 1) / 98 m/s | 6.0 | 7.9 | 9.0 |
+| Time to top speed from standing (pace) | 2.0 − 0.8 × (a − 1) / 98 s | 2.0 | 1.5 | 1.2 |
+
+The engine stores them per tick (÷ 60), so a player with pace 99 gains 0.125 m/s each tick.
+
 ## Tactic
 
 - **Formation:** each player's base position, which shifts with the ball.
