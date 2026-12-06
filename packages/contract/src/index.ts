@@ -1,2 +1,5 @@
-// The package's public API. Empty until its first slice lands (see issue #9).
-export {}
+// The contract between Futbol Manager and Aftertouch (docs/match-contract.md).
+export * from './sheet.ts'
+export type * from './report.ts'
+export type { Result } from './result.ts'
+export { validateSheet, type SheetError } from './validate-sheet.ts'
