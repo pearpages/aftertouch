@@ -97,6 +97,12 @@ export interface Ball {
   lastTouch: number
   /** Ticks left when no player can touch it, just after a kick. */
   untouchableTicks: number
+  /**
+   * The slot of the player with it under close control (#68), or −1. A touch sets it; a kick,
+   * a pass, a block, a parry, a tackle, a steal or a restart frees it, so a passer has to reach
+   * the ball again, nearest of all, to take it back.
+   */
+  carrier: number
   aftertouch: Aftertouch
 }
 

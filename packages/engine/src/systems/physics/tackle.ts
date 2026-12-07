@@ -77,6 +77,7 @@ function steal(state: MatchState, i: number): void {
   ball.vy = uy * STEAL_KNOCK_M_PER_TICK
   ball.vz = 0
   ball.lastTouch = i
+  ball.carrier = -1
   ball.aftertouch.ticksLeft = 0
   p.lockedOn = -1
   emit(state, { type: 'tackle', tick: state.tick, at: matchMinute(state), player: i, won: true })
@@ -122,6 +123,7 @@ function resolve(state: MatchState, i: number): void {
     ball.vz = 0
     ball.lastTouch = i
     ball.untouchableTicks = KICK_CLEAR_TICKS
+    ball.carrier = -1
     ball.aftertouch.ticksLeft = 0
   } else {
     const fouled = state.players[victim]!

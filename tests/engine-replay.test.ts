@@ -35,8 +35,8 @@ describe('a recorded match replays bit for bit (P2)', () => {
     // rules, tuning), this changes too: run the test, check the new report looks right, and
     // paste the new hash. If you did not, the engine stopped being deterministic.
     expect({ hash: hashState(recorded.state), report: buildReport(recorded.state).score }).toEqual({
-      hash: '3d6c0455',
-      report: { home: 1, away: 5 },
+      hash: 'e5baa57a',
+      report: { home: 1, away: 3 },
     })
   })
 })

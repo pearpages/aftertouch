@@ -40,7 +40,7 @@ import {
   PASS_LOFT_LIFT_M_PER_TICK,
   PASS_INTO_SPACE_FROM,
   PASS_INTO_SPACE_M,
-  PASS_ROLL_PAST_M,
+  PASS_ARRIVES_M_PER_TICK,
   ROLLING_KEEP,
   SHOT_RANGE_M,
   SHOT_WIDE_M,
@@ -105,9 +105,9 @@ function kick(state: MatchState): void {
     const power = p.kickPower
     ball.lastTouch = i
     ball.untouchableTicks = KICK_CLEAR_TICKS
+    ball.carrier = -1
     let angle = p.facing
     let passM = 0
-    let rollPastM = PASS_ROLL_PAST_M
     if (p.kickIsPass) {
       // A pass to the nearest team-mate (#69), or held past PASS_INTO_SPACE_FROM into space (#70).
       const mate = power < PASS_INTO_SPACE_FROM ? passTarget(state, i) : -1
@@ -124,7 +124,6 @@ function kick(state: MatchState): void {
           PASS_INTO_SPACE_M.min + (PASS_INTO_SPACE_M.max - PASS_INTO_SPACE_M.min) * into
         aimX = ball.x + cosOf(p.facing) * spaceM
         aimY = ball.y + sinOf(p.facing) * spaceM
-        rollPastM = 0
       }
       // It aims at a spot up to the passer's pass error from there (`passing`).
       const missM = nextFloat(state.rng) * p.params.passErrorM
@@ -145,7 +144,7 @@ function kick(state: MatchState): void {
       ball.aftertouch.ticksLeft = 0
       return
     }
-    if (p.kickIsPass) pace(ball, angle, passM, rollPastM)
+    if (p.kickIsPass) pace(ball, angle, passM)
     else {
       const speed =
         KICK_SPEED_M_PER_TICK.min + (KICK_SPEED_M_PER_TICK.max - KICK_SPEED_M_PER_TICK.min) * power
@@ -209,11 +208,11 @@ const LOFT_CARRY = ((): number => {
 })()
 
 /**
- * Gives a pass just the pace to reach `distanceM`: along the ground, rolling `rollPastM` further;
- * lofted beyond `PASS_LOFT_FROM_M`, dropping there, low enough to take. A lofted ball too far for
+ * Gives a pass the pace to reach `distanceM`: along the ground, arriving at
+ * `PASS_ARRIVES_M_PER_TICK` (no softer than the softest kick); lofted beyond `PASS_LOFT_FROM_M`, dropping there, low enough to take. A lofted ball too far for
  * the usual lift at the hardest kick flies higher, and longer, to carry it.
  */
-function pace(ball: Ball, angle: BinaryAngle, distanceM: number, rollPastM: number): void {
+function pace(ball: Ball, angle: BinaryAngle, distanceM: number): void {
   let speed: number
   if (distanceM > PASS_LOFT_FROM_M) {
     ball.vz = PASS_LOFT_LIFT_M_PER_TICK
@@ -233,8 +232,12 @@ function pace(ball: Ball, angle: BinaryAngle, distanceM: number, rollPastM: numb
     }
   } else {
     ball.vz = 0
-    // Rolling keeps ROLLING_KEEP of its speed each tick, so it rolls speed × k / (1 − k).
-    speed = ((distanceM + rollPastM) * (1 - ROLLING_KEEP)) / ROLLING_KEEP
+    // Rolling keeps ROLLING_KEEP of its speed each tick, so it slows by (1 − k) / k a metre.
+    // Never softer than the softest kick, so a short pass leaves the passer behind.
+    speed = Math.max(
+      KICK_SPEED_M_PER_TICK.min,
+      PASS_ARRIVES_M_PER_TICK + (distanceM * (1 - ROLLING_KEEP)) / ROLLING_KEEP,
+    )
   }
   speed = Math.min(KICK_SPEED_M_PER_TICK.max, speed)
   ball.vx = cosOf(angle) * speed
@@ -341,6 +344,7 @@ function parry(ball: Ball, keeper: PlayerBody, slot: number): void {
   ball.vz = 0
   ball.lastTouch = slot
   ball.untouchableTicks = KICK_CLEAR_TICKS
+  ball.carrier = -1
   ball.aftertouch.ticksLeft = 0
 }
 
@@ -407,8 +411,8 @@ function catchInNet(ball: Ball): void {
 }
 
 /**
- * Close control (#68, ADR-0016). The carrier, the last to touch the ball while it is within
- * kicking reach, keeps it at their feet: each tick it moves toward a spot just ahead of them,
+ * Close control (#68, ADR-0016). The carrier, who last took the ball under control and still has
+ * it within kicking reach, keeps it at their feet: each tick it moves toward a spot just ahead of them,
  * their dribble lead running and `STAND_LEAD_M` standing, catching up by at most
  * `CONTROL_CATCH_M_PER_TICK`, so a turn or a stop never leaves it behind. A rival within touching
  * reach and nearer the ball than the carrier takes it; a team-mate does not. A ball arriving
@@ -449,6 +453,7 @@ function touch(state: MatchState): void {
     ball.vy = -ball.vy * BLOCK_KEEP
     ball.lastTouch = owner
     ball.untouchableTicks = KICK_CLEAR_TICKS
+    ball.carrier = -1
     ball.aftertouch.ticksLeft = 0
     return
   }
@@ -469,16 +474,17 @@ function touch(state: MatchState): void {
   ball.vz = 0
   if (ball.aftertouch.by !== owner) ball.aftertouch.ticksLeft = 0
   ball.lastTouch = owner
+  ball.carrier = owner
 }
 
-/** The last player to touch the ball, while it is within their kicking reach and they can play it; else −1. */
+/** The player with the ball under close control, while it is still within their kicking reach and they can play it; else −1. */
 function carrier(state: MatchState): number {
   const { ball } = state
-  const p = state.players[ball.lastTouch]
+  const p = state.players[ball.carrier]
   if (p === undefined || !canPlay(p)) return -1
   const dx = ball.x - p.x
   const dy = ball.y - p.y
-  return dx * dx + dy * dy <= KICK_REACH_M * KICK_REACH_M ? ball.lastTouch : -1
+  return dx * dx + dy * dy <= KICK_REACH_M * KICK_REACH_M ? ball.carrier : -1
 }
 
 /** On their feet: not sent off, sliding, down or diving. */

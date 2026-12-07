@@ -218,6 +218,7 @@ function setUp(state: MatchState): void {
   ball.vz = 0
   ball.lastTouch = -1
   ball.untouchableTicks = 0
+  ball.carrier = -1
   ball.aftertouch.ticksLeft = 0
   const side = restart.side
   const taker =
