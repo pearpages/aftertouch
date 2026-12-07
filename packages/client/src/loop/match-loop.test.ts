@@ -10,7 +10,7 @@ import {
   type WallClock,
 } from '../ports.ts'
 import { STEP_MS } from './fixed-step.ts'
-import { createMatchLoop, FULL_POWER_TICKS } from './match-loop.ts'
+import { chargeOf, createMatchLoop, FULL_POWER_TICKS } from './match-loop.ts'
 
 /** A wall clock the test drives: `frame(ms)` advances time and runs the frame callback. */
 const fakeClock = () => {
@@ -168,6 +168,37 @@ describe('tackling', () => {
     clock.frame(STEP_MS)
     expect(loop.commandsSent).toBe(1)
     expect(loop.state.events.some((e) => e.type === 'shot')).toBe(false)
+  })
+})
+
+describe('the power bar (#98)', () => {
+  it('tells the renderer the power a held shot or pass would have, and nothing for a tackle', () => {
+    const charges = (key: 'shoot' | 'pass', ballAtFeet: boolean) => {
+      const { clock, input, render, loop } = setup()
+      const p = loop.state.players[loop.controlled]!
+      Object.assign(p, { x: 0, y: -0.5, facing: 256 })
+      Object.assign(loop.state.ball, ballAtFeet ? { x: 0, y: 0 } : { x: 20, y: 20 })
+      loop.start()
+      input.hold({ [key]: true })
+      for (let i = 0; i < FULL_POWER_TICKS + 5; i++) clock.frame(STEP_MS)
+      input.hold({})
+      clock.frame(STEP_MS)
+      return render.frames.map((f) => f.charge)
+    }
+    const shot = charges('shoot', true)
+    expect(shot[0]).toEqual({ kind: 'shoot', power: 0 })
+    expect(shot[FULL_POWER_TICKS / 2]!.power).toBeCloseTo(0.5, 1)
+    expect(shot.at(-2)).toEqual({ kind: 'shoot', power: 1 })
+    expect(shot.at(-1)).toBeNull()
+    expect(charges('pass', true).at(-2)).toEqual({ kind: 'pass', power: 1 })
+    expect(charges('shoot', false).every((c) => c === null)).toBe(true)
+    expect(charges('pass', false).every((c) => c === null)).toBe(true)
+  })
+
+  it('is the same power the kick or pass is sent with', () => {
+    expect(chargeOf(0, 0)).toBeNull()
+    expect(chargeOf(1, 0)).toEqual({ kind: 'shoot', power: 0 })
+    expect(chargeOf(0, FULL_POWER_TICKS + 1)).toEqual({ kind: 'pass', power: 1 })
   })
 })
 

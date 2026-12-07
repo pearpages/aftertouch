@@ -4,9 +4,10 @@ import {
   GOAL_HALF_WIDTH_M,
   PITCH_HALF_LENGTH_M,
   PITCH_HALF_WIDTH_M,
+  PASS_INTO_SPACE_FROM,
 } from '@aftertouch/engine'
 import { PIXELS_PER_METRE, VIEW_HEIGHT_PX, VIEW_WIDTH_PX } from '../camera/camera.ts'
-import type { Camera, Frame, Renderer } from '../ports.ts'
+import type { Camera, Charge, Frame, Renderer } from '../ports.ts'
 import { integerScale } from './scale.ts'
 import { BALL_FRAMES, BALL_SIZE_PX, ballFrameOf, ballShadowOf, paintBallFrames } from './ball.ts'
 import { BALL, drawOrder } from './depth.ts'
@@ -37,6 +38,9 @@ import {
 const GRASS = ['#2e7d32', '#338a37']
 const LINE = '#e8f5e9'
 const MARKER = '#ffeb3b'
+/** The power bar's fill (#98): orange for a shot, cyan for a pass. */
+const SHOT_POWER = '#ff7a1a'
+const PASS_POWER = '#4dd0e1'
 const STRIPE_M = 5.25
 
 /** Pitch markings, in metres (Laws of the Game). */
@@ -304,15 +308,41 @@ function drawBodies(
       ctx.fillRect(sx - 2, head - 4, 5, 1)
       ctx.fillRect(sx - 1, head - 3, 3, 1)
       ctx.fillRect(sx, head - 2, 1, 1)
+      const barLeft = sx - Math.floor(SPRITE_WIDTH_PX / 2)
+      let barTop = head - 7
       if (p.energy < 1) {
         // The sprint energy left (#56), shown only once some is spent.
-        const barLeft = sx - Math.floor(SPRITE_WIDTH_PX / 2)
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.6)'
-        ctx.fillRect(barLeft, head - 7, SPRITE_WIDTH_PX, 2)
-        ctx.fillStyle = MARKER
-        ctx.fillRect(barLeft, head - 7, Math.round(SPRITE_WIDTH_PX * p.energy), 2)
+        drawBar(ctx, barLeft, barTop, p.energy, MARKER)
+        barTop -= 3
       }
+      if (frame.charge !== null) drawCharge(ctx, barLeft, barTop, frame.charge)
     }
+  }
+}
+
+/** A bar the width of a sprite, 2 px tall, filled `full` (0–1) of the way in `colour`. */
+function drawBar(
+  ctx: CanvasRenderingContext2D,
+  left: number,
+  top: number,
+  full: number,
+  colour: string,
+) {
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.6)'
+  ctx.fillRect(left, top, SPRITE_WIDTH_PX, 2)
+  ctx.fillStyle = colour
+  ctx.fillRect(left, top, Math.round(SPRITE_WIDTH_PX * full), 2)
+}
+
+/**
+ * The power of a shot or pass being held (#98): it fills as the key is held. A pass has a
+ * white notch where it stops going to a team-mate and goes into space (#70).
+ */
+function drawCharge(ctx: CanvasRenderingContext2D, left: number, top: number, charge: Charge) {
+  drawBar(ctx, left, top, charge.power, charge.kind === 'shoot' ? SHOT_POWER : PASS_POWER)
+  if (charge.kind === 'pass') {
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(left + Math.round(SPRITE_WIDTH_PX * PASS_INTO_SPACE_FROM), top - 1, 1, 4)
   }
 }
 
