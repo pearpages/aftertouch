@@ -1,14 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { aSheet } from '@aftertouch/contract/testing'
-import { createMatch } from '../../model/create-match.ts'
-import {
-  GOAL_AREA_DEPTH_M,
-  GOAL_HALF_WIDTH_M,
-  PITCH_HALF_LENGTH_M,
-  PITCH_HALF_WIDTH_M,
-} from '../../model/pitch.ts'
+import { matchInPlay as createMatch } from '../../testing.ts'
+import { GOAL_HALF_WIDTH_M, PITCH_HALF_LENGTH_M, PITCH_HALF_WIDTH_M } from '../../model/pitch.ts'
 import { AFTER_GOAL_TICKS, AFTER_OUT_TICKS } from '../../model/tuning/referee.ts'
+import { KICK_REACH_M } from '../../model/tuning/physics.ts'
+import { KICKOFF_PARTNER_X_M } from '../../model/kickoff.ts'
+import { cosOf } from '../../math/angle.ts'
 import { judge } from './judge.ts'
+import { LAWS } from './laws.ts'
 
 /** A match with the ball at (x, y, z), last touched by `slot` (home 0–10, away 11–21). */
 const ballAt = (x: number, y: number, z = 0, slot = 9) => {
@@ -88,19 +87,79 @@ describe('goals', () => {
   })
 })
 
-describe('provisional restarts', () => {
-  it('brings the ball back 1 m inside the touchline where it went out, after a pause', () => {
-    const state = ballAt(PITCH_HALF_WIDTH_M + 0.3, 12)
-    judgeFor(state, AFTER_OUT_TICKS)
-    expect(state.ball.x).toBe(PITCH_HALF_WIDTH_M + 0.3)
-    judge(state)
-    expect(state.ball).toMatchObject({ x: PITCH_HALF_WIDTH_M - 1, y: 12 })
+/** Steps the referee until the restart is set up, and returns it with its taker. */
+const setUp = (state: ReturnType<typeof createMatch>) => {
+  judgeFor(state, AFTER_OUT_TICKS + 1)
+  return { restart: state.restart, taker: state.players[state.restart.taker]! }
+}
+const distance = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+  Math.hypot(a.x - b.x, a.y - b.y)
+
+describe('the ball out of play (first half: home defends −y)', () => {
+  const HW = PITCH_HALF_WIDTH_M
+  const HL = PITCH_HALF_LENGTH_M
+  it.each([
+    ['the touchline, off home', HW + 0.3, 12, 9, 'throwIn', 'away', HW - 0.3, 12],
+    ['the touchline, off away', -HW - 0.3, -20, 14, 'throwIn', 'home', -HW + 0.3, -20],
+    ['home’s goal line, off home', 10, -PAST, 9, 'corner', 'away', HW - 0.5, -HL + 0.5],
+    ['home’s goal line, off away', -10, -PAST, 14, 'goalKick', 'home', -5, -HL + 5.5],
+    ['away’s goal line, off home', 10, PAST, 9, 'goalKick', 'away', 5, HL - 5.5],
+    ['away’s goal line, off away', -10, PAST, 14, 'corner', 'home', -HW + 0.5, HL - 0.5],
+  ] as const)('over %s: a %s for %s, from its spot', (_, x, y, slot, kind, side, bx, by) => {
+    const state = ballAt(x, y, 0, slot)
+    const { restart, taker } = setUp(state)
+    expect(restart).toMatchObject({ kind, side, waiting: true })
+    expect(state.ball.x).toBeCloseTo(bx, 9)
+    expect(state.ball.y).toBeCloseTo(by, 9)
+    expect(taker.side).toBe(side)
+    expect(taker.position === 'GK').toBe(kind === 'goalKick')
+    expect(distance(taker, state.ball)).toBeLessThan(KICK_REACH_M)
+    const keepAway = LAWS[kind].keepAwayM
+    for (const p of state.players) {
+      if (p.side !== side) expect(distance(p, state.ball)).toBeGreaterThanOrEqual(keepAway - 1e-9)
+    }
+    expect(state.events.filter((e) => e.type === 'corner')).toHaveLength(kind === 'corner' ? 1 : 0)
   })
 
-  it('brings the ball back on the goal-area line when it goes over the goal line', () => {
-    const state = ballAt(10, -PAST)
-    judgeFor(state, AFTER_OUT_TICKS + 1)
-    expect(state.ball).toMatchObject({ x: 0, y: -(PITCH_HALF_LENGTH_M - GOAL_AREA_DEPTH_M) })
-    expect(state.events).toEqual([])
+  it('stands the thrower outside the touchline, facing into the pitch', () => {
+    const { taker } = setUp(ballAt(PITCH_HALF_WIDTH_M + 0.3, 12, 0, 9))
+    expect(taker.x).toBeGreaterThan(PITCH_HALF_WIDTH_M)
+    expect(cosOf(taker.facing)).toBeLessThan(0)
+  })
+
+  it('keeps opponents away while the restart waits, and ends the wait when the taker plays it', () => {
+    const state = ballAt(10, -PAST, 0, 9) // a corner for away
+    setUp(state)
+    const intruder = state.players[3]!
+    Object.assign(intruder, { x: state.ball.x - 1, y: state.ball.y + 1 })
+    judge(state)
+    expect(distance(intruder, state.ball)).toBeCloseTo(LAWS.corner.keepAwayM, 9)
+    expect(state.restart.waitedTicks).toBe(1)
+    state.ball.lastTouch = state.restart.taker
+    judge(state)
+    expect(state.restart).toMatchObject({ waiting: false, taker: -1 })
+  })
+})
+
+describe('the kickoff', () => {
+  it('goes to the side that conceded, with two of its players at the centre spot', () => {
+    const state = ballAt(1, PAST, 1, 9) // home scores at the +y end
+    judgeFor(state, AFTER_GOAL_TICKS + 1)
+    const { restart } = state
+    expect(restart).toMatchObject({ kind: 'kickoff', side: 'away', waiting: true })
+    const taker = state.players[restart.taker]!
+    expect(taker.side).toBe('away')
+    expect(distance(taker, { x: 0, y: 0 })).toBeLessThan(KICK_REACH_M)
+    const partner = state.players.find(
+      (p, i) =>
+        p.side === 'away' && i !== restart.taker && p.x === KICKOFF_PARTNER_X_M && p.y === 0,
+    )
+    expect(partner).toBeDefined()
+    // Facing the partner: a kick with no aim is the first pass.
+    expect(taker.facing).toBe(0)
+    for (const p of state.players) {
+      if (p.side === 'home')
+        expect(distance(p, { x: 0, y: 0 })).toBeGreaterThan(LAWS.kickoff.keepAwayM)
+    }
   })
 })

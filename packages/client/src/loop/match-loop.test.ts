@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { aSheet } from '@aftertouch/contract/testing'
+import type { MatchState } from '@aftertouch/engine'
 import {
   NO_INPUT,
   type Frame,
@@ -41,6 +42,13 @@ const fakeRenderer = () => {
   return { renderer, frames }
 }
 
+/** Everyone on their kickoff spot and the ball in play, instead of waiting for the kickoff taker. */
+const inPlay = (state: MatchState) => {
+  for (const p of state.players) Object.assign(p, { x: p.kickoffX, y: p.kickoffY })
+  state.restart.waiting = false
+  state.restart.taker = -1
+}
+
 const setup = () => {
   const clock = fakeClock()
   const input = fakeInput()
@@ -50,6 +58,7 @@ const setup = () => {
     input: input.input,
     renderer: render.renderer,
   })
+  inPlay(loop.state)
   return { clock, input, render, loop }
 }
 

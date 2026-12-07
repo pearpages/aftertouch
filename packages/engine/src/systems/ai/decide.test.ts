@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { aSheet } from '@aftertouch/contract/testing'
 import { commandBuffer, type Command } from '../../model/command.ts'
-import { createMatch } from '../../model/create-match.ts'
+import { matchInPlay as createMatch } from '../../testing.ts'
 import { PITCH_HALF_LENGTH_M } from '../../model/pitch.ts'
 import type { MatchState } from '../../model/state.ts'
+import { AI_RESTART_DELAY_TICKS, AI_RESTART_POWER } from '../../model/tuning/ai.ts'
 import { decide } from './decide.ts'
 
-/** A match the AI plays on both sides, everyone on their kickoff spot, the ball in play. */
-const aiMatch = () => createMatch(aSheet({ humanSide: 'none' }))
+/** A match the AI plays on both sides, everyone on their kickoff spot (the pair at the centre too), the ball in play. */
+const aiMatch = () => {
+  const state = createMatch(aSheet({ humanSide: 'none' }))
+  for (const p of state.players) Object.assign(p, { x: p.kickoffX, y: p.kickoffY })
+  return state
+}
 
 const decisions = (state: MatchState): Command[] => {
   const out = commandBuffer()
@@ -77,5 +82,17 @@ describe('AI v0', () => {
     state.players[9]!.intent = 0
     state.restart.inTicks = 30
     expect(decisions(state)).toEqual([{ type: 'move', player: 9, direction: null }])
+  })
+
+  it('takes its restart after a short pause, and has everyone else stand meanwhile', () => {
+    const state = createMatch(aSheet({ humanSide: 'none' }))
+    state.restart.waiting = true
+    state.restart.taker = 9
+    state.restart.waitedTicks = AI_RESTART_DELAY_TICKS - 1
+    expect(decisions(state).filter((c) => c.type === 'kick')).toEqual([])
+    state.restart.waitedTicks = AI_RESTART_DELAY_TICKS
+    expect(decisions(state).filter((c) => c.type === 'kick')).toEqual([
+      { type: 'kick', player: 9, power: AI_RESTART_POWER.kickoff },
+    ])
   })
 })

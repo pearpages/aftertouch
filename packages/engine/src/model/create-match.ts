@@ -2,6 +2,8 @@ import type { MatchSheet, PlayerSheet, Position, Side, TeamSheet } from '@aftert
 import { seedRng } from '../math/rng.ts'
 import { toParams } from './attributes.ts'
 import { PITCH_HALF_LENGTH_M } from './pitch.ts'
+import { kickOff } from './kickoff.ts'
+import { nearestTo } from './nearest.ts'
 import type { MatchState, PlayerBody } from './state.ts'
 import { TICKS_PER_SECOND } from './time.ts'
 
@@ -12,7 +14,8 @@ const KICKOFF_SPREAD_M = 56
 
 /**
  * A match at kickoff: both elevens lined up in their own halves by position, the ball on the
- * centre spot, the PRNG seeded from the sheet. The sheet must already be valid (`validateSheet`).
+ * centre spot and home to kick off (the human's taker when the human plays at home), the PRNG
+ * seeded from the sheet. The sheet must already be valid (`validateSheet`).
  *
  * @example
  * const state = createMatch(sheet)
@@ -20,7 +23,7 @@ const KICKOFF_SPREAD_M = 56
  */
 export function createMatch(sheet: MatchSheet): MatchState {
   const players = [...lineUp(sheet.home, 'home'), ...lineUp(sheet.away, 'away')]
-  return {
+  const state: MatchState = {
     tick: 0,
     rng: seedRng(sheet.seed),
     ball: {
@@ -36,7 +39,16 @@ export function createMatch(sheet: MatchSheet): MatchState {
     },
     players,
     events: [],
-    restart: { inTicks: 0, kickoff: false, x: 0, y: 0 },
+    restart: {
+      inTicks: 0,
+      kind: 'kickoff',
+      side: 'home',
+      x: 0,
+      y: 0,
+      waiting: false,
+      taker: -1,
+      waitedTicks: 0,
+    },
     clock: {
       half: 1,
       halfTick: 0,
@@ -48,11 +60,20 @@ export function createMatch(sheet: MatchSheet): MatchState {
     possession: { home: 0, away: 0 },
     control: {
       side: sheet.humanSide,
-      player: sheet.humanSide === 'none' ? -1 : nearestToCentre(players, sheet.humanSide),
+      player: -1,
       switchRequested: false,
       heldTicks: 0,
     },
   }
+  kickOff(state)
+  const { control } = state
+  if (control.side !== 'none') {
+    control.player =
+      control.side === state.restart.side
+        ? state.restart.taker
+        : nearestTo(state, control.side, 0, 0, -1, false)
+  }
+  return state
 }
 
 function lineUp(team: TeamSheet, side: Side): PlayerBody[] {
@@ -82,18 +103,4 @@ function lineUp(team: TeamSheet, side: Side): PlayerBody[] {
       kickPower: -1,
     }
   })
-}
-
-/** At kickoff the human controls their outfield player nearest the centre spot. */
-function nearestToCentre(players: readonly PlayerBody[], side: Side): number {
-  let best = -1
-  let bestD2 = Infinity
-  players.forEach((p, i) => {
-    const d2 = p.x * p.x + p.y * p.y
-    if (p.side === side && p.position !== 'GK' && d2 < bestD2) {
-      best = i
-      bestD2 = d2
-    }
-  })
-  return best
 }

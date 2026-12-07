@@ -1,10 +1,21 @@
 import { defendedEnd } from './ends.ts'
+import { nearestTo } from './nearest.ts'
+import { CENTRE_CIRCLE_RADIUS_M } from './pitch.ts'
+import { keepAway, placeTaker } from './restart.ts'
 import type { MatchState } from './state.ts'
 
+/** Where the taker's team-mate waits beside the ball for the first pass, along the halfway line. */
+export const KICKOFF_PARTNER_X_M = 4
+/** Opponents wait this far from the centre spot: just outside the circle. */
+const OUTSIDE_CIRCLE_M = CENTRE_CIRCLE_RADIUS_M + 0.5
+
 /**
- * Lines the match up for a kickoff: every player back on their kickoff spot in their own half
- * (mirrored in the second half, when the ends change), still and facing the other goal; the
- * ball still on the centre spot, nobody on it. Players keep what they were asked to do.
+ * Lines the match up for a kickoff by `state.restart.side` (#15): every player back on their
+ * kickoff spot in their own half (mirrored in the second half, when the ends change), still and
+ * facing the other goal; the ball still on the centre spot. The side's two outfield players
+ * nearest the centre take it: the taker behind the ball, facing their partner 4 m along the
+ * halfway line, so a kick with no aim is the first pass. The other side waits outside the
+ * centre circle. Players keep what they were asked to do. Allocates nothing (P11).
  */
 export function kickOff(state: MatchState): void {
   const mirror = state.clock.half === 1 ? 1 : -1
@@ -17,7 +28,7 @@ export function kickOff(state: MatchState): void {
     p.facing = defendedEnd(p.side, state.clock.half) === -1 ? 256 : 768
     p.kickPower = -1
   }
-  const { ball } = state
+  const { ball, restart } = state
   ball.x = 0
   ball.y = 0
   ball.z = 0
@@ -27,4 +38,14 @@ export function kickOff(state: MatchState): void {
   ball.lastTouch = -1
   ball.untouchableTicks = 0
   ball.aftertouch.ticksLeft = 0
+  restart.x = 0
+  restart.y = 0
+  const side = restart.side
+  const taker = nearestTo(state, side, 0, 0, -1, false)
+  const partner = nearestTo(state, side, 0, 0, taker, false)
+  const mate = state.players[partner]!
+  mate.x = KICKOFF_PARTNER_X_M
+  mate.y = 0
+  placeTaker(state, taker, 0)
+  keepAway(state, side === 'home' ? 'away' : 'home', 0, 0, OUTSIDE_CIRCLE_M)
 }

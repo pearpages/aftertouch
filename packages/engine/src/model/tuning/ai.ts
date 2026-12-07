@@ -1,3 +1,5 @@
+import type { RestartKind } from '../state.ts'
+
 /** How the AI and player switching behave: first guesses, tuned by playing (#5). */
 
 /** The AI runs in 32 directions (every 11.25°), so a small drift sends no new command. */
@@ -26,3 +28,12 @@ export const KEEPER_READS_SPEED_M_PER_TICK = 8 / 60
 export const SWITCH_MARGIN_M = 3
 /** After a switch, control stays with the chosen player this long before following the ball again. */
 export const SWITCH_HOLD_TICKS = 60
+
+/** The AI takes a restart after this pause (0.75 s), with this power, the way its taker faces. */
+export const AI_RESTART_DELAY_TICKS = 45
+export const AI_RESTART_POWER: Readonly<Record<RestartKind, number>> = {
+  kickoff: 0,
+  throwIn: 0.5,
+  corner: 0.6,
+  goalKick: 0.9,
+}

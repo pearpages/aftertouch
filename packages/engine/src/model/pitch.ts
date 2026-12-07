@@ -16,3 +16,7 @@ export const GOAL_HEIGHT_M = 2.44
 export const GOAL_DEPTH_M = 2
 /** How far the goal-area line sits from the goal line. */
 export const GOAL_AREA_DEPTH_M = 5.5
+/** The centre circle, the penalty arc and how far opponents stand at a restart (9.15 m). */
+export const CENTRE_CIRCLE_RADIUS_M = 9.15
+export const PENALTY_AREA_DEPTH_M = 16.5
+export const PENALTY_SPOT_M = 11

@@ -7,6 +7,8 @@ import { GOAL_HALF_WIDTH_M, PITCH_HALF_LENGTH_M, PITCH_HALF_WIDTH_M } from '../.
 import type { MatchState } from '../../model/state.ts'
 import {
   AI_DIRECTION_STEP,
+  AI_RESTART_DELAY_TICKS,
+  AI_RESTART_POWER,
   AT_FEET_M,
   BLOCK_FOLLOW,
   CHASE_LOOKAHEAD_TICKS,
@@ -31,7 +33,8 @@ import { KICK_HEIGHT_M } from '../../model/tuning/physics.ts'
  * - The outfield player nearest the ball goes for it; with the ball at their feet they
  *   dribble at goal and shoot from 25 m. On the human's side the human is that player.
  * - The others hold their kickoff spot, with the block shifted up and down with the ball.
- * - While the ball is dead (a restart pending, half-time) everyone stands.
+ * - While the ball is dead (a restart pending, half-time) everyone stands. An AI taker
+ *   takes the restart after 0.75 s, the way the referee set them facing.
  * - The keeper stays just off the line, follows the ball across, runs to block a shot coming
  *   at goal, and clears the ball long when it reaches them.
  *
@@ -42,7 +45,14 @@ import { KICK_HEIGHT_M } from '../../model/tuning/physics.ts'
  * decide(state, out)
  */
 export function decide(state: MatchState, out: CommandBuffer): void {
-  const deadBall = state.clock.phase !== 'play' || state.restart.inTicks > 0
+  const { restart } = state
+  // While a restart waits for its taker, everyone else stands too.
+  const deadBall = state.clock.phase !== 'play' || restart.inTicks > 0 || restart.waiting
+  const taker = restart.waiting ? restart.taker : -1
+  if (taker !== -1 && taker !== state.control.player) {
+    if (restart.waitedTicks >= AI_RESTART_DELAY_TICKS)
+      kick(taker, AI_RESTART_POWER[restart.kind], out)
+  }
   decideSide(state, 'home', deadBall, out)
   decideSide(state, 'away', deadBall, out)
 }

@@ -38,15 +38,27 @@ export interface Control {
   heldTicks: number
 }
 
+/** How play starts again: the kickoff, or after the ball went out. Free kicks come with #16. */
+export type RestartKind = 'kickoff' | 'throwIn' | 'corner' | 'goalKick'
+
 /**
- * While `inTicks` > 0 the ball is dead. At 0 it comes back: a kickoff (everyone back to their
- * spots) when `kickoff`, otherwise the ball alone is placed at `x`, `y`, still.
+ * The next or current restart (#15). While `inTicks` > 0 the ball is dead. At 0 the referee
+ * sets it up: the ball still at `x`, `y` (the kickoff lines everyone up), the taker beside it,
+ * opponents kept away. Then it `waiting`s: only `taker` may play it, turning on the spot until
+ * they kick. Their kick restarts play.
  */
 export interface Restart {
   inTicks: number
-  kickoff: boolean
+  kind: RestartKind
+  /** The side that takes it. */
+  side: Side
   x: number
   y: number
+  waiting: boolean
+  /** The taker's slot while `waiting`, otherwise −1. */
+  taker: number
+  /** Ticks the ball has waited for its taker (the AI's takes it after a short delay). */
+  waitedTicks: number
 }
 
 /** The ball, in metres and metres per tick. `z` is its height above the grass. */

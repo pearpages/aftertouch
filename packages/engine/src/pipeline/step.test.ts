@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { aSheet } from '@aftertouch/contract/testing'
 import { createMatch } from '../model/create-match.ts'
+import { matchInPlay } from '../testing.ts'
 import { hashState } from '../model/hash.ts'
 import { buildReport } from '../model/report.ts'
 import { PITCH_HALF_LENGTH_M, PITCH_HALF_WIDTH_M, PLAYABLE_MARGIN_M } from '../model/pitch.ts'
@@ -201,11 +202,38 @@ describe('the AI and the human, together', () => {
   })
 
   it('takes a switch from the human, and refuses one in a match with no human', () => {
-    const state = createMatch(aSheet())
+    const state = matchInPlay(aSheet())
     const before = state.control.player
     stepWithAi(state, [{ type: 'switch' }])
     expect(state.control.player).not.toBe(before)
     const none = createMatch(aSheet({ humanSide: 'none' }))
     expect(() => stepWithAi(none, [{ type: 'switch' }])).toThrow(/needs a human side/)
+  })
+
+  it('kicks off with a pass: the taker’s first touch, then the partner’s', () => {
+    const state = createMatch(aSheet({ humanSide: 'none' }))
+    const taker = state.restart.taker
+    const touches: number[] = []
+    for (let t = 0; t < 120 && touches.length < 2; t++) {
+      stepWithAi(state, NONE)
+      const last = state.ball.lastTouch
+      if (last !== -1 && last !== touches.at(-1)) touches.push(last)
+    }
+    expect(touches[0]).toBe(taker)
+    expect(state.players[touches[1]!]!.x).toBeGreaterThan(2)
+    expect(state.players[touches[1]!]!.side).toBe('home')
+  })
+
+  it('lets the human take their side’s restart, aiming with the arrows', () => {
+    const state = createMatch(aSheet({ humanSide: 'home' }))
+    const taker = state.restart.taker
+    stepWithAi(state, [{ type: 'move', player: taker, direction: 256 }])
+    const p = state.players[taker]!
+    expect([p.vx, p.vy, p.facing]).toEqual([0, 0, 256])
+    for (let t = 0; t < 200; t++) stepWithAi(state, NONE)
+    expect(state.restart.waiting).toBe(true)
+    stepWithAi(state, [{ type: 'kick', player: taker, power: 0.3 }])
+    expect(state.restart.waiting).toBe(false)
+    expect(state.ball.vy).toBeGreaterThan(0)
   })
 })

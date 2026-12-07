@@ -27,6 +27,11 @@ export type EngineEvent =
       /** Heading between the posts when kicked. */
       readonly onTarget: boolean
     })
+  | (At & {
+      readonly type: 'corner'
+      /** The side that takes it. */
+      readonly side: Side
+    })
   | (At & { readonly type: 'halfTime' })
   | (At & { readonly type: 'fullTime' })
 

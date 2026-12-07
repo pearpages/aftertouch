@@ -14,7 +14,7 @@ import type { MatchState } from './state.ts'
  * minutes; earlier, the minutes so far. Not on the hot path: it allocates.
  *
  * Not yet in it, until their slices land: assists, penalties, cards, injuries, substitutions,
- * corners and fouls (0), and the shoot-out (null).
+ * fouls (0), and the shoot-out (null).
  *
  * @example
  * while (state.clock.phase !== 'fullTime') step(state, commands)
@@ -24,6 +24,7 @@ export function buildReport(state: MatchState, options: { simulated?: boolean } 
   const score = { home: 0, away: 0 }
   const shots = { home: 0, away: 0 }
   const onTarget = { home: 0, away: 0 }
+  const corners = { home: 0, away: 0 }
   const events: MatchEvent[] = []
   for (const event of state.events) {
     if (event.type === 'goal') {
@@ -38,6 +39,8 @@ export function buildReport(state: MatchState, options: { simulated?: boolean } 
         ownGoal: event.ownGoal,
         penalty: false,
       })
+    } else if (event.type === 'corner') {
+      corners[event.side] += 1
     } else if (event.type === 'shot') {
       shots[event.side] += 1
       if (event.onTarget) onTarget[event.side] += 1
@@ -52,7 +55,7 @@ export function buildReport(state: MatchState, options: { simulated?: boolean } 
     shots: shots[side],
     shotsOnTarget: onTarget[side],
     possession,
-    corners: 0,
+    corners: corners[side],
     fouls: 0,
   })
   return {

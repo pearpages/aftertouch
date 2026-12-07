@@ -23,6 +23,8 @@ import {
   KICK_LIFT_M_PER_TICK,
   KICK_REACH_M,
   KICK_SPEED_M_PER_TICK,
+  THROW_LIFT_M_PER_TICK,
+  THROW_SPEED_M_PER_TICK,
   NET_KEEP,
   ROLLING_KEEP,
   SHOT_RANGE_M,
@@ -42,7 +44,8 @@ import type { AftertouchStrategy } from './aftertouch.ts'
  * gravity, bounces and friction, the posts, the bar and the net, then a touch by the nearest
  * player (a dribble push, or a trap when they stand). A kick toward goal emits a `shot` event.
  * While the ball is dead, or the clock is stopped, it still moves (it settles in the net) but
- * nobody can play it. Allocates nothing but that rare event (P11).
+ * nobody can play it; while a restart waits, only its taker can (a throw-in is a softer,
+ * lofted throw, never steered). Allocates nothing but that rare event (P11).
  */
 export function advanceBall(state: MatchState, aftertouch: AftertouchStrategy): void {
   const { ball } = state
@@ -61,7 +64,7 @@ export function advanceBall(state: MatchState, aftertouch: AftertouchStrategy): 
     }
     catchInNet(ball)
   }
-  if (live && ball.untouchableTicks === 0) touch(state)
+  if (live && ball.untouchableTicks === 0 && !state.restart.waiting) touch(state)
   if (ball.untouchableTicks > 0) ball.untouchableTicks -= 1
 }
 
@@ -72,17 +75,30 @@ function kick(state: MatchState): void {
   for (let i = 0; i < state.players.length; i++) {
     const p = state.players[i]!
     if (p.kickPower < 0) continue
+    // A restart waiting for its taker: nobody else may play the ball.
+    if (state.restart.waiting && i !== state.restart.taker) continue
     const dx = ball.x - p.x
     const dy = ball.y - p.y
     if (dx * dx + dy * dy > KICK_REACH_M * KICK_REACH_M) continue
     const power = p.kickPower
+    ball.lastTouch = i
+    ball.untouchableTicks = KICK_CLEAR_TICKS
+    if (state.restart.waiting && state.restart.kind === 'throwIn') {
+      // A throw, by hand: softer, a little lofted, never steered.
+      const speed =
+        THROW_SPEED_M_PER_TICK.min +
+        (THROW_SPEED_M_PER_TICK.max - THROW_SPEED_M_PER_TICK.min) * power
+      ball.vx = cosOf(p.facing) * speed
+      ball.vy = sinOf(p.facing) * speed
+      ball.vz = THROW_LIFT_M_PER_TICK
+      ball.aftertouch.ticksLeft = 0
+      return
+    }
     const speed =
       KICK_SPEED_M_PER_TICK.min + (KICK_SPEED_M_PER_TICK.max - KICK_SPEED_M_PER_TICK.min) * power
     ball.vx = cosOf(p.facing) * speed
     ball.vy = sinOf(p.facing) * speed
     ball.vz = KICK_LIFT_M_PER_TICK * power * power
-    ball.lastTouch = i
-    ball.untouchableTicks = KICK_CLEAR_TICKS
     ball.aftertouch.by = i
     ball.aftertouch.angle = p.facing
     ball.aftertouch.ticksLeft = AFTERTOUCH_TICKS
