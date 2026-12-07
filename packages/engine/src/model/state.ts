@@ -125,6 +125,12 @@ export interface PlayerBody {
   facing: BinaryAngle
   /** Where the player is trying to run, or null to stand. Set by move commands. */
   intent: BinaryAngle | null
+  /** The player asks to sprint (#56), kept until the next sprint command. */
+  sprinting: boolean
+  /** Sprint energy, 0–1: a sprint uses it, and it refills otherwise. */
+  energy: number
+  /** Sprinting this tick: running with the sprint asked for and energy to spend. */
+  boosting: boolean
   /** The power of a kick asked for this tick, 0–1, or −1 for none. Set by kick and pass commands. */
   kickPower: number
   /** The kick asked for this tick is a pass to a team-mate (#54). */

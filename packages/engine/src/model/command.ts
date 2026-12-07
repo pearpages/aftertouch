@@ -26,6 +26,15 @@ export type Command =
     }
   | {
       /**
+       * Sprint or stop sprinting (#56): kept until the next sprint command. While running with
+       * energy left the player goes 25% over top speed, spending energy; it refills otherwise.
+       */
+      readonly type: 'sprint'
+      readonly player: number
+      readonly on: boolean
+    }
+  | {
+      /**
        * A pass (#54): to the team-mate in front of the player (within 45° of their facing)
        * whose distance best matches `power`, from 8 m at 0 to 45 m at 1, along the ground and
        * just fast enough to reach them; from 0.75 up it is a lofted long ball. With nobody in

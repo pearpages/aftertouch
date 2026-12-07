@@ -24,7 +24,7 @@ export interface InputState {
   /** Pass: let go to pass, further the longer it was held (#54); without the ball, steal (#57). */
   readonly pass: boolean
   readonly switch: boolean
-  /** Sprint (#56): not used yet. */
+  /** Sprint while held (#56), as long as the player's energy lasts. */
   readonly sprint: boolean
   /** Pause and resume, on each press. */
   readonly pause: boolean

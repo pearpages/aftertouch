@@ -204,6 +204,22 @@ describe('passing (#54)', () => {
   })
 })
 
+describe('sprinting (#56)', () => {
+  it('sprints while sprint is held, sending a command only when it changes', () => {
+    const { clock, input, loop } = setup()
+    loop.start()
+    const p = loop.state.players[loop.controlled]!
+    input.hold({ up: true, sprint: true })
+    for (let i = 0; i < 30; i++) clock.frame(STEP_MS)
+    expect(p.sprinting).toBe(true)
+    expect(p.energy).toBeLessThan(1)
+    expect(loop.commandsSent).toBe(2) // one move and one sprint
+    input.hold({ up: true })
+    clock.frame(STEP_MS)
+    expect(p.sprinting).toBe(false)
+  })
+})
+
 describe('switching player', () => {
   it('sends a switch when the switch key goes down, once per press', () => {
     const { clock, input, loop } = setup()

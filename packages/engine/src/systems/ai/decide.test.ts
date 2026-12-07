@@ -34,7 +34,7 @@ describe('AI v0', () => {
     const state = aiMatch()
     Object.assign(state.ball, { x: 20, y: 0 })
     Object.assign(state.players[9]!, { x: 10, y: 0 })
-    expect(forSlot(state, 9)).toEqual([{ type: 'move', player: 9, direction: 0 }])
+    expect(forSlot(state, 9)).toContainEqual({ type: 'move', player: 9, direction: 0 })
   })
 
   it('dribbles at goal and shoots in range when the ball is at their feet', () => {
@@ -151,6 +151,17 @@ describe('AI v0', () => {
     expect(types).not.toContain('tackle')
     state.players[9]!.stealCooldownTicks = 10
     expect(forSlot(state, 9).map((c) => c.type)).not.toContain('steal')
+  })
+
+  it('sprints the chaser to a ball more than 5 m away, and stops near it (#56)', () => {
+    const state = aiMatch()
+    Object.assign(state.ball, { x: 20, y: 0 })
+    Object.assign(state.players[9]!, { x: 10, y: 0 })
+    expect(forSlot(state, 9)).toContainEqual({ type: 'sprint', player: 9, on: true })
+    state.players[9]!.sprinting = true
+    expect(forSlot(state, 9).map((c) => c.type)).not.toContain('sprint')
+    Object.assign(state.players[9]!, { x: 17 })
+    expect(forSlot(state, 9)).toContainEqual({ type: 'sprint', player: 9, on: false })
   })
 
   it('aims a penalty just inside a post before taking it (#17)', () => {

@@ -17,7 +17,7 @@ its own. A new use of an attribute is written here first ([P4](../principles.md)
 | tackling | Tackle reach and success, and a lower foul risk |
 | heading | Reach and accuracy on aerial balls |
 | keeping | Keeper reflexes, diving reach, and catching against parrying |
-| stamina | How fast a player tires in the match; tiredness lowers pace and adds error |
+| stamina | How fast a player tires in the match; tiredness lowers pace and adds error. How long a sprint lasts |
 
 ## Curves in use
 
@@ -34,6 +34,7 @@ Provisional and linear until #5 tunes them. `a` is the attribute, 1–99.
 | Pass error: the most a pass strays from its team-mate, either side (passing) | 6 − 5 × (a − 1) / 98 ° | 6 | 2.9 | 1 |
 | Steal skill: added to a steal's chance (tackling) | 0.3 × (a − 1) / 98 | 0 | 0.19 | 0.3 |
 | Hold skill: taken off a steal's chance against this carrier (dribbling) | 0.3 × (a − 1) / 98 | 0 | 0.19 | 0.3 |
+| Sprint: how long a full energy bar lasts sprinting (stamina) | 4 + 4 × (a − 1) / 98 s | 4.0 | 6.5 | 8.0 |
 
 The engine stores them per tick (÷ 60), so a player with pace 99 gains 0.125 m/s each tick.
 
@@ -53,6 +54,11 @@ tackle reaches both, it decides the odds (rolled on the match's seeded PRNG).
 A defender locked on the carrier (#57) may try to steal the ball: the chance is 0.5 plus the
 stealer's steal skill minus the carrier's hold skill, 0.2 to 0.8, rolled on the seeded PRNG.
 A steal is never a foul; a failed one waits 0.5 s before the next.
+
+A sprint (#56) runs 25% over top speed while the player has energy, a bar from 0 to 1 that
+stamina makes last longer. It refills in 10 s running or walking, 5 s standing, whatever the
+attribute; once empty, a sprint starts again only from a fifth of the bar. Tiring over the
+match is #20.
 
 At a penalty the keeper guesses a side as the kick is taken (#17) and dives that way; the
 ball is parried if it passes within their dive reach. Catching against parrying, and diving in

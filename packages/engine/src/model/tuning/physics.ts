@@ -68,6 +68,12 @@ export const SLIDE_DOWN_TICKS = 36
 /** A player slower than this tackles standing: a short poke, for 0.15 s. */
 export const STAND_TACKLE_BELOW_M_PER_TICK = perTick(2)
 export const STAND_TACKLE_TICKS = 9
+/** A sprint runs this much over top speed (#56). */
+export const SPRINT_BOOST = 1.25
+/** Energy back per tick when not sprinting: a full bar in 10 s on the move, 5 s standing. */
+export const ENERGY_REFILL_PER_TICK = { moving: 1 / 600, standing: 1 / 300 }
+/** Once empty, a sprint starts again only from this much energy, so it does not flicker. */
+export const SPRINT_RESUME_ENERGY = 0.2
 /** A tackle starts only with an opponent this near, a slide's length (#57); else nothing. */
 export const TACKLE_OPPONENT_WITHIN_M = 4
 /** A defender this near the opposing carrier locks on (#57)... */
