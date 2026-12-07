@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { aPlayer, withAttributes } from '@aftertouch/contract/testing'
 import { toParams } from '../model/attributes.ts'
 import { hashState } from '../model/hash.ts'
+import { kickOff } from '../model/kickoff.ts'
 import { PITCH_HALF_WIDTH_M } from '../model/pitch.ts'
 import { step } from '../pipeline/step.ts'
 import { SCENARIOS } from './catalogue.ts'
@@ -75,6 +76,17 @@ describe('placeScenario: a scenario becomes a match state', () => {
       fast.topSpeedMPerTick,
     )
     expect(sheet.home.starters[7]!.attributes.pace).toBe(95)
+  })
+
+  it('lines up a kickoff for a side with one player in play, the taker alone, without a partner', () => {
+    const { state } = placeScenario(pass)
+    const taker = slotOf({ side: 'away', n: 3 })
+    state.restart.side = 'away'
+    expect(() => kickOff(state)).not.toThrow()
+    expect(state.restart.taker).toBe(taker)
+    expect(state.restart.waiting).toBe(true)
+    // Facing the goal they attack, since there is nobody to pass to.
+    expect(state.players[taker]!.facing).toBe(768)
   })
 
   it('plays the same run from the same seed and the same commands (P2)', () => {
