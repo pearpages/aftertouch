@@ -17,6 +17,56 @@ const run = (state: MatchState, ticks: number) => {
   for (let t = 0; t < ticks; t++) advancePlayers(state)
 }
 
+describe('players are not cars (#67)', () => {
+  const speed = (state: MatchState, i: number) =>
+    Math.hypot(state.players[i]!.vx, state.players[i]!.vy)
+
+  it('stops dead the tick the direction is let go', () => {
+    const state = scene()
+    run(state, 120)
+    const p = state.players[5]!
+    expect(speed(state, 5)).toBeCloseTo(p.params.topSpeedMPerTick, 9)
+    p.intent = null
+    const y = p.y
+    advancePlayers(state)
+    expect(speed(state, 5)).toBe(0)
+    expect(p.y).toBe(y)
+  })
+
+  it('turns at once, at the speed they had, even right round', () => {
+    const state = scene()
+    run(state, 120)
+    const p = state.players[5]!
+    const was = speed(state, 5)
+    p.intent = 768 // straight back
+    const y = p.y
+    advancePlayers(state)
+    expect(p.vy).toBeCloseTo(-was, 9)
+    expect(p.vx).toBeCloseTo(0, 9)
+    expect(p.y).toBeLessThan(y)
+  })
+
+  it('still takes time to reach top speed from standing, by pace', () => {
+    const state = scene()
+    const p = state.players[5]!
+    advancePlayers(state)
+    expect(speed(state, 5)).toBeCloseTo(p.params.accelerationMPerTick2, 12)
+    run(state, 30)
+    expect(speed(state, 5)).toBeLessThan(p.params.topSpeedMPerTick)
+  })
+
+  it('drops to top speed at once when a sprint ends', () => {
+    const state = scene()
+    const p = state.players[5]!
+    p.sprinting = true
+    run(state, 150)
+    expect(speed(state, 5)).toBeGreaterThan(p.params.topSpeedMPerTick)
+    p.sprinting = false
+    advancePlayers(state)
+    expect(speed(state, 5)).toBeCloseTo(p.params.topSpeedMPerTick, 9)
+  })
+})
+
 describe('sprinting (#56)', () => {
   it('outruns a team-mate of the same pace running beside them', () => {
     const state = scene()

@@ -85,8 +85,6 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   iterators per tick. Boxed floats leave about 600 bytes of garbage a tick, capped by a test
   ([ADR-0015](docs/adr/0015-garbage-caps-for-a-full-match.md); #42 makes it zero).
 
-There are no ports or adapters inside the engine: it has no outside world.
-
 - **One command type** for both the human and the AI: `Move`, `Sprint`, `Kick`, `Pass`, `Tackle`, `Steal` and the
   human's `Switch`; `ChangeTactic` and `Substitute` to come. The AI never switches (P3).
 - **The ball.** A kick goes the way the kicker faces, with power 0–1 from the command: a
@@ -94,6 +92,7 @@ There are no ports or adapters inside the engine: it has no outside world.
   ball from the kicker's held direction ([ADR-0012](docs/adr/0012-aftertouch-from-held-direction.md)).
   A pass picks the team-mate within 45° whose distance best fits the power (8–45 m), paced to
   reach them, lofted from 0.75, straying by the `passing` error.
+  Players stop dead and turn at once; only speed builds up (#67).
   A sprint runs 25% over top speed while energy lasts (4–8 s by `stamina`); it refills
   otherwise. Running onto the ball pushes it ahead; standing traps it. Posts and bar bounce it; the net
   absorbs it.
@@ -122,7 +121,7 @@ There are no ports or adapters inside the engine: it has no outside world.
   the ball. Corners and fouls are counted; cards and penalty goals reported; assists and subs not yet.
 - **The state is mutated inside `step`, but stays plain data**, so it can be cloned and hashed.
 - **AI v0**: the player nearest the ball chases it, sprinting from 5 m (on the human's side, the human), steals
-  when locked, else tackles a carrier within 2 m (once booked, only standing), dribbles and shoots from 25 m; the others hold their kickoff spot, shifted with the ball but no deeper than the goal area; the
+  when locked, else tackles a carrier within 2 m (once booked or in their own box, only standing), dribbles and shoots from 25 m; the others hold their kickoff spot, shifted with the ball but no deeper than the goal area; the
   keeper keeps the line and meets shots; with the ball, passes to the nearest team-mate 8–45 m
   off and 8 m clear, else clears long. The tactic comes with #19.
 - **The event log is the source of truth** for the report, the sound and the score on screen.

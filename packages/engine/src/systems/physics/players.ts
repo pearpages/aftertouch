@@ -13,18 +13,13 @@ import {
 
 const LIMIT_X = PITCH_HALF_WIDTH_M + PLAYABLE_MARGIN_M
 const LIMIT_Y = PITCH_HALF_LENGTH_M + PLAYABLE_MARGIN_M
-/**
- * Rounding slack when a player reaches the velocity they want. Without it, float error can
- * leave a gap a hair over one tick's acceleration, and a stopping player creeps forever.
- */
-const ARRIVAL_SLACK_M_PER_TICK = 1e-12
 /** A slide keeps this share of its speed each tick (it is down to a third after 0.4 s). */
 const SLIDE_KEEP = 0.955
 
 /**
- * Moves every player one tick: velocity turns toward the player's intent (top speed that way,
- * or standing still) by at most their acceleration, then position follows, inside the playable
- * area. A player sprinting with energy left runs 25% faster, spending it; otherwise it
+ * Moves every player one tick, then position follows, inside the playable area. Players are
+ * not cars (#67): they run the way they intend at once, at the speed they had, gaining their
+ * acceleration a tick up to top speed, and with no intent they stop dead. A player sprinting with energy left runs 25% faster, spending it; otherwise it
  * refills (#56). A player locked on the carrier and holding no direction shadows them, goal-side (#57).
  * A restart's taker, while it waits, only turns; a sliding player or a diving keeper goes
  * straight on, slowing, and then stays down for a moment. A sent-off player stays where they
@@ -62,30 +57,31 @@ export function advancePlayers(state: MatchState): void {
       continue
     }
     const top = p.params.topSpeedMPerTick * spend(p)
-    let targetVx = p.intent === null ? 0 : cosOf(p.intent) * top
-    let targetVy = p.intent === null ? 0 : sinOf(p.intent) * top
     const carrier = state.players[p.lockedOn]
-    if (p.intent === null && carrier !== undefined) {
+    if (p.intent !== null) {
+      // A direction is taken at once, at the speed they had; only speed builds up, by pace.
+      const speed = Math.min(
+        top,
+        Math.sqrt(p.vx * p.vx + p.vy * p.vy) + p.params.accelerationMPerTick2,
+      )
+      p.vx = cosOf(p.intent) * speed
+      p.vy = sinOf(p.intent) * speed
+    } else if (carrier !== undefined) {
       // Locked and holding no direction: shadow the carrier, a step goal-side of them (#57).
       const goalSide = defendedEnd(p.side, state.clock.half) * LOCK_GOAL_SIDE_M
-      targetVx = carrier.vx + (carrier.x - p.x) * LOCK_CLOSE_PER_TICK
-      targetVy = carrier.vy + (carrier.y + goalSide - p.y) * LOCK_CLOSE_PER_TICK
-      const speed = Math.sqrt(targetVx * targetVx + targetVy * targetVy)
+      let vx = carrier.vx + (carrier.x - p.x) * LOCK_CLOSE_PER_TICK
+      let vy = carrier.vy + (carrier.y + goalSide - p.y) * LOCK_CLOSE_PER_TICK
+      const speed = Math.sqrt(vx * vx + vy * vy)
       if (speed > top) {
-        targetVx = (targetVx * top) / speed
-        targetVy = (targetVy * top) / speed
+        vx = (vx * top) / speed
+        vy = (vy * top) / speed
       }
-    }
-    const dx = targetVx - p.vx
-    const dy = targetVy - p.vy
-    const gap = Math.sqrt(dx * dx + dy * dy)
-    const accel = p.params.accelerationMPerTick2
-    if (gap <= accel + ARRIVAL_SLACK_M_PER_TICK) {
-      p.vx = targetVx
-      p.vy = targetVy
+      p.vx = vx
+      p.vy = vy
     } else {
-      p.vx += (dx / gap) * accel
-      p.vy += (dy / gap) * accel
+      // No direction: they stop dead (#67).
+      if (p.vx !== 0) p.vx = 0
+      if (p.vy !== 0) p.vy = 0
     }
     p.x = Math.min(LIMIT_X, Math.max(-LIMIT_X, p.x + p.vx))
     p.y = Math.min(LIMIT_Y, Math.max(-LIMIT_Y, p.y + p.vy))
