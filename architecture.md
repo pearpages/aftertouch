@@ -60,7 +60,7 @@ Folders in `packages/engine/src/`: `math/` (layer 0), `model/` (1), `systems/<sy
 | 4 | facade | The engine's public API | `createMatch(sheet)`, `step(state, commands)`, `hashState(state)`, `buildReport(state)`, `matchMinute(state)`; later `simulateMatch(sheet)` |
 | 3 | pipeline | The order of systems in one tick: commands → control → AI → fatigue (to come) → physics → referee → clock | One function, no logic; picks the aftertouch strategy and the AI |
 | 2 | physics | Integration, contacts, possession, ball height and aftertouch. Each player's params live on their body in the state | `advancePlayers(state)`, `advanceBall(state, aftertouch)` |
-| 2 | referee | The rules as a declarative transition table: in play, throw-in, corner, goal kick, free kick, penalty, half-time, shoot-out; fouls and cards. Today: goals and provisional restarts | `judge(state)` |
+| 2 | referee | The laws as tables (`laws.ts`): which restart, who takes it, how far opponents stay. To come: fouls, free kicks, cards, penalties, shoot-out | `judge(state)` |
 | 2 | clock | Counts the half's time and possession, announces stoppage time, blows for half-time (2 s break, ends changed, kickoff) and full time | `advanceClock(state)` |
 | 2 | control | Which player the human controls | `updateControl(state)` |
 | 2 | ai | The commands for every player the human does not control | `decide(state, out)` |
@@ -70,7 +70,7 @@ Folders in `packages/engine/src/`: `math/` (layer 0), `model/` (1), `systems/<sy
 | 1 | events | The event log's types and the one way to append to it, used by every system | `emit(state, event)` |
 | 1 | tuning | Named constants with unit and reason, one file per system (`model/tuning/`) | Constants |
 | 1 | formations | Each formation as a table of base positions | Data |
-| 1 | clock, ends, kickoff | The clock's state and `matchMinute`; which end a side defends in a half; lining up for a kickoff | `matchMinute(state)`, `defendedEnd(side, half)`, `kickOff(state)` |
+| 1 | clock, ends, kickoff, restart | The clock's state and `matchMinute`; which end a side defends in a half; lining up for a kickoff; calling a restart, placing its taker, keeping opponents away | `matchMinute`, `defendedEnd`, `kickOff`, `awardRestart`, `keepAway` |
 | 1 | report | Folds the event log into a `MatchReport` | `buildReport(state)` |
 | 0 | math | Vectors as scalars, binary angles (0–1023), trig tables, sfc32 | Pure functions |
 
@@ -83,13 +83,12 @@ feel of the ball → physics, how the AI plays → ai, the contract → contract
 
 - **Functional at the edge:** `step` is deterministic, `simulateMatch` is a pure function of
   the sheet, and the report is a fold over the event log.
-- **Decide, then apply:** the logic that thinks (AI scoring, is this tackle a foul, where does
-  this pass go) is pure functions that change nothing and are tested without a match. Each
-  system has one function that writes state.
+- **Decide, then apply:** the logic that thinks (AI scoring, is this tackle a foul) is pure
+  functions tested without a match; each system has one function that writes state.
 - **Declarative where it is data:** formations, the referee's transitions, the attribute
   curves, the AI roles and every tuning constant are tables.
-- **Imperative in the hot loop:** physics writes into the state in place, with no new
-  objects, `map`/`filter` or `for…of` per tick. V8 boxes each float written to an object
+- **Imperative in the hot loop:** systems write the state in place, with no new objects or
+  iterators per tick. V8 boxes each float written to an object
   field, so a tick still leaves about 600 bytes of garbage, capped by a test
   ([ADR-0015](docs/adr/0015-garbage-caps-for-a-full-match.md); typed arrays would make it zero, #42).
 
@@ -103,8 +102,12 @@ There are no ports or adapters inside the engine: it has no outside world.
   ball from the kicker's held direction ([ADR-0012](docs/adr/0012-aftertouch-from-held-direction.md)).
   Running onto the ball pushes it ahead by the player's dribble push; standing traps it. The
   last player to touch it is on the ball, for the scorer. Posts and bar bounce it; the net
-  absorbs it. Until the referee's laws (#15), a goal rests the ball in the net for 1.5 s and
-  both sides line up for the kickoff, and a ball out comes back after 0.5 s just inside the line.
+  absorbs it.
+- **Restarts.** After a goal or a ball out the referee sets the ball down and teleports the
+  taker beside it, opponents 9.15 m away (2 m at a throw-in). At the kickoff the taker faces a
+  partner, so an unaimed kick is a pass. Until the kick only the taker plays the ball, turning
+  on the spot: the human aims with the arrows (a goal kick is the keeper's, so the AI's); the
+  AI kicks after 0.75 s. A throw-in is a softer, lofted throw.
 - **The clock** ([ADR-0006](docs/adr/0006-match-length-and-first-release-scope.md)). A half of
   2, 3 or 4 real minutes is 45 match minutes (160, 240 or 320 ticks each). Minutes read as on
   TV: 1′ to 45′, then 45+1. The time the ball rests in the net after goals becomes stoppage
@@ -114,7 +117,7 @@ There are no ports or adapters inside the engine: it has no outside world.
 - **Report stats.** A kick is a shot when it heads for the goal the kicker attacks from within
   35 m and its straight line passes within 6 m of the posts; on target between them (curl and
   height are not counted). Possession is the ticks of live play each side was last to touch
-  the ball. Assists, penalties, cards, subs, corners and fouls are not in it yet.
+  the ball. Corners are counted; assists, penalties, cards, subs and fouls are not yet.
 - **The state is mutated inside `step`, but stays plain data.** Mutating in place is simpler
   and faster than a new state each tick, and plain data can still be cloned and hashed.
 - **Attributes are read once.** Only the attributes module imports raw attributes (P4, lint).
@@ -131,9 +134,8 @@ There are no ports or adapters inside the engine: it has no outside world.
 ### Inside the client
 
 - **A fixed-step loop with an accumulator** (`loop/`): the engine steps at 60 Hz and the
-  renderer interpolates between the last two states, so a 120 Hz screen does not speed the
-  game up. A frame runs at most 5 steps, so a stalled tab slows the match instead of
-  spiralling.
+  renderer interpolates between the last two states. A frame runs at most 5 steps, so a
+  stalled tab slows the match instead of spiralling.
 - **Folders:** `loop/` (fixed step, match loop), `input/` (keyboard, arrows to binary
   angles), `camera/` (view size, lagged follow clamped to the pitch), `render/` (integer
   scale, canvas renderer), `ports.ts` (the interfaces) and `index.ts` (`startMatch`).
@@ -148,12 +150,10 @@ There are no ports or adapters inside the engine: it has no outside world.
   direction still held just after the kick.
 - **A recording is the sheet, the seed and the human's commands.** It gives replays, replay
   tests and reproducible bug reports.
-- **Menus (pause, tactic, subs) are drawn on the canvas in pixel art**, with no React or HTML
-  overlay ([ADR-0009](docs/adr/0009-canvas-menus.md)). Focus and keyboard/gamepad navigation
-  are ours to write.
-- **The outside world sits behind small interfaces** (`ports.ts`): `Renderer`, `InputSource`
-  and `WallClock` today, `AudioOut` with sound. The client's own logic (the loop, menus, player switching) is tested with
-  fakes, without a browser.
+- **Menus (pause, tactic, subs) are drawn on the canvas in pixel art**, with no HTML overlay
+  ([ADR-0009](docs/adr/0009-canvas-menus.md)).
+- **The outside world sits behind small interfaces** (`ports.ts`): `Renderer`, `InputSource`,
+  `WallClock`, later `AudioOut`. The client's own logic is tested with fakes, without a browser.
 - **The API Futbol Manager uses:**
 
   ```ts
@@ -162,8 +162,7 @@ There are no ports or adapters inside the engine: it has no outside world.
   simulateMatch(sheet: MatchSheet): MatchReport // the engine, headless
   ```
 
-  When the player chooses "simulate", the manager calls `simulateMatch`, so a simulated match
-  comes from the same engine as a played one, with a full report
+  "Simulate" calls `simulateMatch`: the same engine as a played match, with a full report
   ([ADR-0008](docs/adr/0008-simulate-with-engine.md)). The rest of the round stays on the
   manager's Poisson resolver.
 

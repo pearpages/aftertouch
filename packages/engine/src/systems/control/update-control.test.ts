@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { aSheet } from '@aftertouch/contract/testing'
-import { createMatch } from '../../model/create-match.ts'
+import { matchInPlay as createMatch } from '../../testing.ts'
 import type { MatchState } from '../../model/state.ts'
 import { SWITCH_HOLD_TICKS } from '../../model/tuning/ai.ts'
 import { updateControl } from './update-control.ts'
@@ -101,5 +101,17 @@ describe('who the human controls', () => {
     const none = scene('none')
     updateControl(none)
     expect(none.control.player).toBe(-1)
+  })
+
+  it('hands the human their side’s restart taker, but never the keeper for a goal kick', () => {
+    const state = scene()
+    state.control.player = 5
+    Object.assign(state.restart, { waiting: true, taker: 9, side: 'home', kind: 'throwIn' })
+    updateControl(state)
+    expect(state.control.player).toBe(9)
+    state.control.player = 5
+    Object.assign(state.restart, { taker: 0, kind: 'goalKick' })
+    updateControl(state)
+    expect(state.control.player).not.toBe(0)
   })
 })

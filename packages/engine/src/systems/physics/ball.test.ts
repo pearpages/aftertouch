@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { aSheet } from '@aftertouch/contract/testing'
-import { createMatch } from '../../model/create-match.ts'
+import { matchInPlay as createMatch } from '../../testing.ts'
 import type { MatchState, PlayerBody } from '../../model/state.ts'
 import { GOAL_DEPTH_M, GOAL_HALF_WIDTH_M, PITCH_HALF_LENGTH_M } from '../../model/pitch.ts'
 import { AFTERTOUCH_TICKS } from '../../model/tuning/physics.ts'
@@ -260,5 +260,37 @@ describe('the goal frame', () => {
     expect(state.ball.y).toBeGreaterThan(PITCH_HALF_LENGTH_M)
     expect(state.ball.y).toBeLessThanOrEqual(PITCH_HALF_LENGTH_M + GOAL_DEPTH_M)
     expect(speedOf(state.ball)).toBeLessThan(0.01)
+  })
+})
+
+describe('a restart waiting for its taker', () => {
+  it('lets only the taker play the ball: nobody else kicks or dribbles it', () => {
+    const state = createMatch(aSheet())
+    Object.assign(state.restart, { waiting: true, taker: 9, kind: 'corner' })
+    Object.assign(state.ball, { x: 0, y: 0 })
+    Object.assign(state.players[5]!, { x: -0.3, y: 0, vx: 0.1, facing: 0, kickPower: 1 })
+    Object.assign(state.players[9]!, { x: 30, y: 0 })
+    advanceBall(state, heldDirection)
+    expect([state.ball.vx, state.ball.vy, state.ball.lastTouch]).toEqual([0, 0, -1])
+    Object.assign(state.players[9]!, { x: 0.3, y: 0, facing: 512, kickPower: 0 })
+    advanceBall(state, heldDirection)
+    expect(state.ball.lastTouch).toBe(9)
+    expect(state.ball.vx).toBeLessThan(0)
+  })
+
+  it('makes a throw-in a softer, lofted throw that cannot be steered', () => {
+    const throwAt = (kind: 'throwIn' | 'corner') => {
+      const state = createMatch(aSheet())
+      Object.assign(state.restart, { waiting: true, taker: 9, kind })
+      Object.assign(state.ball, { x: 0, y: 0 })
+      Object.assign(state.players[9]!, { x: -0.5, y: 0, facing: 0, kickPower: 1 })
+      advanceBall(state, heldDirection)
+      return state.ball
+    }
+    const thrown = throwAt('throwIn')
+    const kicked = throwAt('corner')
+    expect(thrown.vx).toBeLessThan(kicked.vx)
+    expect(thrown.vz).toBeGreaterThan(0)
+    expect(thrown.aftertouch.ticksLeft).toBe(0)
   })
 })

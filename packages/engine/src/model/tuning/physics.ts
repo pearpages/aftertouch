@@ -56,3 +56,7 @@ export const ROLLING_STOP_M_PER_TICK = perTick(0.06)
 export const SHOT_RANGE_M = 35
 /** A shot's line may pass this far wide of a post and still count as a shot (off target). */
 export const SHOT_WIDE_M = 6
+
+/** A throw-in leaves the hands at 6 m/s (power 0) to 15 m/s (power 1), rising at 3 m/s. */
+export const THROW_SPEED_M_PER_TICK = { min: perTick(6), max: perTick(15) }
+export const THROW_LIFT_M_PER_TICK = perTick(3)

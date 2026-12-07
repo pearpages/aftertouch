@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { aSheet } from '@aftertouch/contract/testing'
-import { createMatch } from '../../model/create-match.ts'
+import { matchInPlay as createMatch } from '../../testing.ts'
 import type { MatchState } from '../../model/state.ts'
 import { HALF_TIME_TICKS, MAX_STOPPAGE_MINUTES } from '../../model/tuning/clock.ts'
 import { advanceClock } from './advance-clock.ts'
@@ -28,7 +28,7 @@ describe('advanceClock', () => {
     expect(state.events).toEqual([
       { type: 'halfTime', tick: HALF - 1, at: { minute: 45, stoppage: 0 } },
     ])
-    expect(state.restart).toMatchObject({ inTicks: HALF_TIME_TICKS, kickoff: true })
+    expect(state.restart).toMatchObject({ inTicks: HALF_TIME_TICKS, kind: 'kickoff', side: 'away' })
     runClock(state, HALF_TIME_TICKS)
     expect(state.clock).toMatchObject({ phase: 'play', halfTick: 0 })
   })
@@ -45,7 +45,7 @@ describe('advanceClock', () => {
 
   it('adds the time the ball rested in the net as stoppage time, rounded up to whole minutes', () => {
     const state = match()
-    Object.assign(state.restart, { inTicks: PER_MINUTE + 2, kickoff: true })
+    Object.assign(state.restart, { inTicks: PER_MINUTE + 2, kind: 'kickoff' })
     runClock(state, HALF)
     expect(state.clock).toMatchObject({ half: 1, stoppageMinutes: 2 })
     runClock(state, 2 * PER_MINUTE - 1)
@@ -56,14 +56,14 @@ describe('advanceClock', () => {
 
   it('never adds more than 5 minutes', () => {
     const state = match()
-    Object.assign(state.restart, { inTicks: 20 * PER_MINUTE, kickoff: true })
+    Object.assign(state.restart, { inTicks: 20 * PER_MINUTE, kind: 'kickoff' })
     runClock(state, HALF)
     expect(state.clock.stoppageMinutes).toBe(MAX_STOPPAGE_MINUTES)
   })
 
   it('does not count a ball out of play as stoppage', () => {
     const state = match()
-    Object.assign(state.restart, { inTicks: PER_MINUTE * 3, kickoff: false })
+    Object.assign(state.restart, { inTicks: PER_MINUTE * 3, kind: 'throwIn' })
     runClock(state, HALF)
     expect(state.clock.stoppageMinutes).toBe(0)
   })

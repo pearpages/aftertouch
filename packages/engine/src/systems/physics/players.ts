@@ -13,11 +13,18 @@ const ARRIVAL_SLACK_M_PER_TICK = 1e-12
 /**
  * Moves every player one tick: velocity turns toward the player's intent (top speed that way,
  * or standing still) by at most their acceleration, then position follows, inside the playable
- * area. Allocates nothing (P11).
+ * area. A restart's taker, while it waits, only turns. Allocates nothing (P11).
  */
 export function advancePlayers(state: MatchState): void {
   for (let i = 0; i < state.players.length; i++) {
     const p = state.players[i]!
+    if (state.restart.waiting && i === state.restart.taker) {
+      // A taker waiting to restart turns on the spot, and does not run.
+      if (p.vx !== 0) p.vx = 0
+      if (p.vy !== 0) p.vy = 0
+      if (p.intent !== null) p.facing = p.intent
+      continue
+    }
     const top = p.params.topSpeedMPerTick
     const targetVx = p.intent === null ? 0 : cosOf(p.intent) * top
     const targetVy = p.intent === null ? 0 : sinOf(p.intent) * top

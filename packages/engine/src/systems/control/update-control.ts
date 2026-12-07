@@ -7,7 +7,8 @@ import { SWITCH_HOLD_TICKS, SWITCH_MARGIN_M } from '../../model/tuning/ai.ts'
  * team-mate who receives the ball takes control at once. Otherwise control follows the
  * outfield player nearest the ball, when they are 3 m nearer than the controlled one, so it
  * does not flicker. A switch command, when defending, moves it to the next one nearest the
- * ball, and control stays there for a second before following the ball again. A match with
+ * ball, and control stays there for a second before following the ball again. When the human's
+ * side has a restart, the human takes it (a goal kick is the keeper's, so the AI's). A match with
  * no human changes nothing.
  */
 export function updateControl(state: MatchState): void {
@@ -15,7 +16,19 @@ export function updateControl(state: MatchState): void {
   if (control.side === 'none') return
   const requested = control.switchRequested
   control.switchRequested = false
-  const { ball } = state
+  const { ball, restart } = state
+  // The human's side has a restart: they take it, unless the taker is the keeper.
+  const taker = state.players[restart.taker]
+  if (
+    restart.waiting &&
+    taker !== undefined &&
+    taker.side === control.side &&
+    taker.position !== 'GK'
+  ) {
+    control.player = restart.taker
+    control.heldTicks = 0
+    return
+  }
   const toucher = state.players[ball.lastTouch]
   const ours = toucher !== undefined && toucher.side === control.side
   // The keeper is always the AI's: a save of theirs keeps control where it was.

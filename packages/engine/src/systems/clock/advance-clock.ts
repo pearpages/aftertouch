@@ -1,5 +1,6 @@
 import { matchMinute, ticksPerMatchMinute } from '../../model/clock.ts'
 import { emit } from '../../model/events.ts'
+import { awardRestart } from '../../model/restart.ts'
 import type { MatchState } from '../../model/state.ts'
 import { HALF_TIME_TICKS, MAX_STOPPAGE_MINUTES } from '../../model/tuning/clock.ts'
 
@@ -8,7 +9,7 @@ import { HALF_TIME_TICKS, MAX_STOPPAGE_MINUTES } from '../../model/tuning/clock.
  * each side's possession, and the ticks the ball rests in the net after a goal. At the end of
  * regular time it announces stoppage time from those ticks, rounded up to whole match minutes
  * (+1 to +5, ADR-0006). At the end of a half it blows the whistle: `halfTime`, a 2 s break, ends
- * changed and the kickoff; `fullTime`, and the ball can no longer be played.
+ * changed and away's kickoff; `fullTime`, and the ball can no longer be played.
  */
 export function advanceClock(state: MatchState): void {
   const clock = state.clock
@@ -18,7 +19,7 @@ export function advanceClock(state: MatchState): void {
     return
   }
   countPossession(state)
-  if (state.restart.inTicks > 0 && state.restart.kickoff) clock.deadTicks += 1
+  if (state.restart.inTicks > 0 && state.restart.kind === 'kickoff') clock.deadTicks += 1
   clock.halfTick += 1
   const perMinute = ticksPerMatchMinute(clock)
   if (clock.halfTick === clock.halfTicks) {
@@ -46,9 +47,6 @@ function halfTime(state: MatchState): void {
   clock.stoppageMinutes = 0
   clock.deadTicks = 0
   clock.phase = 'halfTime'
-  const restart = state.restart
-  restart.inTicks = HALF_TIME_TICKS
-  restart.kickoff = true
-  restart.x = 0
-  restart.y = 0
+  // Home kicked off the first half, so away kicks off the second.
+  awardRestart(state, 'kickoff', 'away', HALF_TIME_TICKS, 0, 0)
 }

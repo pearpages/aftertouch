@@ -1,11 +1,12 @@
-/**
- * Provisional restarts, until the referee's laws arrive (#15): how long the ball stays dead
- * and where it comes back.
- */
+/** How the referee restarts play (#15): pauses and spots. The laws themselves are in `systems/referee/laws.ts`. */
 
 /** Ticks the ball rests in the net before the kickoff (1.5 s). */
 export const AFTER_GOAL_TICKS = 90
-/** Ticks before the ball comes back after going out (0.5 s). */
+/** Ticks before the ball is set down for a throw-in, corner or goal kick (0.5 s). */
 export const AFTER_OUT_TICKS = 30
-/** How far inside the touchline the ball comes back. */
-export const THROW_IN_INSIDE_M = 1
+/** How far inside the touchline the ball is set down for a throw-in. */
+export const THROW_IN_INSIDE_M = 0.3
+/** How far inside both lines the ball is set down for a corner. */
+export const CORNER_INSIDE_M = 0.5
+/** A goal kick is taken from the goal-area line, this far across on the side the ball went out. */
+export const GOAL_KICK_X_M = 5
