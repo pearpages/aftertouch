@@ -2,6 +2,7 @@ import type { Side } from '@aftertouch/contract'
 import type { BinaryAngle } from '../math/angle.ts'
 import type { Rng } from '../math/rng.ts'
 import type { PlayerParams } from './attributes.ts'
+import type { Clock } from './clock.ts'
 import type { EngineEvent } from './events.ts'
 
 /**
@@ -19,11 +20,18 @@ export interface MatchState {
   events: EngineEvent[]
   /** A dead ball waiting to come back into play. */
   restart: Restart
+  clock: Clock
+  /** Ticks of live play each side was last to touch the ball, for possession. */
+  possession: { home: number; away: number }
 }
 
-/** While `inTicks` > 0 the ball is dead; at 0 it is placed at `x`, `y`, still. */
+/**
+ * While `inTicks` > 0 the ball is dead. At 0 it comes back: a kickoff (everyone back to their
+ * spots) when `kickoff`, otherwise the ball alone is placed at `x`, `y`, still.
+ */
 export interface Restart {
   inTicks: number
+  kickoff: boolean
   x: number
   y: number
 }
@@ -57,6 +65,9 @@ export interface PlayerBody {
   readonly id: string
   readonly side: Side
   readonly params: PlayerParams
+  /** The player's kickoff spot in the first half; mirrored in the second. */
+  readonly kickoffX: number
+  readonly kickoffY: number
   x: number
   y: number
   vx: number

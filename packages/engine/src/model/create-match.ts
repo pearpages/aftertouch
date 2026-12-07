@@ -3,6 +3,7 @@ import { seedRng } from '../math/rng.ts'
 import { toParams } from './attributes.ts'
 import { PITCH_HALF_LENGTH_M } from './pitch.ts'
 import type { MatchState, PlayerBody } from './state.ts'
+import { TICKS_PER_SECOND } from './time.ts'
 
 /** How deep each position lines up at kickoff, as a share of the own half from the halfway line. */
 const KICKOFF_DEPTH: Readonly<Record<Position, number>> = { GK: 0.95, DF: 0.66, MF: 0.38, FW: 0.15 }
@@ -34,7 +35,16 @@ export function createMatch(sheet: MatchSheet): MatchState {
     },
     players: [...lineUp(sheet.home, 'home'), ...lineUp(sheet.away, 'away')],
     events: [],
-    restart: { inTicks: 0, x: 0, y: 0 },
+    restart: { inTicks: 0, kickoff: false, x: 0, y: 0 },
+    clock: {
+      half: 1,
+      halfTick: 0,
+      halfTicks: sheet.halfLengthMinutes * 60 * TICKS_PER_SECOND,
+      phase: 'play',
+      stoppageMinutes: 0,
+      deadTicks: 0,
+    },
+    possession: { home: 0, away: 0 },
   }
 }
 
@@ -47,12 +57,16 @@ function lineUp(team: TeamSheet, side: Side): PlayerBody[] {
     const mates = bank(player.position)
     const place = mates.indexOf(player)
     const across = -KICKOFF_SPREAD_M / 2 + ((place + 1) * KICKOFF_SPREAD_M) / (mates.length + 1)
+    const x = sign * across
+    const y = sign * KICKOFF_DEPTH[player.position] * PITCH_HALF_LENGTH_M
     return {
       id: player.id,
       side,
       params: toParams(player),
-      x: sign * across,
-      y: sign * KICKOFF_DEPTH[player.position] * PITCH_HALF_LENGTH_M,
+      kickoffX: x,
+      kickoffY: y,
+      x,
+      y,
       vx: 0,
       vy: 0,
       facing: side === 'home' ? 256 : 768,

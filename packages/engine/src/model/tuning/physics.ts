@@ -51,3 +51,8 @@ export const AFTERTOUCH_CURL_M_PER_TICK2 = perTick2(6)
 export const AFTERTOUCH_LIFT_M_PER_TICK2 = perTick2(8)
 /** Below this speed a rolling ball stops (6 cm/s), so it comes to rest instead of creeping. */
 export const ROLLING_STOP_M_PER_TICK = perTick(0.06)
+
+/** A kick toward goal from within this distance of the goal line can be a shot. */
+export const SHOT_RANGE_M = 35
+/** A shot's line may pass this far wide of a post and still count as a shot (off target). */
+export const SHOT_WIDE_M = 6

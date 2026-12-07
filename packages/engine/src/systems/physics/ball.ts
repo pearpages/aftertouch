@@ -1,4 +1,7 @@
 import { cosOf, sinOf, toAngle } from '../../math/angle.ts'
+import { matchMinute } from '../../model/clock.ts'
+import { defendedEnd } from '../../model/ends.ts'
+import { emit } from '../../model/events.ts'
 import {
   GOAL_DEPTH_M,
   GOAL_HALF_WIDTH_M,
@@ -22,6 +25,8 @@ import {
   KICK_SPEED_M_PER_TICK,
   NET_KEEP,
   ROLLING_KEEP,
+  SHOT_RANGE_M,
+  SHOT_WIDE_M,
   ROLLING_STOP_M_PER_TICK,
   STANDING_M_PER_TICK,
   SUBSTEPS,
@@ -35,12 +40,13 @@ import type { AftertouchStrategy } from './aftertouch.ts'
 /**
  * Moves the ball one tick: the kicks asked for this tick, aftertouch from `aftertouch`,
  * gravity, bounces and friction, the posts, the bar and the net, then a touch by the nearest
- * player (a dribble push, or a trap when they stand). While the ball is dead it still moves
- * (it settles in the net) but nobody can play it. Allocates nothing (P11).
+ * player (a dribble push, or a trap when they stand). A kick toward goal emits a `shot` event.
+ * While the ball is dead, or the clock is stopped, it still moves (it settles in the net) but
+ * nobody can play it. Allocates nothing but that rare event (P11).
  */
 export function advanceBall(state: MatchState, aftertouch: AftertouchStrategy): void {
   const { ball } = state
-  const live = state.restart.inTicks === 0
+  const live = state.restart.inTicks === 0 && state.clock.phase === 'play'
   if (live && ball.untouchableTicks === 0) kick(state)
   for (const p of state.players) p.kickPower = -1
   steer(state, aftertouch)
@@ -82,8 +88,32 @@ function kick(state: MatchState): void {
     ball.aftertouch.by = i
     ball.aftertouch.angle = p.facing
     ball.aftertouch.ticksLeft = AFTERTOUCH_TICKS
+    judgeShot(state, i)
     return
   }
+}
+
+/**
+ * A kick is a shot when it heads for the goal the kicker attacks from within 35 m and its
+ * straight line passes within 6 m of the posts; on target when it passes between them. Curl
+ * and height are not counted: the line is the kick's direction as it leaves the foot.
+ */
+function judgeShot(state: MatchState, kicker: number): void {
+  const { ball } = state
+  const p = state.players[kicker]!
+  const attacking = -defendedEnd(p.side, state.clock.half)
+  const toLine = attacking * PITCH_HALF_LENGTH_M - ball.y
+  if (ball.vy * attacking <= 0 || Math.abs(toLine) > SHOT_RANGE_M) return
+  const xAtLine = ball.x + ball.vx * (toLine / ball.vy)
+  if (Math.abs(xAtLine) > GOAL_HALF_WIDTH_M + SHOT_WIDE_M) return
+  emit(state, {
+    type: 'shot',
+    tick: state.tick,
+    at: matchMinute(state),
+    side: p.side,
+    player: kicker,
+    onTarget: Math.abs(xAtLine) < GOAL_HALF_WIDTH_M,
+  })
 }
 
 /** Aftertouch: the steering direction relative to the kick curls the ball and lifts or dips it. */

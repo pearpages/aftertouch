@@ -107,6 +107,23 @@ describe('the match loop', () => {
     expect(render.frames.at(-1)!.camera.y).toBeGreaterThan(5)
   })
 
+  it('hands over the match report once, at full time', () => {
+    const clock = fakeClock()
+    const reports: unknown[] = []
+    const loop = createMatchLoop(
+      aSheet({ halfLengthMinutes: 2 }),
+      { clock: clock.clock, input: fakeInput().input, renderer: fakeRenderer().renderer },
+      { onFullTime: (r) => reports.push(r) },
+    )
+    loop.start()
+    Object.assign(loop.state.clock, { half: 2, halfTick: loop.state.clock.halfTicks - 2 })
+    clock.frame(STEP_MS)
+    expect(reports).toHaveLength(0)
+    clock.frame(STEP_MS)
+    clock.frame(STEP_MS * 3)
+    expect(reports).toEqual([expect.objectContaining({ score: { home: 0, away: 0 } })])
+  })
+
   it('controls a home player when the human plays at home', () => {
     const { loop } = setup()
     expect(loop.state.players[loop.controlled]!.side).toBe('home')

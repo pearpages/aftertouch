@@ -1,19 +1,34 @@
-import type { Side } from '@aftertouch/contract'
+import type { MatchMinute, Side } from '@aftertouch/contract'
 import type { MatchState } from './state.ts'
+
+/** Every event has the tick and the match minute it happened at. */
+interface At {
+  readonly tick: number
+  readonly at: MatchMinute
+}
 
 /**
  * What happened in a match, in the order it happened: the source of truth for the report, the
- * sound and the score on screen. More kinds come with the referee and the clock.
+ * sound and the score on screen. More kinds come with the referee's laws and substitutions.
  */
-export type EngineEvent = {
-  readonly type: 'goal'
-  readonly tick: number
-  /** The side the goal counts for, own goals included. */
-  readonly side: Side
-  /** The slot of the last player to touch the ball, or −1 if nobody had. */
-  readonly scorer: number
-  readonly ownGoal: boolean
-}
+export type EngineEvent =
+  | (At & {
+      readonly type: 'goal'
+      /** The side the goal counts for, own goals included. */
+      readonly side: Side
+      /** The slot of the last player to touch the ball, or −1 if nobody had. */
+      readonly scorer: number
+      readonly ownGoal: boolean
+    })
+  | (At & {
+      readonly type: 'shot'
+      readonly side: Side
+      readonly player: number
+      /** Heading between the posts when kicked. */
+      readonly onTarget: boolean
+    })
+  | (At & { readonly type: 'halfTime' })
+  | (At & { readonly type: 'fullTime' })
 
 /**
  * Appends an event to the match's log. The one allocation `step` allows, since events are

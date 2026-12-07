@@ -7,8 +7,10 @@ body {
 
 .demo {
   display: grid;
-  place-items: center;
-  height: 100%;
+  place-content: center;
+  justify-items: center;
+  gap: 1rem;
+  min-height: 100%;
 }
 
 .aftertouch-screen {
@@ -20,4 +22,32 @@ body {
   color: #ff8a80;
   font: 14px/1.4 monospace;
   padding: 1rem;
+}
+
+.demo__report {
+  color: #e8f5e9;
+  font: 14px/1.5 monospace;
+  text-align: center;
+  padding-bottom: 1rem;
+}
+
+.demo__report-score {
+  font-size: 18px;
+  margin: 0 0 0.5rem;
+}
+
+.demo__report-goals {
+  list-style: none;
+  margin: 0 0 0.75rem;
+  padding: 0;
+}
+
+.demo__report-stats {
+  margin: 0 auto;
+  border-spacing: 1.5rem 0.1rem;
+}
+
+.demo__report-stats th {
+  font-weight: normal;
+  color: #a5d6a7;
 }

@@ -1,4 +1,4 @@
-import type { MatchSheet } from '@aftertouch/contract'
+import type { MatchReport, MatchSheet } from '@aftertouch/contract'
 import { browserClock } from './browser-clock.ts'
 import { keyboardInput } from './input/keyboard.ts'
 import { createMatchLoop, type MatchLoop } from './loop/match-loop.ts'
@@ -6,20 +6,23 @@ import { canvasRenderer } from './render/canvas-renderer.ts'
 
 /**
  * Plays a match in `host`: adds the screen, listens to the keyboard and runs the loop. The
- * sheet must already be valid (`validateSheet`). Returns a handle to stop it, which removes
- * the screen and the listeners. `playMatch`, resolving to the match report, comes with #13.
+ * sheet must already be valid (`validateSheet`). `onFullTime` gets the match report once, at
+ * full time; the screen stays until `stop`, which removes it and the listeners.
  *
  * @example
- * const match = startMatch(document.querySelector('main')!, sheet)
+ * const match = startMatch(document.querySelector('main')!, sheet, {
+ *   onFullTime: (report) => save(report),
+ * })
  * match.stop()
  */
 export function startMatch(
   host: HTMLElement,
   sheet: MatchSheet,
+  options: { onFullTime?: (report: MatchReport) => void } = {},
 ): { stop(): void; loop: MatchLoop } {
   const renderer = canvasRenderer(host)
   const input = keyboardInput(window)
-  const loop = createMatchLoop(sheet, { clock: browserClock, input, renderer })
+  const loop = createMatchLoop(sheet, { clock: browserClock, input, renderer }, options)
   loop.start()
   return {
     loop,
@@ -29,6 +32,16 @@ export function startMatch(
       renderer.dispose()
     },
   }
+}
+
+/**
+ * Plays a match in `host` and resolves with the match report at full time: the call Futbol
+ * Manager makes. The screen stays on the final score; remove `host`'s content to clear it.
+ *
+ * @example const report = await playMatch(element, sheet)
+ */
+export function playMatch(host: HTMLElement, sheet: MatchSheet): Promise<MatchReport> {
+  return new Promise((resolve) => startMatch(host, sheet, { onFullTime: resolve }))
 }
 
 export { createMatchLoop, type MatchLoop } from './loop/match-loop.ts'

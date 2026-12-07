@@ -2,6 +2,7 @@ import { toAngle } from '../math/angle.ts'
 import type { Command } from '../model/command.ts'
 import type { MatchState } from '../model/state.ts'
 import { heldDirection, type AftertouchStrategy } from '../systems/physics/aftertouch.ts'
+import { advanceClock } from '../systems/clock/advance-clock.ts'
 import { advanceBall } from '../systems/physics/ball.ts'
 import { advancePlayers } from '../systems/physics/players.ts'
 import { judge } from '../systems/referee/judge.ts'
@@ -25,6 +26,7 @@ export function step(state: MatchState, commands: readonly Command[]): void {
   advancePlayers(state)
   advanceBall(state, AFTERTOUCH)
   judge(state)
+  advanceClock(state)
   state.tick += 1
 }
 

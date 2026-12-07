@@ -2,6 +2,8 @@
 export { createMatch } from './model/create-match.ts'
 export { step } from './pipeline/step.ts'
 export { hashState } from './model/hash.ts'
+export { buildReport } from './model/report.ts'
+export { matchMinute, type Clock } from './model/clock.ts'
 export { ANGLES, type BinaryAngle } from './math/angle.ts'
 export {
   PITCH_LENGTH_M,
