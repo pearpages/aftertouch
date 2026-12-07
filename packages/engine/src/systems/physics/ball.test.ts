@@ -429,6 +429,30 @@ describe('a pass (#69)', () => {
     }
   })
 
+  it('gets there firmly and is controlled: 20 m in well under 2 s', () => {
+    const state = emptyPitch()
+    passer(state, 0)
+    place(state, 5, 0, 20)
+    let ticks = 0
+    while (state.ball.carrier !== 5 && ticks < 300) {
+      run(state, 1)
+      ticks += 1
+    }
+    expect(state.ball.carrier).toBe(5)
+    expect(ticks).toBeLessThan(100)
+  })
+
+  it('cannot be taken back by the passer running after it, even when short', () => {
+    for (const d of [3, 8]) {
+      const state = emptyPitch()
+      const p = passer(state, 0)
+      Object.assign(p, { intent: 256, vy: p.params.topSpeedMPerTick })
+      place(state, 5, 0, d)
+      for (let t = 0; t < 120 && state.ball.carrier !== 5; t++) run(state, 1)
+      expect(state.ball.carrier).toBe(5)
+    }
+  })
+
   it('goes to the nearest one even when they are right beside the passer', () => {
     const state = emptyPitch()
     passer(state, 0)
@@ -475,21 +499,23 @@ describe('a pass (#69)', () => {
   })
 
   it('goes into space the way the passer faces when held past 0.5, further the longer (#70)', () => {
-    /** Where a pass with `power` comes to rest, with a team-mate off to the side in the cone. */
-    const restsAt = (power: number) => {
+    /** Where the ball is, and how fast, as it reaches `spotM` up the pitch, with a team-mate off to the side in the cone. */
+    const atSpot = (power: number, spotM: number) => {
       const state = emptyPitch()
       passer(state, power)
       place(state, 5, 8, 10)
-      for (let t = 0; t < 600; t++) run(state, 1)
+      for (let t = 0; t < 600 && state.ball.y < spotM; t++) run(state, 1)
       expect(state.ball.lastTouch).toBe(0)
-      return state.ball
+      return { x: state.ball.x, speedMps: Math.hypot(state.ball.vx, state.ball.vy) * 60 }
     }
-    const short = restsAt(0.5)
-    expect(short.x).toBeCloseTo(0, 6)
-    expect(short.y).toBeCloseTo(10, 0)
-    const longer = restsAt(0.6) // 19 m, still along the ground
-    expect(longer.y).toBeGreaterThan(short.y)
-    expect(longer.y).toBeCloseTo(19, 0)
+    for (const [power, spotM] of [
+      [0.5, 10],
+      [0.6, 19],
+    ] as const) {
+      const at = atSpot(power, spotM)
+      expect(at.x).toBeCloseTo(0, 6)
+      expect(at.speedMps).toBeCloseTo(8, 0)
+    }
     const state = emptyPitch()
     passer(state, 0.45)
     place(state, 5, 8, 10)
@@ -517,9 +543,9 @@ describe('a pass (#69)', () => {
     const state = emptyPitch()
     passer(state, 0)
     for (let i = 1; i < 11; i++) state.players[i]!.sentOff = true
-    for (let t = 0; t < 600; t++) run(state, 1)
+    for (let t = 0; t < 600 && state.ball.y < 10; t++) run(state, 1)
     expect(state.ball.x).toBeCloseTo(0, 6)
-    expect(state.ball.y).toBeCloseTo(10, 0)
+    expect(Math.hypot(state.ball.vx, state.ball.vy) * 60).toBeCloseTo(8, 0)
   })
 
   it('is not a shot, even toward goal', () => {

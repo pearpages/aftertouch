@@ -37,8 +37,10 @@ export const KEEPER_FOLLOW = 0.3
 export const KEEPER_READS_M = 25
 export const KEEPER_READS_SPEED_M_PER_TICK = 8 / 60
 
-/** Auto-switching moves control only to a player this much nearer the ball, so it does not flicker. */
-export const SWITCH_MARGIN_M = 3
+/** Defending, auto-switching moves control only to a player this much nearer the rival with the ball, so it does not flicker. */
+export const SWITCH_MARGIN_M = 1
+/** A pass hands control to its receiver once the ball is this near them (#75). */
+export const RECEIVE_WITHIN_M = 5
 /** After a switch, control stays with the chosen player this long before following the ball again. */
 export const SWITCH_HOLD_TICKS = 60
 

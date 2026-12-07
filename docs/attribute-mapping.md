@@ -53,7 +53,7 @@ nearest of all when nobody is there, with just the pace to get there: along the 
 pass error from them, in any direction, rolled on the match's seeded PRNG.
 
 A pass held past power 0.5 (D held over about 0.25 s) goes into space instead (#70): the way
-the passer faces, to a spot 10 m away at 0.5 rising to 55 m at full power, where it stops, with
+the passer faces, through a spot 10 m away at 0.5 rising to 55 m at full power, with
 the same pass error around that spot.
 
 A tackle that reaches the ball but not the player is clean, and one that reaches the player but

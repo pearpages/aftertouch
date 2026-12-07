@@ -39,8 +39,9 @@ hold, the harder and higher. D passes to the nearest team-mate you face (the nea
 nobody is in front), along the ground, or in the air when they are over 25 m away; a better
 passer lands it nearer their feet. Hold D longer than a quarter of a second and the ball goes
 into space the way you face instead: 10 m just past that, up to 55 m at half a second. Just after the kick, hold a direction to bend the ball: sideways
-curls it, back lifts it, forward keeps it low. You play against the computer: you control the
-player nearest the ball, and S switches to the next one nearest it, attacking or defending
+curls it, back lifts it, forward keeps it low. You play against the computer. When you pass, you
+take over the team-mate it is for as the ball reaches them; defending, you control the player
+nearest the rival with the ball. S switches to the next one nearest it, attacking or defending
 (never off the player with the ball). Right on the player
 with the ball you lock on (a mark at their feet) and follow them; D tries to steal it, never a
 foul. A little further off, F tackles (a slide when running); with nobody near, F does

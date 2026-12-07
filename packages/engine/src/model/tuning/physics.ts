@@ -126,5 +126,5 @@ export const PASS_INTO_SPACE_M = { min: 10, max: 55 }
 export const PASS_LOFT_FROM_M = 25
 /** The lift of a lofted pass: it flies about 1.8 s before landing at the team-mate. */
 export const PASS_LOFT_LIFT_M_PER_TICK = perTick(9)
-/** A ground pass is paced to roll this far past its team-mate, so it reaches them moving. */
-export const PASS_ROLL_PAST_M = 4
+/** A ground pass reaches its team-mate, or its spot in space, still this fast: firm, but easy to control. */
+export const PASS_ARRIVES_M_PER_TICK = perTick(8)

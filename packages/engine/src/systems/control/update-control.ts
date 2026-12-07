@@ -1,13 +1,13 @@
 import { distanceTo, hasBall, nearestTo } from '../../model/nearest.ts'
 import type { MatchState } from '../../model/state.ts'
-import { SWITCH_HOLD_TICKS, SWITCH_MARGIN_M } from '../../model/tuning/ai.ts'
+import { RECEIVE_WITHIN_M, SWITCH_HOLD_TICKS, SWITCH_MARGIN_M } from '../../model/tuning/ai.ts'
 
 /**
  * Picks the player the human controls, before the AI decides for the rest (ADR-0006). A
- * team-mate who receives the ball takes control at once. Otherwise control follows the
- * outfield player nearest the ball, when they are 3 m nearer than the controlled one, so it
- * does not flicker; while the side has the ball, control stays put until a team-mate receives
- * it. A switch command moves it to the next one nearest the ball, and control stays there for
+ * team-mate who receives the ball takes control at once, and a pass hands it over as the ball
+ * nears them (#75): to its receiver, or, into space, to the team-mate nearest the ball, within
+ * 5 m. Defending, control follows the outfield player nearest the rival with the ball (or the
+ * loose ball), when they are 1 m nearer than the controlled one, so it does not flicker. A switch command moves it to the next one nearest the ball, and control stays there for
  * a second; when attacking too (#55), but never off the player with the ball at their feet. When the human's
  * side has a restart, the human takes it, a goal kick with the keeper. The keeper is the
  * human's too once they win the ball (#59), to play it out like anyone, and the AI's again
@@ -59,18 +59,27 @@ export function updateControl(state: MatchState): void {
     control.heldTicks = 0
     return
   }
-  if (ours) {
-    // The side has the ball: control stays put until a team-mate receives it.
-    if (control.heldTicks > 0) control.heldTicks -= 1
-    return
-  }
   if (control.heldTicks > 0) {
     control.heldTicks -= 1
     return
   }
-  const nearest = nearestTo(state, control.side, ball.x, ball.y, -1, false)
+  if (ours) {
+    // The side has the ball. On its way, a pass hands control to who it is for, or into space
+    // to the team-mate nearest it, once it is within RECEIVE_WITHIN_M of them (#75).
+    if (ball.carrier !== -1) return
+    const to =
+      ball.passTo !== -1 ? ball.passTo : nearestTo(state, control.side, ball.x, ball.y, -1, false)
+    const receiver = state.players[to]
+    if (receiver === undefined || receiver.position === 'GK' || to === control.player) return
+    if (distanceTo(state, to, ball.x, ball.y) < RECEIVE_WITHIN_M) control.player = to
+    return
+  }
+  // Defending: the player nearest the rival with the ball, or the loose ball (#75).
+  const rival = state.players[ball.carrier]
+  const x = rival !== undefined && rival.side !== control.side ? rival.x : ball.x
+  const y = rival !== undefined && rival.side !== control.side ? rival.y : ball.y
+  const nearest = nearestTo(state, control.side, x, y, -1, false)
   if (nearest === -1 || nearest === control.player) return
-  const gain =
-    distanceTo(state, control.player, ball.x, ball.y) - distanceTo(state, nearest, ball.x, ball.y)
+  const gain = distanceTo(state, control.player, x, y) - distanceTo(state, nearest, x, y)
   if (gain > SWITCH_MARGIN_M) control.player = nearest
 }
