@@ -107,15 +107,32 @@ export const TACKLE_KNOCK_M_PER_TICK = perTick(6)
  */
 export const FROM_BEHIND_COS = 0.5
 
-/** A keeper's dive: sideways at 6 m/s, slowing over 0.5 s, then down 0.6 s. */
+/** A keeper's dive: sideways at 6 m/s, slowing over 0.5 s (about 1.7 m), then down 0.6 s. */
 export const DIVE_SPEED_M_PER_TICK = perTick(6)
 export const DIVE_TICKS = 30
-/** A diving keeper reaches a ball below this height. */
+/** A keeper's hands reach a ball below this height. */
 export const DIVE_HEIGHT_M = 2
 /** At a penalty, the keeper's guess as the kick is taken: their left, their right, or stay. */
 export const DIVE_GUESS = { left: 0.4, right: 0.4 }
-/** A parry sends the ball back the way it came with this share of its speed. */
-export const PARRY_KEEP = 0.35
+/** A parry (#45) sends the ball out to the side, away from goal, with this share of its speed. */
+export const PARRY_KEEP = 0.5
+/** A parried ball's direction: this share across the goal, the side the keeper went… */
+export const PARRY_SIDE = 0.95
+/** …and this share out, away from the goal line. */
+export const PARRY_OUT = 0.3
+/** A ball slower than this, in the hands of a keeper who did not dive for it, is always caught (#45). */
+export const CATCH_BELOW_M_PER_TICK = perTick(15)
+/** At this pace a keeper's catch chance is down to half, and stays there for harder shots. */
+export const CATCH_HALF_AT_M_PER_TICK = perTick(30)
+/** A keeper reads a ball coming at their goal faster than this, from a rival, as a shot (#45). */
+export const SHOT_READ_M_PER_TICK = perTick(8)
+/** …and only one headed no further than this outside a post. */
+export const SHOT_READ_WIDE_M = 1
+/** A keeper dives once the ball will reach them within a dive's length, and they could not take it standing. */
+export const DIVE_WITHIN_TICKS = 30
+/** A keeper holds the ball at most 6 s; then it is kicked long, at this power, up the pitch. */
+export const HANDS_MAX_TICKS = 360
+export const HANDS_RELEASE_POWER = 1
 
 /** A pass (#54) looks for a team-mate within this angle of the passer's facing (45°). */
 export const PASS_CONE_ANGLE = 128

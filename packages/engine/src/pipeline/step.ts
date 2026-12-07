@@ -6,6 +6,7 @@ import { decide } from '../systems/ai/decide.ts'
 import { advanceClock } from '../systems/clock/advance-clock.ts'
 import { updateControl } from '../systems/control/update-control.ts'
 import { advanceBall } from '../systems/physics/ball.ts'
+import { advanceKeepers } from '../systems/physics/keeper.ts'
 import { advancePlayers } from '../systems/physics/players.ts'
 import { advanceLocks } from '../systems/physics/lock.ts'
 import { advanceTackles } from '../systems/physics/tackle.ts'
@@ -43,6 +44,7 @@ export function step(state: MatchState, commands: readonly Command[], ai: Ai = d
   ai(state, AI_COMMANDS)
   for (let i = 0; i < AI_COMMANDS.count; i++) applyCommand(state, AI_COMMANDS.items[i]!)
   advanceLocks(state)
+  advanceKeepers(state)
   advancePlayers(state)
   advanceTackles(state)
   advanceBall(state, AFTERTOUCH)

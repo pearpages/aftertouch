@@ -105,6 +105,13 @@ export interface Ball {
   carrier: number
   /** The team-mate a pass in flight is going to (#75), or −1: into space, or not a pass. A touch clears it. */
   passTo: number
+  /**
+   * The keeper holding it in their hands (#45), or −1. No rival can take it until they kick or
+   * pass it, or carry it out of their box.
+   */
+  hands: number
+  /** Ticks the keeper in `hands` has held it. */
+  handsTicks: number
   aftertouch: Aftertouch
 }
 
@@ -160,8 +167,10 @@ export interface PlayerBody {
   sliding: boolean
   /** Ticks left on the ground after a slide or a dive: the player cannot move or tackle. */
   downTicks: number
-  /** Ticks left of a keeper's dive: they fly sideways and parry a ball within reach (#17). */
+  /** Ticks left of a keeper's dive: they fly sideways, their hands reaching for the ball (#17, #45). */
   diveTicks: number
+  /** Ticks a keeper has seen a shot coming at their goal (#45): they dive after their reaction time. */
+  readTicks: number
   /** Yellow cards so far: a second one is a red (#17). */
   yellowCards: number
   /** Sent off: parked off the pitch, and every system leaves them out; the team plays a man down. */

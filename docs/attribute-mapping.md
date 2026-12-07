@@ -30,7 +30,9 @@ Provisional and linear until #5 tunes them. `a` is the attribute, 1–99.
 | Dribble lead: how far ahead of a running carrier the ball stays (dribbling; 0.3 m standing) | 0.7 − 0.4 × (a − 1) / 98 m | 0.7 | 0.45 | 0.3 |
 | Tackle reach: how far ahead a tackle gets the ball or the player (tackling) | 0.8 + 0.6 × (a − 1) / 98 m | 0.8 | 1.17 | 1.4 |
 | Clean chance: when a tackle reaches both, the chance it takes the ball, not the player (tackling) | 0.5 + 0.4 × (a − 1) / 98 | 0.50 | 0.75 | 0.90 |
-| Dive reach: how far from a diving keeper's body the ball is parried (keeping) | 0.7 + 0.7 × (a − 1) / 98 m | 0.7 | 1.14 | 1.4 |
+| Dive reach: how far from a keeper's body their hands reach the ball, diving or standing (keeping) | 0.7 + 0.7 × (a − 1) / 98 m | 0.7 | 1.14 | 1.4 |
+| Reaction: how long a keeper takes to dive at a shot coming at goal (keeping) | 0.35 − 0.25 × (a − 1) / 98 s | 0.35 | 0.19 | 0.10 |
+| Catch chance: a shot in the hands is caught, not parried (keeping; less for a harder shot) | 0.2 + 0.5 × (a − 1) / 98 | 0.20 | 0.51 | 0.70 |
 | Pass error: the most a pass lands from its team-mate's feet (passing) | 4 − 3.5 × (a − 1) / 98 m | 4.0 | 1.82 | 0.5 |
 | Steal skill: added to a steal's chance (tackling) | 0.3 × (a − 1) / 98 | 0 | 0.19 | 0.3 |
 | Hold skill: taken off a steal's chance against this carrier (dribbling) | 0.3 × (a − 1) / 98 | 0 | 0.19 | 0.3 |
@@ -69,9 +71,16 @@ stamina makes last longer. It refills in 10 s running or walking, 5 s standing, 
 attribute; once empty, a sprint starts again only from a fifth of the bar. Tiring over the
 match is #20.
 
-At a penalty the keeper guesses a side as the kick is taken (#17) and dives that way; the
-ball is parried if it passes within their dive reach. Catching against parrying, and diving in
-open play, come with #45.
+At a penalty the keeper guesses a side as the kick is taken (#17) and dives that way.
+
+In open play (#45) a keeper reads a shot coming at the goal they defend and, after their
+reaction time, dives toward where it will cross the line, the same way as at a penalty. The
+dive is always the AI's, on the human's side too. A ball in their own box that comes within
+their dive reach, diving or standing, and below 2 m, is in their hands: one slower than 15 m/s
+that is not met with a dive is always caught; otherwise it is caught on a roll of the catch
+chance, scaled down as the shot gets harder, to half at 30 m/s; otherwise it is parried out
+to the side, at half its pace. A caught ball stays in the keeper's hands: no rival can take it
+until they kick or pass it.
 
 ## Tactic
 

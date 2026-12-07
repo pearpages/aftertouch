@@ -17,8 +17,12 @@ export interface PlayerParams {
   readonly tackleReachM: number
   /** When a tackle reaches both ball and player, the chance it takes the ball cleanly, 0–1. */
   readonly cleanTackleChance: number
-  /** How far from a diving keeper's body the ball is parried, in metres. */
+  /** How far from a keeper's body their hands reach the ball, diving or standing, in metres. */
   readonly diveReachM: number
+  /** Ticks a keeper takes to dive at a shot coming at goal (#45). */
+  readonly reactionTicks: number
+  /** The chance a shot in a keeper's hands is caught, not parried, 0–1, before its pace (#45). */
+  readonly catchChance: number
   /** The most a pass lands from its team-mate's feet (#69), in metres. */
   readonly passErrorM: number
   /** Added to the chance of a steal this player tries, 0–0.3 (`stealChance`). */
@@ -45,7 +49,11 @@ const CLEAN_TACKLE_CHANCE = { at1: 0.5, at99: 0.9 }
 
 /** Dive reach: 0.7 m at keeping 1 to 1.4 m at keeping 99. */
 const DIVE_REACH_M = { at1: 0.7, at99: 1.4 }
-/** Pass error: 6° at passing 1 to 1° at passing 99. */
+/** Reaction: 0.35 s at keeping 1 to 0.1 s at keeping 99 (#45). */
+const REACTION_S = { at1: 0.35, at99: 0.1 }
+/** Catch chance: 0.2 at keeping 1 to 0.7 at keeping 99 (#45). */
+const CATCH_CHANCE = { at1: 0.2, at99: 0.7 }
+/** Pass error: 4 m at passing 1 to 0.5 m at passing 99. */
 const PASS_ERROR_M = { at1: 4, at99: 0.5 }
 /** Steal and hold skill: 0 at 1 to 0.3 at 99, from tackling and dribbling. */
 const STEAL_SKILL = { at1: 0, at99: 0.3 }
@@ -72,6 +80,8 @@ export function toParams(player: PlayerSheet): PlayerParams {
     tackleReachM: along(TACKLE_REACH_M, tackling),
     cleanTackleChance: along(CLEAN_TACKLE_CHANCE, tackling),
     diveReachM: along(DIVE_REACH_M, keeping),
+    reactionTicks: along(REACTION_S, keeping) * TICKS_PER_SECOND,
+    catchChance: along(CATCH_CHANCE, keeping),
     passErrorM: along(PASS_ERROR_M, passing),
     stealSkill: along(STEAL_SKILL, tackling),
     holdSkill: along(HOLD_SKILL, dribbling),

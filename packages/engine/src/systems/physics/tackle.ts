@@ -60,7 +60,8 @@ export function advanceTackles(state: MatchState): void {
 function steal(state: MatchState, i: number): void {
   const p = state.players[i]!
   const carrier = state.players[p.lockedOn]!
-  if (nextFloat(state.rng) >= stealChance(p.params, carrier.params)) {
+  // Nobody steals from a keeper's hands (#45).
+  if (state.ball.hands !== -1 || nextFloat(state.rng) >= stealChance(p.params, carrier.params)) {
     p.stealCooldownTicks = STEAL_COOLDOWN_TICKS
     return
   }
@@ -101,7 +102,9 @@ function resolve(state: MatchState, i: number): void {
   const reach = p.params.tackleReachM
   const bx = ball.x - p.x
   const by = ball.y - p.y
-  const reachesBall = ball.z < KICK_HEIGHT_M && bx * bx + by * by <= reach * reach
+  // A ball in a keeper's hands cannot be tackled away (#45).
+  const reachesBall =
+    ball.hands === -1 && ball.z < KICK_HEIGHT_M && bx * bx + by * by <= reach * reach
   const victim = opponentInReach(state, i, reach)
   // Roll only when it decides something, so the PRNG's sequence depends on real contests.
   const roll = reachesBall && victim !== -1 ? nextFloat(state.rng) : 0

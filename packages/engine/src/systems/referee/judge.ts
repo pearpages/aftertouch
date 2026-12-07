@@ -201,6 +201,7 @@ function sendOff(p: PlayerBody): void {
   p.sliding = false
   p.downTicks = 0
   p.diveTicks = 0
+  p.readTicks = 0
 }
 
 /** The dead ball's pause is over: the ball on its spot, the taker beside it, opponents away. */
@@ -220,6 +221,8 @@ function setUp(state: MatchState): void {
   ball.untouchableTicks = 0
   ball.carrier = -1
   ball.passTo = -1
+  ball.hands = -1
+  ball.handsTicks = 0
   ball.aftertouch.ticksLeft = 0
   const side = restart.side
   const taker =

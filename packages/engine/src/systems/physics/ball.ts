@@ -7,15 +7,14 @@ import {
   GOAL_DEPTH_M,
   GOAL_HALF_WIDTH_M,
   GOAL_HEIGHT_M,
+  inPenaltyArea,
   PITCH_HALF_LENGTH_M,
 } from '../../model/pitch.ts'
 import type { Ball, MatchState, PlayerBody } from '../../model/state.ts'
 import {
   DIVE_GUESS,
-  DIVE_HEIGHT_M,
   DIVE_SPEED_M_PER_TICK,
   DIVE_TICKS,
-  PARRY_KEEP,
   AFTERTOUCH_CURL_M_PER_TICK2,
   AFTERTOUCH_LIFT_M_PER_TICK2,
   AFTERTOUCH_TICKS,
@@ -54,6 +53,7 @@ import {
   WOODWORK_RADIUS_M,
 } from '../../model/tuning/physics.ts'
 import type { AftertouchStrategy } from './aftertouch.ts'
+import { keeperHands } from './keeper.ts'
 
 /**
  * Moves the ball one tick: the kicks asked for this tick, aftertouch from `aftertouch`,
@@ -61,8 +61,9 @@ import type { AftertouchStrategy } from './aftertouch.ts'
  * carrier, or a block (#68). A kick toward goal emits a `shot` event.
  * While the ball is dead, or the clock is stopped, it still moves (it settles in the net) but
  * nobody can play it; while a restart waits, only its taker can (a throw-in is a softer,
- * lofted throw, never steered). A penalty kick makes the keeper dive; a diving keeper parries
- * the ball. Allocates nothing but that rare event (P11).
+ * lofted throw, never steered). A penalty kick makes the keeper dive. A keeper's hands catch or
+ * parry a rival's ball in their box (#45); a ball in the hands stays there, at their feet, until
+ * they kick it or carry it out of the box. Allocates nothing but that rare event (P11).
  */
 export function advanceBall(state: MatchState, aftertouch: AftertouchStrategy): void {
   const { ball } = state
@@ -72,13 +73,23 @@ export function advanceBall(state: MatchState, aftertouch: AftertouchStrategy): 
     state.players[i]!.kickPower = -1
     state.players[i]!.kickIsPass = false
   }
+  if (ball.hands !== -1 && hold(state)) return
   steer(state, aftertouch)
   fly(ball)
-  const diver = diving(state)
+  let homeKeeper = -1
+  let awayKeeper = -1
+  for (let i = 0; i < state.players.length; i++) {
+    if (state.players[i]!.position !== 'GK') continue
+    if (state.players[i]!.side === 'home') homeKeeper = i
+    else awayKeeper = i
+  }
   for (let s = 0; s < SUBSTEPS; s++) {
     ball.x += ball.vx / SUBSTEPS
     ball.y += ball.vy / SUBSTEPS
-    if (diver !== -1) parry(ball, state.players[diver]!, diver)
+    if (live && !state.restart.waiting) {
+      if (homeKeeper !== -1) keeperHands(state, homeKeeper)
+      if (awayKeeper !== -1) keeperHands(state, awayKeeper)
+    }
     for (let end = -1; end <= 1; end += 2) {
       bounceOffPost(ball, -GOAL_HALF_WIDTH_M, end * PITCH_HALF_LENGTH_M)
       bounceOffPost(ball, GOAL_HALF_WIDTH_M, end * PITCH_HALF_LENGTH_M)
@@ -101,11 +112,14 @@ function kick(state: MatchState): void {
     if (p.kickPower < 0) continue
     // A restart waiting for its taker: nobody else may play the ball.
     if (state.restart.waiting && i !== state.restart.taker) continue
+    // A ball in a keeper's hands: only they may kick it (#45).
+    if (ball.hands !== -1 && i !== ball.hands) continue
     const dx = ball.x - p.x
     const dy = ball.y - p.y
     if (dx * dx + dy * dy > KICK_REACH_M * KICK_REACH_M) continue
     const power = p.kickPower
     ball.lastTouch = i
+    ball.hands = -1
     ball.untouchableTicks = KICK_CLEAR_TICKS
     ball.carrier = -1
     ball.passTo = -1
@@ -334,29 +348,28 @@ function dive(state: MatchState, taker: PlayerBody): void {
   keeper.diveTicks = DIVE_TICKS
 }
 
-/** The slot of a keeper in the middle of a dive, or −1. */
-function diving(state: MatchState): number {
-  for (let i = 0; i < state.players.length; i++) {
-    if (state.players[i]!.diveTicks > 0) return i
+/**
+ * The ball in a keeper's hands (#45): it stays at their feet, still, and nobody else plays it.
+ * Carried out of their box, or once they are sent off, it drops at their feet as a ball under
+ * close control. Says whether it is still held.
+ */
+function hold(state: MatchState): boolean {
+  const { ball } = state
+  const p = state.players[ball.hands]!
+  if (p.sentOff || !inPenaltyArea(p.x, p.y, defendedEnd(p.side, state.clock.half))) {
+    ball.hands = -1
+    return false
   }
-  return -1
-}
-
-/** A ball coming at a diving keeper, low enough and within their reach, is parried back. */
-function parry(ball: Ball, keeper: PlayerBody, slot: number): void {
-  if (ball.lastTouch === slot || ball.z >= DIVE_HEIGHT_M) return
-  const dx = keeper.x - ball.x
-  const dy = keeper.y - ball.y
-  const reach = keeper.params.diveReachM
-  if (dx * dx + dy * dy > reach * reach || ball.vx * dx + ball.vy * dy <= 0) return
-  ball.vx = -ball.vx * PARRY_KEEP
-  ball.vy = -ball.vy * PARRY_KEEP
+  ball.x = p.x
+  ball.y = p.y
+  ball.z = 0
+  ball.vx = 0
+  ball.vy = 0
   ball.vz = 0
-  ball.lastTouch = slot
-  ball.untouchableTicks = KICK_CLEAR_TICKS
-  ball.carrier = -1
-  ball.passTo = -1
-  ball.aftertouch.ticksLeft = 0
+  ball.carrier = ball.hands
+  ball.lastTouch = ball.hands
+  if (ball.untouchableTicks > 0) ball.untouchableTicks -= 1
+  return true
 }
 
 const HIT_M = WOODWORK_RADIUS_M + BALL_RADIUS_M

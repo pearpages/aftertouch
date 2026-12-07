@@ -11,6 +11,8 @@ export const SHOT_POWER = 0.75
 export const KEEPER_PASS_FROM_M = 8
 /** ...and no further than this. */
 export const KEEPER_PASS_UP_TO_M = 45
+/** A keeper who caught the ball holds it this long before playing it out (#45). */
+export const KEEPER_HOLD_TICKS = 60
 /** ...who has no opponent within this distance. */
 export const FREE_OF_M = 8
 /** With nobody free, a keeper with the ball clears it long. */

@@ -37,6 +37,8 @@ export function createMatch(sheet: MatchSheet): MatchState {
       untouchableTicks: 0,
       carrier: -1,
       passTo: -1,
+      hands: -1,
+      handsTicks: 0,
       aftertouch: { by: -1, angle: 0, ticksLeft: 0 },
     },
     players,
@@ -119,6 +121,7 @@ function lineUp(team: TeamSheet, side: Side): PlayerBody[] {
       sliding: false,
       downTicks: 0,
       diveTicks: 0,
+      readTicks: 0,
       yellowCards: 0,
       sentOff: false,
     }

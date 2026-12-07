@@ -30,6 +30,7 @@ import {
   DEEPEST_FROM_GOAL_LINE_M,
   IN_POSITION_M,
   KEEPER_FOLLOW,
+  KEEPER_HOLD_TICKS,
   KEEPER_OFF_LINE_M,
   KEEPER_READS_M,
   KEEPER_READS_SPEED_M_PER_TICK,
@@ -167,6 +168,11 @@ function keeper(
 ): void {
   const { ball } = state
   const lineY = defends * (PITCH_HALF_LENGTH_M - KEEPER_OFF_LINE_M)
+  // A caught ball is held a moment before it is played out (#45).
+  if (ball.hands === i && ball.handsTicks < KEEPER_HOLD_TICKS) {
+    stand(state, i, out)
+    return
+  }
   if (atFeet) {
     // Play it out to a free team-mate (#59); with nobody free, clear it long.
     const mate = freeMate(state, i)
