@@ -1,6 +1,7 @@
 /**
  * The feel of the ball: every physics constant, with its unit (P9) and reason. Values are a
- * first guess, tuned by playing (#5).
+ * first guess, tuned by playing (#5). The ball's speeds are 1.5× the first ones (#101), with
+ * the rolling brake 2.25×, so it goes as far, only faster.
  */
 import { TICKS_PER_SECOND } from '../time.ts'
 
@@ -11,10 +12,10 @@ const perTick2 = (mps2: number): number => mps2 / (TICKS_PER_SECOND * TICKS_PER_
 export const BALL_RADIUS_M = 0.11
 export const GRAVITY_M_PER_TICK2 = perTick2(9.81)
 /**
- * A rolling ball loses this much speed every tick, steadily, until it stops dead: a 20 m/s ball
- * rolls about 30 m and stops after about 3 s (#81).
+ * A rolling ball loses this much speed every tick, steadily, until it stops dead: a 30 m/s ball
+ * rolls about 30 m and stops after about 2 s (#81, #101).
  */
-export const ROLLING_BRAKE_M_PER_TICK2 = perTick2(6.7)
+export const ROLLING_BRAKE_M_PER_TICK2 = perTick2(15)
 /** Share of speed a ball in the air keeps each tick. */
 export const AIR_KEEP = 0.998
 /** Share of its falling speed a ball keeps when it bounces. */
@@ -27,7 +28,7 @@ export const WOODWORK_KEEP = 0.6
 export const NET_KEEP = 0.1
 /** The posts and the bar are 12 cm thick. */
 export const WOODWORK_RADIUS_M = 0.06
-/** Collisions are checked this many times a tick, so a 30 m/s shot cannot pass through a post. */
+/** Collisions are checked this many times a tick, so a 45 m/s shot cannot pass through a post. */
 export const SUBSTEPS = 4
 
 /** A player touches the ball within this distance of it, when it is no higher than the knee. */
@@ -43,12 +44,12 @@ export const STAND_LEAD_M = 0.3
 /** The most the ball moves toward the carrier's feet in a tick, on top of their run: it catches up on a turn in a few ticks instead of jumping. */
 export const CONTROL_CATCH_M_PER_TICK = 0.2
 /** A ball arriving faster than this (a shot) bounces off a player instead of being controlled; a pass's own team-mate controls it at any pace (#79). */
-export const CONTROL_BELOW_M_PER_TICK = perTick(20)
+export const CONTROL_BELOW_M_PER_TICK = perTick(30)
 /** A ball bouncing off a player keeps this share of its speed, coming back the way it came. */
 export const BLOCK_KEEP = 0.4
 
 /** Ball speed at power 0 (a pass) and power 1 (a full shot). */
-export const KICK_SPEED_M_PER_TICK = { min: perTick(12), max: perTick(30) }
+export const KICK_SPEED_M_PER_TICK = { min: perTick(18), max: perTick(45) }
 /** Upward speed at power 1; it grows with power squared, so a tap stays on the ground. */
 export const KICK_LIFT_M_PER_TICK = perTick(7.5)
 /** Ticks after a kick when no player can touch the ball, so it leaves the kicker's feet. */
@@ -56,8 +57,8 @@ export const KICK_CLEAR_TICKS = 10
 
 /** Ticks after a kick when the held direction steers the ball (ADR-0012). */
 export const AFTERTOUCH_TICKS = 20
-/** Sideways acceleration from aftertouch held at 90° to the kick. */
-export const AFTERTOUCH_CURL_M_PER_TICK2 = perTick2(6)
+/** Sideways acceleration from aftertouch held at 90° to the kick; it bends a faster ball as much (#101). */
+export const AFTERTOUCH_CURL_M_PER_TICK2 = perTick2(9)
 /** Upward acceleration from aftertouch held against the kick (downward when held with it). */
 export const AFTERTOUCH_LIFT_M_PER_TICK2 = perTick2(8)
 
@@ -98,17 +99,20 @@ export const STEAL_COOLDOWN_TICKS = 30
 /** A steal takes the ball this far beyond the stealer, away from the carrier... */
 export const STEAL_TAKES_TO_M = 0.4
 /** ...rolling on that way this fast. */
-export const STEAL_KNOCK_M_PER_TICK = perTick(3)
-/** A clean tackle knocks the ball on the way the tackler faces, at 6 m/s. */
-export const TACKLE_KNOCK_M_PER_TICK = perTick(6)
+export const STEAL_KNOCK_M_PER_TICK = perTick(4.5)
+/** A clean tackle knocks the ball on the way the tackler faces, at 9 m/s. */
+export const TACKLE_KNOCK_M_PER_TICK = perTick(9)
 /**
  * A foul is from behind when the tackler came from within 60° of straight behind the player
  * they fouled (the cosine of that angle, against the way that player faced).
  */
 export const FROM_BEHIND_COS = 0.5
 
-/** A keeper's dive: sideways at 6 m/s, slowing over 0.5 s (about 1.7 m), then down 0.6 s. */
-export const DIVE_SPEED_M_PER_TICK = perTick(6)
+/**
+ * A keeper's dive: sideways at 9 m/s, slowing over 0.5 s (about 2.6 m), then down 0.6 s; as
+ * fast as the ball is (#101), so they still reach the shots they did.
+ */
+export const DIVE_SPEED_M_PER_TICK = perTick(9)
 export const DIVE_TICKS = 30
 /** A keeper's hands reach a ball below this height. */
 export const DIVE_HEIGHT_M = 2
@@ -121,11 +125,11 @@ export const PARRY_SIDE = 0.95
 /** …and this share out, away from the goal line. */
 export const PARRY_OUT = 0.3
 /** A ball slower than this, in the hands of a keeper who did not dive for it, is always caught (#45). */
-export const CATCH_BELOW_M_PER_TICK = perTick(15)
+export const CATCH_BELOW_M_PER_TICK = perTick(22.5)
 /** At this pace a keeper's catch chance is down to half, and stays there for harder shots. */
-export const CATCH_HALF_AT_M_PER_TICK = perTick(30)
+export const CATCH_HALF_AT_M_PER_TICK = perTick(45)
 /** A keeper reads a ball coming at their goal faster than this, from a rival, as a shot (#45). */
-export const SHOT_READ_M_PER_TICK = perTick(8)
+export const SHOT_READ_M_PER_TICK = perTick(12)
 /** …and only one headed no further than this outside a post. */
 export const SHOT_READ_WIDE_M = 1
 /** A keeper dives once the ball will reach them within a dive's length, and they could not take it standing. */
@@ -152,9 +156,12 @@ export const PASS_SPACE_EXACT_UP_TO_M = 32.5
 export const PASS_SPACE_ERRORS_AT_FULL = 2
 /** A pass to a team-mate further off than this is a lofted long ball (#69). */
 export const PASS_LOFT_FROM_M = 25
-/** The lift of a lofted pass: a low, fast path, about 1.2 s before landing at the team-mate (#79). */
-export const PASS_LOFT_LIFT_M_PER_TICK = perTick(5.9)
+/**
+ * The lift of a lofted pass: a low, fast path, about 1 s before landing at the team-mate
+ * (#79, #101), peaking near 1.3 m, over most players' reach for most of its flight.
+ */
+export const PASS_LOFT_LIFT_M_PER_TICK = perTick(5)
 /** A ground pass reaches its team-mate, or its spot in space, still this fast (#79). */
-export const PASS_ARRIVES_M_PER_TICK = perTick(18)
+export const PASS_ARRIVES_M_PER_TICK = perTick(27)
 /** A ground pass never leaves slower than this, so the ball always outruns the players (#79). */
-export const PASS_LEAVES_MIN_M_PER_TICK = perTick(22)
+export const PASS_LEAVES_MIN_M_PER_TICK = perTick(33)

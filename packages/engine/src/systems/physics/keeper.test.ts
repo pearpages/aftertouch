@@ -69,7 +69,7 @@ const withCatch = (state: MatchState, catchChance: number): MatchState => {
 describe('the keeper’s hands (#45)', () => {
   it('catches a slow shot straight at them: it stays in their hands', () => {
     const state = scene()
-    shoot(state, 0, 14, -42)
+    shoot(state, 0, 21, -42)
     runShot(state)
     expect(state.ball.hands).toBe(0)
     expect(state.ball.carrier).toBe(0)
@@ -80,7 +80,7 @@ describe('the keeper’s hands (#45)', () => {
 
   it('dives at a shot heading for a corner, only after their reaction time', () => {
     const state = scene()
-    shoot(state, 2.6, 25)
+    shoot(state, 2.6, 37.5)
     let diveAt = -1
     for (let t = 1; t <= 60 && diveAt === -1; t++) {
       run(state, 1)
@@ -93,7 +93,7 @@ describe('the keeper’s hands (#45)', () => {
   it('never dives when the scenario stands them still (#85)', () => {
     const state = scene()
     keeper(state).still = true
-    shoot(state, 2.6, 25)
+    shoot(state, 2.6, 37.5)
     for (let t = 0; t < 60; t++) {
       run(state, 1)
       expect(keeper(state).diveTicks).toBe(0)
@@ -102,12 +102,12 @@ describe('the keeper’s hands (#45)', () => {
 
   it('catches it on a good roll, and parries it out to the side at half its pace otherwise', () => {
     const caught = withCatch(scene(), 2) // sure, even scaled down for pace
-    shoot(caught, 2.6, 25)
+    shoot(caught, 2.6, 37.5)
     runShot(caught)
     expect(caught.ball.hands).toBe(0)
 
     const parried = withCatch(scene(), 0)
-    shoot(parried, 2.6, 25)
+    shoot(parried, 2.6, 37.5)
     runShot(parried)
     const { ball } = parried
     expect(ball.lastTouch).toBe(0)
@@ -116,13 +116,14 @@ describe('the keeper’s hands (#45)', () => {
     expect(ball.vx).toBeGreaterThan(0) // out the side the keeper dived
     expect(ball.vy).toBeGreaterThan(0) // away from the goal
     expect(Math.abs(ball.vx)).toBeGreaterThan(Math.abs(ball.vy))
-    expect(Math.hypot(ball.vx, ball.vy) * 60).toBeGreaterThan(9)
-    expect(Math.hypot(ball.vx, ball.vy) * 60).toBeLessThan(13)
+    // It arrives at about 30 m/s (#101), and goes out at half that.
+    expect(Math.hypot(ball.vx, ball.vy) * 60).toBeGreaterThan(13)
+    expect(Math.hypot(ball.vx, ball.vy) * 60).toBeLessThan(18)
   })
 
   it('lets a hard shot into the corner from close in past a slow keeper', () => {
     const state = scene(1)
-    shoot(state, GOAL_HALF_WIDTH_M - 0.3, 30, -42)
+    shoot(state, GOAL_HALF_WIDTH_M - 0.3, 45, -42)
     run(state, 60)
     expect(state.ball.lastTouch).toBe(14)
     expect(state.ball.y).toBeLessThan(-PITCH_HALF_LENGTH_M)
@@ -137,7 +138,7 @@ describe('the keeper’s hands (#45)', () => {
         Object.assign(state, { rng: seedRng(1000 + n) })
         const aimX =
           -GOAL_HALF_WIDTH_M + 0.3 + ((n * 7) % 40) * ((2 * GOAL_HALF_WIDTH_M - 0.6) / 40)
-        shoot(state, aimX, 26, -38)
+        shoot(state, aimX, 39, -38)
         runShot(state)
         if (state.ball.lastTouch === 0) saved += 1
         if (state.ball.hands === 0) caught += 1
@@ -153,7 +154,7 @@ describe('the keeper’s hands (#45)', () => {
 
   it('never handles a team-mate’s ball: a back pass is played with the feet', () => {
     const state = scene()
-    shoot(state, 0, 14, -42)
+    shoot(state, 0, 21, -42)
     state.ball.lastTouch = 3
     runShot(state)
     run(state, 60)
@@ -162,7 +163,7 @@ describe('the keeper’s hands (#45)', () => {
 
   it('keeps it in their hands: no rival can take it, touching, tackling or kicking', () => {
     const state = scene()
-    shoot(state, 0, 14, -42)
+    shoot(state, 0, 21, -42)
     runShot(state)
     expect(state.ball.hands).toBe(0)
     const rival = state.players[14]!
@@ -179,7 +180,7 @@ describe('the keeper’s hands (#45)', () => {
 
   it('lets go when they kick it, and drops it at their feet if they carry it out of the box', () => {
     const state = scene()
-    shoot(state, 0, 14, -42)
+    shoot(state, 0, 21, -42)
     runShot(state)
     keeper(state).kickPower = 0.5
     run(state, 1)
@@ -187,7 +188,7 @@ describe('the keeper’s hands (#45)', () => {
     expect(state.ball.vy).toBeGreaterThan(0)
 
     const out = scene()
-    shoot(out, 0, 14, -42)
+    shoot(out, 0, 21, -42)
     runShot(out)
     Object.assign(keeper(out), { y: -PITCH_HALF_LENGTH_M + 17, intent: 256 })
     run(out, 2)
@@ -196,7 +197,7 @@ describe('the keeper’s hands (#45)', () => {
 
   it('never holds it past 6 s: then it is kicked long up the pitch', () => {
     const state = scene()
-    shoot(state, 0, 14, -42)
+    shoot(state, 0, 21, -42)
     runShot(state)
     state.ball.handsTicks = HANDS_MAX_TICKS - 1
     run(state, 2)
