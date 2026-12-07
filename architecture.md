@@ -130,7 +130,7 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
 ### Inside the client
 
 - **A fixed-step loop with an accumulator** (`loop/`): the engine steps at 60 Hz and the
-  renderer interpolates the last two states; at most 5 steps a frame.
+  renderer interpolates the last two states, at most 5 steps a frame.
 - **Folders:** `loop/` (fixed step, match), `input/` (keyboard, I J K L to binary
   angles), `camera/` (view size, lagged follow clamped to the pitch), `render/` (integer
   scale, sprites, ball, kits, moments, depth, canvas renderer), `ports.ts` (interfaces), `index.ts` (`startMatch`).
@@ -143,9 +143,8 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   L send a move when they change or control moves; S sends a switch; F a kick and D a pass
   when let go, with power from how long it was held (full at 0.5 s; a bar shows it); without the ball F
   tackles and D steals at once. Aftertouch is the
-  direction still held just after the kick. Space pauses.
-- **A recording is the sheet, the seed and the human's commands:** replays, replay tests and
-  reproducible bug reports.
+  direction still held just after a kick, never a pass to a team-mate. Space pauses.
+- **A recording is the sheet, the seed and the human's commands:** replays, tests, bug reports.
 - **Menus (pause, tactic, subs) are drawn on the canvas in pixel art**, no HTML overlay
   ([ADR-0009](docs/adr/0009-canvas-menus.md)).
 - **The outside world sits behind small interfaces** (`ports.ts`): `Renderer`, `InputSource`,
@@ -154,7 +153,7 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   places one (`placeScenario`: unlisted players out of play, `still` ones without AI) and
   says how a run ended (`scenarioEnd`), via `@aftertouch/engine/testing`. Only
   `@aftertouch/client/testing` (`startScenario`, which freezes at the end) may import it. The
-  demo loads its routes on demand, so `pnpm build` leaves them out.
+  demo loads them on demand; `pnpm build` leaves them out.
 - **The API Futbol Manager uses:**
 
   ```ts

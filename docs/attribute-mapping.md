@@ -52,7 +52,7 @@ with #5.
 A pass (#69) goes to the nearest team-mate within 45° of where the passer faces, or the
 nearest of all when nobody is there, with just the pace to get there: along the ground up to
 25 m, lofted further. It is exact (#100): it arrives at their feet, whatever the passer's
-`passing`.
+`passing`, and takes no aftertouch, so a direction still held does not bend it away.
 
 A pass held past power 0.5 (D held over about 0.25 s) goes into space instead (#70): the way
 the passer faces, through a spot 10 m away at 0.5 rising to 55 m at full power. The harder

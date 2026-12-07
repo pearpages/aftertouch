@@ -180,7 +180,8 @@ function kick(state: MatchState): void {
     }
     ball.aftertouch.by = i
     ball.aftertouch.angle = angle
-    ball.aftertouch.ticksLeft = AFTERTOUCH_TICKS
+    // A pass to a team-mate goes to their feet (#100): a direction still held does not bend it.
+    ball.aftertouch.ticksLeft = p.kickIsPass && !ball.passIntoSpace ? 0 : AFTERTOUCH_TICKS
     if (!p.kickIsPass) judgeShot(state, i)
     if (state.restart.waiting && state.restart.kind === 'penalty') dive(state, p)
     return

@@ -49,7 +49,7 @@ harder, the less precise, and a better passer misses by less. While
 you hold F or D, a bar over your player's head fills with the power: orange for a shot, cyan
 for a pass, with a white notch where the pass turns into one into space. The
 team-mate who gets there first sets off after it, and you control them at once: let go of the
-arrows and they run onto it, or steer them. Just after the kick, hold a direction to bend the ball: sideways
+arrows and they run onto it, or steer them. Just after a shot or a pass into space (not a pass to a team-mate), hold a direction to bend the ball: sideways
 curls it, back lifts it, forward keeps it low. You play against the computer. When you pass, you
 take over the team-mate it is for as the ball reaches them; defending, you control the player
 nearest the rival with the ball. S switches to the next one nearest it, attacking or defending

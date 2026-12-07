@@ -671,6 +671,36 @@ describe('a pass (#69)', () => {
   /** A ball sent 55 m along a binary angle (a step is 0.35°) can be 0.17 m off its spot. */
   const ROUNDING_M = 0.2
 
+  it('takes no aftertouch to a team-mate: a direction still held does not bend it off their feet (#100)', () => {
+    // The team-mate up and to the right; the passer still holding up the pitch, which would
+    // curl it away (in the short-pass scenario it passed them by 0.75 m, out of their reach).
+    const up: AftertouchStrategy = { name: 'up', steer: () => 256 }
+    const state = emptyPitch()
+    passer(state, 0)
+    place(state, 5, 10, 9)
+    run(state, 1, up)
+    expect(state.ball.passTo).toBe(5)
+    place(state, 5, -36, -30) // out of the way, to see where the ball goes
+    let nearest = Infinity
+    for (let t = 0; t < 120; t++) {
+      run(state, 1, up)
+      nearest = Math.min(nearest, Math.hypot(state.ball.x - 10, state.ball.y - 9))
+    }
+    expect(nearest).toBeLessThan(0.25)
+  })
+
+  it('still takes aftertouch into space', () => {
+    const xAfter = (steer: AftertouchStrategy) => {
+      const state = emptyPitch()
+      passer(state, 0.6)
+      run(state, 40, steer)
+      return state.ball.x
+    }
+    const curled = xAfter({ name: 'right', steer: () => 0 })
+    const straight = xAfter({ name: 'none', steer: () => null })
+    expect(curled - straight).toBeGreaterThan(0.3)
+  })
+
   it("arrives exactly at the team-mate's feet, however poor the passer (#100)", () => {
     for (const power of [0, 0.3, 0.49]) {
       expect(Math.max(...misses(power, 4, 0, 15))).toBeLessThan(0.05)
