@@ -1,8 +1,10 @@
 import { toAngle } from '../math/angle.ts'
-import type { Command } from '../model/command.ts'
+import { commandBuffer, type Command, type CommandBuffer } from '../model/command.ts'
 import type { MatchState } from '../model/state.ts'
 import { heldDirection, type AftertouchStrategy } from '../systems/physics/aftertouch.ts'
+import { decide } from '../systems/ai/decide.ts'
 import { advanceClock } from '../systems/clock/advance-clock.ts'
+import { updateControl } from '../systems/control/update-control.ts'
 import { advanceBall } from '../systems/physics/ball.ts'
 import { advancePlayers } from '../systems/physics/players.ts'
 import { judge } from '../systems/referee/judge.ts'
@@ -11,18 +13,33 @@ import { judge } from '../systems/referee/judge.ts'
 const AFTERTOUCH: AftertouchStrategy = heldDirection
 
 /**
- * Advances the match one tick (1/60 s): applies this tick's commands, then each system in
- * order. Changes `state` in place and allocates nothing (P11). The same state and commands
+ * Who decides for the players the human does not control: AI v0 by default. Tests of one
+ * system pass `NO_AI` so nobody else moves; a later AI version is another function.
+ */
+export type Ai = (state: MatchState, out: CommandBuffer) => void
+export const NO_AI: Ai = () => {}
+
+/** The AI's commands for this tick: one buffer, emptied each tick, so it grows once (P11). */
+const AI_COMMANDS: CommandBuffer = commandBuffer()
+
+/**
+ * Advances the match one tick (1/60 s): applies this tick's commands (the human's), picks the
+ * human's player, applies the AI's commands for everyone else, then runs each system in order. Changes `state`
+ * in place and allocates nothing (P11). The same state and commands
  * always give the same next state (P2).
  *
- * Throws only on a bug in the caller: a command for a slot with no player, or a kick whose
- * power is not a number.
+ * Throws only on a bug in the caller: a command for a slot with no player, a kick whose power
+ * is not a number, or a switch in a match with no human.
  *
  * @example
  * step(state, [{ type: 'move', player: 9, direction: 256 }]) // slot 9 runs up the pitch
  */
-export function step(state: MatchState, commands: readonly Command[]): void {
+export function step(state: MatchState, commands: readonly Command[], ai: Ai = decide): void {
   for (let i = 0; i < commands.length; i++) applyCommand(state, commands[i]!)
+  updateControl(state)
+  AI_COMMANDS.count = 0
+  ai(state, AI_COMMANDS)
+  for (let i = 0; i < AI_COMMANDS.count; i++) applyCommand(state, AI_COMMANDS.items[i]!)
   advancePlayers(state)
   advanceBall(state, AFTERTOUCH)
   judge(state)
@@ -31,6 +48,13 @@ export function step(state: MatchState, commands: readonly Command[]): void {
 }
 
 function applyCommand(state: MatchState, command: Command): void {
+  if (command.type === 'switch') {
+    if (state.control.side === 'none') {
+      throw new Error('step: a switch command needs a human side; this match has none')
+    }
+    state.control.switchRequested = true
+    return
+  }
   const player = state.players[command.player]
   if (player === undefined) {
     throw new Error(

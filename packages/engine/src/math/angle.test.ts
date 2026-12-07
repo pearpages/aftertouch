@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ANGLES, cosOf, sinOf, toAngle } from './angle.ts'
+import { ANGLES, angleOf, cosOf, sinOf, toAngle } from './angle.ts'
 
 // The tables are built from + − × ÷ only (ADR-0007); the test may compare with Math.sin.
 const TOLERANCE = 1e-12
@@ -26,5 +26,25 @@ describe('binary angles', () => {
     expect(toAngle(-1)).toBe(1023)
     expect(toAngle(1300)).toBe(276)
     expect(sinOf(-256)).toBe(-1)
+  })
+})
+
+describe('angleOf', () => {
+  it('gives the binary angle of a vector, matching atan2 to the nearest step', () => {
+    for (let k = 0; k < 4000; k++) {
+      const dx = Math.cos(k * 1.7) * (1 + (k % 13))
+      const dy = Math.sin(k * 2.3) * (1 + (k % 7))
+      const exact = ((Math.atan2(dy, dx) / (2 * Math.PI)) * ANGLES + ANGLES) % ANGLES
+      const diff = Math.abs(((angleOf(dx, dy) - exact + ANGLES * 1.5) % ANGLES) - ANGLES / 2)
+      expect(diff).toBeLessThanOrEqual(0.5 + 1e-9)
+    }
+  })
+
+  it('hits the axes exactly, and gives 0 for the zero vector', () => {
+    expect([angleOf(1, 0), angleOf(0, 1), angleOf(-1, 0), angleOf(0, -1)]).toEqual([
+      0, 256, 512, 768,
+    ])
+    expect(angleOf(3, 3)).toBe(128)
+    expect(angleOf(0, 0)).toBe(0)
   })
 })

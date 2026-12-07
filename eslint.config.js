@@ -149,9 +149,13 @@ export default tseslint.config(
     readsAttributes: true,
   }),
   // The tick path (P11): what `step` runs every tick.
-  engineFolder([`${ENGINE}/model/kickoff.ts`], [TO_SYSTEMS, TO_PIPELINE, TO_FACADE], {
-    tickPath: true,
-  }),
+  engineFolder(
+    [`${ENGINE}/model/kickoff.ts`, `${ENGINE}/model/nearest.ts`],
+    [TO_SYSTEMS, TO_PIPELINE, TO_FACADE],
+    {
+      tickPath: true,
+    },
+  ),
   engineFolder([`${ENGINE}/systems/**/*.ts`], [TO_PIPELINE, TO_FACADE, TO_OTHER_SYSTEM], {
     tickPath: true,
   }),

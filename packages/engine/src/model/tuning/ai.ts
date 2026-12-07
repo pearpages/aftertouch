@@ -1,0 +1,28 @@
+/** How the AI and player switching behave: first guesses, tuned by playing (#5). */
+
+/** The AI runs in 32 directions (every 11.25°), so a small drift sends no new command. */
+export const AI_DIRECTION_STEP = 32
+/** A player with the ball shoots from within this distance of the goal line. */
+export const SHOOTING_RANGE_M = 25
+export const SHOT_POWER = 0.75
+/** A keeper with the ball clears it long. */
+export const CLEARANCE_POWER = 0.9
+/** The ball is at a player's feet within this distance, low enough to kick. */
+export const AT_FEET_M = 0.9
+/** A chaser runs at where the ball will be this many ticks ahead. */
+export const CHASE_LOOKAHEAD_TICKS = 10
+/** The team block follows the ball up and down the pitch by this share of its position. */
+export const BLOCK_FOLLOW = 0.5
+/** A player within this distance of their spot in the block stands still. */
+export const IN_POSITION_M = 1.5
+/** The keeper stands this far off the goal line, and follows the ball across by this share. */
+export const KEEPER_OFF_LINE_M = 1
+export const KEEPER_FOLLOW = 0.3
+/** The keeper reads a shot coming at goal from within this distance, faster than this. */
+export const KEEPER_READS_M = 25
+export const KEEPER_READS_SPEED_M_PER_TICK = 8 / 60
+
+/** Auto-switching moves control only to a player this much nearer the ball, so it does not flicker. */
+export const SWITCH_MARGIN_M = 3
+/** After a switch, control stays with the chosen player this long before following the ball again. */
+export const SWITCH_HOLD_TICKS = 60

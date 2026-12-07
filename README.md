@@ -25,7 +25,7 @@ mise trust && mise install && pnpm install
 ## Usage
 
 ```sh
-pnpm dev               # the demo: arrows to run, hold and let go of Space to kick
+pnpm dev               # the demo: arrows to run, Space to kick, Shift to switch player
 pnpm test -- --run     # every test, once
 pnpm build             # the demo into packages/demo/dist
 ```
@@ -35,7 +35,8 @@ gamepad on the desktop, and a package that Futbol Manager embeds.
 
 Playing now: run onto the ball to dribble it. Hold Space and let go to kick; the longer you
 hold, the harder and higher. Just after the kick, hold a direction to bend the ball: sideways
-curls it, back lifts it, forward keeps it low. You control one player for now. A match is two
+curls it, back lifts it, forward keeps it low. You play against the computer: you control the
+player nearest the ball, and when defending Shift switches to the next one. A match is two
 halves of 3 minutes; the ends change at half-time, and the report shows at full time.
 
 ## Documentation

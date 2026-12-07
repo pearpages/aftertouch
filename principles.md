@@ -32,7 +32,7 @@ the formation, the tactic and every attribute come from the match sheet. There i
 difficulty selector and no hidden rubber-banding; the AI plays at one level for both sides.
 *Why:* the manager is the source of truth, and a "easy" mode would break the league's
 balance ([ADR-0005](docs/adr/0005-attributes-and-tactics-drive-play.md)).
-*Check:* No script: no code yet; a swapped-sides harness test to come ([#6](https://github.com/pearpages/aftertouch/issues/6)).
+*Check:* `packages/engine/src/pipeline/step.test.ts` (the AI sends only human commands); a swapped-sides harness test to come ([#6](https://github.com/pearpages/aftertouch/issues/6)).
 
 **P4. Attributes reach the game only through `docs/attribute-mapping.md`.** A new use of an
 attribute is written there first, then coded. In code, only the engine's attributes module
@@ -83,7 +83,7 @@ carries its unit wherever it could be misread (`reachM`, `delayTicks`).
 `filter`/spread or `for…of` in `step`; write into preallocated buffers. A rare event may append
 to the event log; V8's boxed floats leave a small, capped garbage per tick.
 *Why:* garbage-collector pauses show as stutter at 60 Hz
-([ADR-0010](docs/adr/0010-layered-deep-modules.md), [ADR-0013](docs/adr/0013-rare-events-may-allocate.md), [ADR-0014](docs/adr/0014-bounded-garbage-per-tick.md)).
+([ADR-0010](docs/adr/0010-layered-deep-modules.md), [ADR-0013](docs/adr/0013-rare-events-may-allocate.md), [ADR-0015](docs/adr/0015-garbage-caps-for-a-full-match.md)).
 *Check:* `pnpm lint` (no `for…of` in the tick path); `tests/engine-heap.test.ts`.
 
 ## Process

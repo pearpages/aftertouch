@@ -5,7 +5,12 @@ import { hashState } from '../model/hash.ts'
 import { buildReport } from '../model/report.ts'
 import { PITCH_HALF_LENGTH_M, PITCH_HALF_WIDTH_M, PLAYABLE_MARGIN_M } from '../model/pitch.ts'
 import type { Command } from '../model/command.ts'
-import { step } from './step.ts'
+import { decide } from '../systems/ai/decide.ts'
+import { NO_AI, step as stepWithAi, type Ai } from './step.ts'
+
+/** These tests check the systems on their own: nobody moves unless a command says so. */
+const step = (state: Parameters<typeof stepWithAi>[0], commands: readonly Command[]) =>
+  stepWithAi(state, commands, NO_AI)
 
 const NONE: readonly Command[] = []
 const move = (player: number, direction: number | null): Command => ({
@@ -166,5 +171,41 @@ describe('determinism (P2)', () => {
   it('gives a different hash when one command differs', () => {
     const changed = { ...recorded, 40: [move(5, 301), move(9, 0)] }
     expect(hashState(play(240, changed))).not.toBe(hashState(play(240, recorded)))
+  })
+})
+
+describe('the AI and the human, together', () => {
+  it('lets the AI play a whole match: both sides go for goal', () => {
+    const state = createMatch(aSheet({ humanSide: 'none', halfLengthMinutes: 2 }))
+    while (state.clock.phase !== 'fullTime') stepWithAi(state, NONE)
+    const shots = state.events.filter((e) => e.type === 'shot')
+    expect(shots.some((e) => e.side === 'home')).toBe(true)
+    expect(shots.some((e) => e.side === 'away')).toBe(true)
+  })
+
+  it('the AI sends only the commands a human can send, for players the human does not control (P3)', () => {
+    const state = createMatch(aSheet({ halfLengthMinutes: 2 }))
+    const types = new Set<string>()
+    let forHuman = 0
+    const watched: Ai = (s, out) => {
+      decide(s, out)
+      for (let i = 0; i < out.count; i++) {
+        const c = out.items[i]!
+        types.add(c.type)
+        if (c.type !== 'switch' && c.player === s.control.player) forHuman += 1
+      }
+    }
+    while (state.clock.phase !== 'fullTime') stepWithAi(state, NONE, watched)
+    expect([...types].sort()).toEqual(['kick', 'move'])
+    expect(forHuman).toBe(0)
+  })
+
+  it('takes a switch from the human, and refuses one in a match with no human', () => {
+    const state = createMatch(aSheet())
+    const before = state.control.player
+    stepWithAi(state, [{ type: 'switch' }])
+    expect(state.control.player).not.toBe(before)
+    const none = createMatch(aSheet({ humanSide: 'none' }))
+    expect(() => stepWithAi(none, [{ type: 'switch' }])).toThrow(/needs a human side/)
   })
 })

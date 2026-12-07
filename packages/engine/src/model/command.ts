@@ -24,3 +24,27 @@ export type Command =
        */
       readonly power: number
     }
+  | {
+      /**
+       * The human asks to control another player: the next one nearest the ball. Only when
+       * defending; ignored while their side has the ball. The AI never sends it.
+       */
+      readonly type: 'switch'
+    }
+
+/**
+ * Commands collected during a tick, in a buffer that is reused: `count` says how many of
+ * `items` are this tick's. Emptying it sets `count` to 0 and keeps the array, so it allocates
+ * nothing once grown (P11); `items.length = 0` would drop the array's storage every tick.
+ */
+export interface CommandBuffer {
+  readonly items: Command[]
+  count: number
+}
+
+export const commandBuffer = (): CommandBuffer => ({ items: [], count: 0 })
+
+export function pushCommand(buffer: CommandBuffer, command: Command): void {
+  buffer.items[buffer.count] = command
+  buffer.count += 1
+}
