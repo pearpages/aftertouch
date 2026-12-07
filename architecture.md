@@ -120,7 +120,7 @@ There are no ports or adapters inside the engine: it has no outside world.
 - **Attributes are read once.** Only the attributes module imports raw attributes (P4, lint).
 - **AI v0**: the player nearest the ball chases it (on the human's side, the human), dribbles
   at goal and shoots from 25 m; the others hold their kickoff spot, shifted with the ball; the
-  keeper keeps the line and meets shots. A team brain from the tactic comes with #16.
+  keeper keeps the line and meets shots. A team brain from the tactic comes with #19.
 - **The event log is the source of truth** for the report, the sound and the on-screen
   score; none of them reads the state to guess what happened.
 - **Floats, kept deterministic** ([ADR-0007](docs/adr/0007-deterministic-floats.md),

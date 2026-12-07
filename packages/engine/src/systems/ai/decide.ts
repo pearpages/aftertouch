@@ -35,7 +35,7 @@ import { KICK_HEIGHT_M } from '../../model/tuning/physics.ts'
  * - The keeper stays just off the line, follows the ball across, runs to block a shot coming
  *   at goal, and clears the ball long when it reaches them.
  *
- * The tactic slider does not move the block yet (#16).
+ * The tactic slider does not move the block yet (#19).
  *
  * @example
  * out.count = 0
