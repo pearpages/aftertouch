@@ -97,12 +97,27 @@ describe('who the human controls', () => {
     place(state, 5, 0, 19)
     place(state, 0, 0, 20)
     state.control.player = 5
-    state.ball.lastTouch = 0
+    Object.assign(state.ball, { lastTouch: 0, carrier: 0 })
     updateControl(state)
     expect(state.control.player).toBe(0)
-    state.ball.lastTouch = 5 // the keeper's pass reaches a team-mate
+    Object.assign(state.ball, { lastTouch: 5, carrier: 5 }) // the keeper's pass reaches a team-mate
     updateControl(state)
     expect(state.control.player).toBe(5)
+  })
+
+  it('hands control to the keeper who catches a shot, but not to one who parries it (#45)', () => {
+    const caught = scene()
+    place(caught, 5, 0, 30)
+    caught.control.player = 5
+    Object.assign(caught.ball, { lastTouch: 0, carrier: 0, hands: 0 })
+    updateControl(caught)
+    expect(caught.control.player).toBe(0)
+    const parried = scene()
+    place(parried, 5, 0, 30)
+    parried.control.player = 5
+    Object.assign(parried.ball, { lastTouch: 0, carrier: -1 })
+    updateControl(parried)
+    expect(parried.control.player).toBe(5)
   })
 
   it('hands the keeper back to the AI the moment the other side has the ball (#59)', () => {

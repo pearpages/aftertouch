@@ -42,6 +42,8 @@ export function kickOff(state: MatchState): void {
   ball.untouchableTicks = 0
   ball.carrier = -1
   ball.passTo = -1
+  ball.hands = -1
+  ball.handsTicks = 0
   ball.aftertouch.ticksLeft = 0
   restart.x = 0
   restart.y = 0

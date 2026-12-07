@@ -54,7 +54,7 @@ Folders in `packages/engine/src/`: `math/`, `model/`, `systems/<system>/`, `pipe
 |---|---|---|---|
 | 4 | facade | The engine's public API | `createMatch(sheet)`, `step(state, commands)`, `hashState(state)`, `buildReport(state)`, `matchMinute(state)`; later `simulateMatch(sheet)` |
 | 3 | pipeline | The order of systems in one tick: commands → control → AI → fatigue (to come) → physics → referee → clock | One function, no logic; picks the aftertouch strategy and the AI |
-| 2 | physics | Integration, contacts, possession, ball height, aftertouch, locks, tackles and steals. Each player's params live on their body | `advanceLocks`, `advancePlayers`, `advanceTackles`, `advanceBall` |
+| 2 | physics | Integration, contacts, possession, ball height, aftertouch, locks, tackles, steals, the keeper's dive and hands. Each player's params live on their body | `advanceLocks`, `advanceKeepers`, `advancePlayers`, `advanceTackles`, `advanceBall` |
 | 2 | referee | The laws as tables (`laws.ts`): which restart, who takes it, how far opponents stay, the card odds. To come: the shoot-out | `judge(state)` |
 | 2 | clock | Counts the half's time and possession, announces stoppage time, blows for half-time (2 s break, ends changed, kickoff) and full time | `advanceClock(state)` |
 | 2 | control | Which player the human controls | `updateControl(state)` |
@@ -75,8 +75,8 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
 
 **Functional core, imperative where it is hot.**
 
-- **Functional at the edge:** `step` is deterministic, `simulateMatch` is a pure function of
-  the sheet, and the report is a fold over the event log.
+- **Functional at the edge:** `step` is deterministic, `simulateMatch` pure, the report a
+  fold over the event log.
 - **Decide, then apply:** the thinking (is this tackle a foul) is pure functions; each
   system has one function that writes state.
 - **Declarative where it is data:** formations, the referee's transitions, the attribute
@@ -106,22 +106,20 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   Reaching only the ball is clean, only an opponent a foul, both a seeded roll on `tackling`
   (`tackleOutcome`). The physics flags a foul and how it happened; the referee books it
   (`CARDS`; a second yellow is red, and a red parks the player off the pitch, ignored by every
-  system) and gives a penalty in the box, else a free kick. At a penalty the AI keeper guesses
-  a side as the kick is taken and parries within reach.
+  system) and gives a penalty in the box, else a free kick. At a penalty the keeper guesses a side.
+- **The keeper** (#45): after their reaction time they dive at a shot out of standing reach;
+  in their box it is caught (by `keeping` and pace), held beyond any rival until kicked, or parried wide.
 - **The clock** ([ADR-0006](docs/adr/0006-match-length-and-first-release-scope.md)). A half of
   2, 3 or 4 real minutes is 45 match minutes (160, 240 or 320 ticks each). Minutes read as on
-  TV: 1′ to 45′, then 45+1. Goals, fouls, cards, penalties and restarts waiting
-  over 3 s add match seconds (`STOPPAGE_SECONDS`), announced at 45′ and 90′ rounded up, at
-  most +5. At
-  half-time the ends change: home defends −y in the first half and +y in the second. After
-  full time nobody can play the ball.
-- **Report stats.** A kick is a shot when it heads for the goal the kicker attacks from within
-  35 m and its straight line passes within 6 m of the posts; on target between them. Possession is the ticks of live play each side was last to touch
-  the ball. Corners and fouls counted; cards and penalty goals reported; assists and subs not yet.
+  TV: 1′ to 45′, then 45+1. Goals, fouls, cards, penalties and slow restarts add match seconds (`STOPPAGE_SECONDS`), announced at 45′ and 90′ rounded up, at
+  most +5. Home
+  defends −y in half 1, +y in half 2. After full time nobody plays the ball.
+- **Report stats.** A shot heads for goal from within 35 m, its line within 6 m of the
+  posts; on target between them. Possession: live ticks each side last touched it. Corners and fouls counted; cards and penalty goals reported; assists and subs not yet.
 - **The state is mutated inside `step`, but stays plain data**, so it can be cloned and hashed.
 - **AI v0**: the player nearest the ball chases it, sprinting from 5 m (the human, on their side), steals
   when locked, else tackles a carrier in 2 m (once booked or in their own box, only standing), dribbles, shoots from 25 m; the others hold their kickoff spot carried with the ball, 8 m beyond it in attack (defenders stop at halfway), 30% toward its side, never deeper than the goal area; the
-  keeper keeps the line, meets shots; with the ball, passes to the nearest team-mate 8–45 m
+  keeper keeps the line, holds a catch 1 s; with the ball, passes to the nearest team-mate 8–45 m
   off, 8 m clear, else clears long. Tactics: #19.
 - **The event log is the source of truth** for the report, the sound and the score on screen.
 - **Floats, kept deterministic** ([ADR-0007](docs/adr/0007-deterministic-floats.md),

@@ -11,6 +11,7 @@ import {
   AI_RESTART_DELAY_TICKS,
   AI_RESTART_POWER,
   ATTACK_PUSH_M,
+  KEEPER_HOLD_TICKS,
   BLOCK_SIDEWAYS,
   DEEPEST_FROM_GOAL_LINE_M,
 } from '../../model/tuning/ai.ts'
@@ -184,6 +185,20 @@ describe('AI v0, the keeper', () => {
     const cleared = forSlot(state, 0).map((c) => c.type)
     expect(cleared).toContain('kick')
     expect(cleared).not.toContain('pass')
+  })
+
+  it('has the keeper hold a caught ball a second before playing it out (#45)', () => {
+    const state = aiMatch()
+    const keeperY = -PITCH_HALF_LENGTH_M + 3
+    state.players.forEach((p, i) => Object.assign(p, { x: -30 + (i % 11) * 5, y: i < 11 ? 0 : 45 }))
+    Object.assign(state.players[0]!, { x: 0, y: keeperY, facing: 256, intent: null })
+    Object.assign(state.ball, { x: 0, y: keeperY, lastTouch: 0, carrier: 0, hands: 0 })
+    state.ball.handsTicks = KEEPER_HOLD_TICKS - 1
+    expect(forSlot(state, 0).map((c) => c.type)).not.toContain('kick')
+    expect(forSlot(state, 0).map((c) => c.type)).not.toContain('pass')
+    state.ball.handsTicks = KEEPER_HOLD_TICKS
+    const out = forSlot(state, 0).map((c) => c.type)
+    expect(out.includes('kick') || out.includes('pass')).toBe(true)
   })
 
   it('never decides for the player the human controls', () => {
