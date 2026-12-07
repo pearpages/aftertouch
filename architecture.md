@@ -54,7 +54,7 @@ Folders in `packages/engine/src/`: `math/`, `model/`, `systems/<system>/`, `pipe
 |---|---|---|---|
 | 4 | facade | The engine's public API | `createMatch(sheet)`, `step(state, commands)`, `hashState(state)`, `buildReport(state)`, `matchMinute(state)`; later `simulateMatch(sheet)` |
 | 3 | pipeline | The order of systems in one tick: commands → control → AI → fatigue (to come) → physics → referee → clock | One function, no logic; picks the aftertouch strategy and the AI |
-| 2 | physics | Integration, contacts, possession, ball height, aftertouch and tackles. Each player's params live on their body | `advancePlayers`, `advanceTackles`, `advanceBall` |
+| 2 | physics | Integration, contacts, possession, ball height, aftertouch, locks, tackles and steals. Each player's params live on their body | `advanceLocks`, `advancePlayers`, `advanceTackles`, `advanceBall` |
 | 2 | referee | The laws as tables (`laws.ts`): which restart, who takes it, how far opponents stay, the card odds. To come: the shoot-out | `judge(state)` |
 | 2 | clock | Counts the half's time and possession, announces stoppage time, blows for half-time (2 s break, ends changed, kickoff) and full time | `advanceClock(state)` |
 | 2 | control | Which player the human controls | `updateControl(state)` |
@@ -82,13 +82,12 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
 - **Declarative where it is data:** formations, the referee's transitions, the attribute
   curves, the AI roles and every tuning constant are tables.
 - **Imperative in the hot loop:** systems write the state in place, with no new objects or
-  iterators per tick. V8 boxes each float written to an object
-  field, so a tick still leaves about 600 bytes of garbage, capped by a test
-  ([ADR-0015](docs/adr/0015-garbage-caps-for-a-full-match.md); typed arrays would make it zero, #42).
+  iterators per tick. Boxed floats leave about 600 bytes of garbage a tick, capped by a test
+  ([ADR-0015](docs/adr/0015-garbage-caps-for-a-full-match.md); #42 makes it zero).
 
 There are no ports or adapters inside the engine: it has no outside world.
 
-- **One command type** for both the human and the AI: `Move`, `Kick`, `Pass`, `Tackle` and the
+- **One command type** for both the human and the AI: `Move`, `Kick`, `Pass`, `Tackle`, `Steal` and the
   human's `Switch`; `ChangeTactic` and `Substitute` to come. The AI never switches (P3).
 - **The ball.** A kick goes the way the kicker faces, with power 0–1 from the command: a
   tap rolls along the ground, a full kick rises. For 20 ticks after it, aftertouch steers the
@@ -103,7 +102,9 @@ There are no ports or adapters inside the engine: it has no outside world.
   kick is a pass. Until the kick only the taker plays the ball, turning on the spot: the human
   aims with I J K L (a goal kick is the AI keeper's); the AI kicks after 0.75 s. A throw-in
   is a softer, lofted throw; a free kick within 30 m of goal faces a wall of three.
-- **Tackles.** Running, a tackle slides (then the player is down); standing, it pokes.
+- **Tackles**, only with an opponent within 4 m: running, a slide (then down); standing, a
+  poke. Within 1.5 m of the carrier a defender locks on (shadowing them when idle) and may
+  steal (`stealChance`), never a foul.
   Reaching only the ball is clean, only an opponent a foul, both a seeded roll on `tackling`
   (`tackleOutcome`). The physics flags a foul and how it happened; the referee books it
   (`CARDS`; a second yellow is red, and a red parks the player off the pitch, ignored by every
@@ -120,8 +121,8 @@ There are no ports or adapters inside the engine: it has no outside world.
   35 m and its straight line passes within 6 m of the posts; on target between them. Possession is the ticks of live play each side was last to touch
   the ball. Corners and fouls are counted; cards and penalty goals reported; assists and subs not yet.
 - **The state is mutated inside `step`, but stays plain data**, so it can be cloned and hashed.
-- **AI v0**: the player nearest the ball chases it (on the human's side, the human), tackles
-  a carrier within 2 m (once booked, only standing), dribbles and shoots from 25 m; the others hold their kickoff spot, shifted with the ball but no deeper than the goal area; the
+- **AI v0**: the player nearest the ball chases it (on the human's side, the human), steals
+  when locked, else tackles a carrier within 2 m (once booked, only standing), dribbles and shoots from 25 m; the others hold their kickoff spot, shifted with the ball but no deeper than the goal area; the
   keeper keeps the line and meets shots. The tactic comes with #19.
 - **The event log is the source of truth** for the report, the sound and the score on screen.
 - **Floats, kept deterministic** ([ADR-0007](docs/adr/0007-deterministic-floats.md),
@@ -144,8 +145,8 @@ There are no ports or adapters inside the engine: it has no outside world.
   (HT and FT, with a banner).
 - **Input → commands per tick**, for the player the engine says the human controls. I J K
   L send a move when they change or control moves; S sends a switch; F a kick and D a pass
-  when let go, with power from how long it was held (full at 0.5 s); F without the ball
-  tackles at once. Aftertouch is the
+  when let go, with power from how long it was held (full at 0.5 s); without the ball F
+  tackles and D steals at once. Aftertouch is the
   direction still held just after the kick. Space pauses: no tick runs.
 - **A recording is the sheet, the seed and the human's commands:** replays, replay tests and
   reproducible bug reports.
@@ -185,18 +186,17 @@ flowchart LR
    [docs/attribute-mapping.md](docs/attribute-mapping.md). The formation sets each player's
    base position; the slider moves the block, and sets how direct the AI is and how hard it
    presses.
-4. The match clock shows 90 real minutes compressed into two halves of 2, 3 or 4 minutes
-   (3 + 3 by default). Stoppages (goals, fouls, injuries, subs) add stoppage time, shown in
-   match minutes and rounded like on TV (+1 to +5). A drawn match that needs a winner goes
-   straight to penalties.
+4. The match clock shows 90 minutes compressed into two halves of 2, 3 or 4 real minutes
+   (3 + 3 by default), plus stoppage time. A drawn match that needs a winner goes straight
+   to penalties.
 5. On the final whistle the engine emits a **match report**: score, events with their match
    minute (goals with scorer and assist, cards, injuries, subs, tactic changes), minutes
    played per player and basic stats. The manager applies it.
 
 Rules in the first release: throw-ins, corners, goal kicks, fouls and free kicks, yellow and
 red cards, penalties and up to five subs. Offside comes later. The controlled player switches
-automatically to the one nearest the ball or the team-mate who receives it,
-with a button to switch by hand when defending.
+to the one nearest the ball or the team-mate who receives it; S switches by hand when
+defending.
 
 ## Build, test, deploy
 

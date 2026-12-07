@@ -3,7 +3,7 @@ import { matchMinute } from '../../model/clock.ts'
 import { emit } from '../../model/events.ts'
 import { nextFloat } from '../../math/rng.ts'
 import type { FoulKind, MatchState, PlayerBody } from '../../model/state.ts'
-import { tackleOutcome } from '../../model/tackle.ts'
+import { stealChance, tackleOutcome } from '../../model/tackle.ts'
 import {
   FROM_BEHIND_COS,
   KICK_CLEAR_TICKS,
@@ -13,7 +13,11 @@ import {
   SLIDE_TICKS,
   STAND_TACKLE_BELOW_M_PER_TICK,
   STAND_TACKLE_TICKS,
+  STEAL_COOLDOWN_TICKS,
+  STEAL_KNOCK_M_PER_TICK,
+  STEAL_TAKES_TO_M,
   TACKLE_KNOCK_M_PER_TICK,
+  TACKLE_OPPONENT_WITHIN_M,
 } from '../../model/tuning/physics.ts'
 
 /**
@@ -23,7 +27,9 @@ import {
  * gets: the ball, knocked on the way they face, with a `tackle` event; or an opponent, which
  * is a foul: a `tackle` and `foul` event, and `state.foul` (with how it happened, for the
  * referee's cards) for the referee. Either ends the
- * tackle. Nothing starts while the ball is dead or a restart waits. Allocates nothing but
+ * tackle. A tackle starts only with an opponent within 4 m (#57): further away it does
+ * nothing, and nobody goes to ground. A steal by a player locked on the carrier is a roll of
+ * `stealChance`, never a foul. Nothing starts while the ball is dead or a restart waits. Allocates nothing but
  * those rare events (P11).
  */
 export function advanceTackles(state: MatchState): void {
@@ -31,14 +37,49 @@ export function advanceTackles(state: MatchState): void {
   for (let i = 0; i < state.players.length; i++) {
     const p = state.players[i]!
     const asked = p.tackleAsked
+    const stealAsked = p.stealAsked
     p.tackleAsked = false
+    p.stealAsked = false
+    if (p.stealCooldownTicks > 0) p.stealCooldownTicks -= 1
     if (!live || p.sentOff) {
       p.tackleTicks = 0
       continue
     }
-    if (asked && p.tackleTicks === 0 && p.downTicks === 0) start(p)
+    const ready = p.tackleTicks === 0 && p.downTicks === 0
+    if (stealAsked && ready && p.lockedOn !== -1 && p.stealCooldownTicks === 0) steal(state, i)
+    else if (asked && ready && opponentInReach(state, i, TACKLE_OPPONENT_WITHIN_M) !== -1) start(p)
     if (p.tackleTicks > 0) resolve(state, i)
   }
+}
+
+/**
+ * A steal by a player locked on the carrier (#57): on the roll of `stealChance` the ball is
+ * taken to the stealer's feet, rolling away from the carrier, with a won `tackle` event; otherwise the
+ * stealer waits `STEAL_COOLDOWN_TICKS`. Never a foul.
+ */
+function steal(state: MatchState, i: number): void {
+  const p = state.players[i]!
+  const carrier = state.players[p.lockedOn]!
+  if (nextFloat(state.rng) >= stealChance(p.params, carrier.params)) {
+    p.stealCooldownTicks = STEAL_COOLDOWN_TICKS
+    return
+  }
+  const { ball } = state
+  const dx = p.x - carrier.x
+  const dy = p.y - carrier.y
+  const d = Math.sqrt(dx * dx + dy * dy)
+  const ux = d > 0 ? dx / d : cosOf(p.facing)
+  const uy = d > 0 ? dy / d : sinOf(p.facing)
+  // The ball comes to the stealer's feet, on the far side from the carrier, and rolls on.
+  ball.x = p.x + ux * STEAL_TAKES_TO_M
+  ball.y = p.y + uy * STEAL_TAKES_TO_M
+  ball.vx = ux * STEAL_KNOCK_M_PER_TICK
+  ball.vy = uy * STEAL_KNOCK_M_PER_TICK
+  ball.vz = 0
+  ball.lastTouch = i
+  ball.aftertouch.ticksLeft = 0
+  p.lockedOn = -1
+  emit(state, { type: 'tackle', tick: state.tick, at: matchMinute(state), player: i, won: true })
 }
 
 function start(p: PlayerBody): void {

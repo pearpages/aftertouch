@@ -40,7 +40,7 @@ export const FULL_POWER_TICKS = 30
  * ticks as wall time owes, turning the human's input into commands for the player they
  * control (I J K L to move, shoot held then let go to kick, harder the longer it was held, shoot
  * pressed without the ball to tackle, pass held then let go to pass, further the longer it was
- * held, switch to take the next player when defending), moves the
+ * held, or pressed without the ball to steal, switch to take the next player when defending), moves the
  * camera after the ball, and draws once. Pause stops and resumes the match on each press; the
  * engine knows nothing of it, since no tick runs while paused. The engine's AI plays everyone else. At full time it calls `onFullTime` once with the match report, and keeps drawing.
  * The outside world comes in through `deps`, so a test drives it with fakes.
@@ -69,7 +69,7 @@ export function createMatchLoop(
   /** Shoot went down without the ball: it was a tackle, so letting go kicks nothing. */
   let shootTackled = false
   let passTicks = 0
-  /** Pass went down without the ball: it does nothing until let go (stealing is #57). */
+  /** Pass went down without the ball: it was a steal, so letting go passes nothing. */
   let passIdle = false
   let commandsSent = 0
   let cancel: (() => void) | null = null
@@ -115,6 +115,8 @@ export function createMatchLoop(
       shootTicks = 0
     }
     if (held.pass && passTicks === 0 && !passIdle && !hasBall(state, controlled)) {
+      // Without the ball, pass is a steal from the carrier they are locked on (#57).
+      commands.push({ type: 'steal', player: controlled })
       passIdle = true
     } else if (held.pass && !passIdle) {
       passTicks += 1

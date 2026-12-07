@@ -191,7 +191,7 @@ describe('passing (#54)', () => {
     expect(passAfterHolding(FULL_POWER_TICKS / 2)).toBeGreaterThan(passAfterHolding(1))
   })
 
-  it('does nothing when pass is pressed without the ball', () => {
+  it('steals when pass goes down without the ball, once per press, and passes nothing (#57)', () => {
     const { clock, input, loop } = setup()
     loop.start()
     Object.assign(loop.state.ball, { x: 20, y: 20 })
@@ -199,7 +199,8 @@ describe('passing (#54)', () => {
     for (let i = 0; i < 10; i++) clock.frame(STEP_MS)
     input.hold({})
     clock.frame(STEP_MS)
-    expect(loop.commandsSent).toBe(0)
+    expect(loop.commandsSent).toBe(1)
+    expect(loop.state.events).toEqual([])
   })
 })
 
