@@ -15,8 +15,12 @@ export interface Clock {
   phase: 'play' | 'halfTime' | 'fullTime'
   /** Stoppage minutes announced at the end of regular time; 0 before. */
   stoppageMinutes: number
-  /** Ticks the ball was dead after a goal in this half, which become stoppage time. */
-  deadTicks: number
+  /** Match seconds this half's stoppages added: goals, fouls, cards, penalties. */
+  stoppageSeconds: number
+  /** Ticks this half's restarts waited beyond `LONG_WAIT_TICKS`, which also add stoppage. */
+  longWaitTicks: number
+  /** How many of the event log's events the clock has already counted. */
+  eventsCounted: number
 }
 
 /** Ticks per match minute: 160, 240 or 320 for halves of 2, 3 or 4 real minutes. */

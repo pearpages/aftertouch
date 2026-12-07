@@ -56,7 +56,9 @@ export function createMatch(sheet: MatchSheet): MatchState {
       halfTicks: sheet.halfLengthMinutes * 60 * TICKS_PER_SECOND,
       phase: 'play',
       stoppageMinutes: 0,
-      deadTicks: 0,
+      stoppageSeconds: 0,
+      longWaitTicks: 0,
+      eventsCounted: 0,
     },
     possession: { home: 0, away: 0 },
     control: {

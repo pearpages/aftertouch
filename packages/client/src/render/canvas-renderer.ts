@@ -241,10 +241,13 @@ function drawScore(ctx: CanvasRenderingContext2D, frame: Frame): void {
   }
 }
 
-/** How long a card or a penalty stays on screen after the referee gives it (1.5 s). */
+/** How long a card, a penalty or the stoppage board stays on screen (1.5 s). */
 const CALL_TICKS = 90
 
-/** The referee's latest card or penalty, while it is fresh, as banner text; otherwise null. */
+/**
+ * The referee's latest card or penalty, or the fourth official's stoppage board (+3), while it
+ * is fresh, as banner text; otherwise null.
+ */
 function refereeCall(state: Frame['state']): string | null {
   for (let i = state.events.length - 1; i >= 0; i--) {
     const event = state.events[i]!
@@ -252,6 +255,7 @@ function refereeCall(state: Frame['state']): string | null {
     if (event.type === 'penalty') return 'PENALTY'
     if (event.type === 'redCard') return 'RED CARD'
     if (event.type === 'yellowCard') return 'YELLOW CARD'
+    if (event.type === 'stoppageTime') return `+${event.minutes}`
   }
   return null
 }

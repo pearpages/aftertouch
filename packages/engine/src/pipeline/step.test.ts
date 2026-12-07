@@ -114,12 +114,19 @@ describe('a whole match, headless', () => {
 
   it.each([2, 3, 4] as const)('ends at the right tick for halves of %i minutes', (minutes) => {
     const state = createMatch(aSheet({ halfLengthMinutes: minutes }))
-    const end = 2 * minutes * 60 * 60 + BREAK
+    // Nobody takes either kickoff, so each half's long wait adds the most, +5 (#18).
+    const half = minutes * 60 * 60
+    const end = 2 * (half + (5 * half) / 45) + BREAK
     for (let t = 0; t < end - 1; t++) step(state, NONE)
     expect(state.clock.phase).toBe('play')
     step(state, NONE)
     expect(state.clock.phase).toBe('fullTime')
-    expect(state.events.map((e) => e.type)).toEqual(['halfTime', 'fullTime'])
+    expect(state.events.map((e) => e.type)).toEqual([
+      'stoppageTime',
+      'halfTime',
+      'stoppageTime',
+      'fullTime',
+    ])
   })
 
   it('reports what happened: a goal with its scorer and minute, the shot, possession', () => {
@@ -142,8 +149,9 @@ describe('a whole match, headless', () => {
       }),
     ])
     expect(report.stats.home).toMatchObject({ shots: 1, shotsOnTarget: 1, possession: 100 })
+    // Nobody takes the kickoff after the goal, so the long wait adds the most (#18).
     expect(state.events.find((e) => e.type === 'halfTime')).toMatchObject({
-      at: { minute: 45, stoppage: 1 },
+      at: { minute: 45, stoppage: 5 },
     })
   })
 
