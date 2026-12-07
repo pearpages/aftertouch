@@ -2,15 +2,20 @@ import { NO_INPUT, type InputSource, type InputState } from '../ports.ts'
 
 type Key = keyof InputState
 
-/** Arrows to run, Space to kick (#12), Shift to switch player (#14). */
+/**
+ * The two-hand layout (#53): I J K L to run, F to shoot, D to pass, S to switch player, E to
+ * sprint, Space to pause. Keys are physical (`code`), so the layout holds on any keyboard.
+ */
 const KEYS: Readonly<Record<string, Key>> = {
-  ArrowUp: 'up',
-  ArrowDown: 'down',
-  ArrowLeft: 'left',
-  ArrowRight: 'right',
-  Space: 'fire',
-  ShiftLeft: 'switch',
-  ShiftRight: 'switch',
+  KeyI: 'up',
+  KeyK: 'down',
+  KeyJ: 'left',
+  KeyL: 'right',
+  KeyF: 'shoot',
+  KeyD: 'pass',
+  KeyS: 'switch',
+  KeyE: 'sprint',
+  Space: 'pause',
 }
 
 /**

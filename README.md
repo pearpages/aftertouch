@@ -25,7 +25,7 @@ mise trust && mise install && pnpm install
 ## Usage
 
 ```sh
-pnpm dev               # the demo: arrows to run, Space to kick, Shift to switch player
+pnpm dev               # the demo: I J K L to run, F to shoot, S to switch, Space to pause
 pnpm test -- --run     # every test, once
 pnpm build             # the demo into packages/demo/dist
 ```
@@ -33,16 +33,18 @@ pnpm build             # the demo into packages/demo/dist
 The plan: a standalone demo at <https://aftertouch.pearpages.com> for friendlies, keyboard and
 gamepad on the desktop, and a package that Futbol Manager embeds.
 
-Playing now: run onto the ball to dribble it. Hold Space and let go to kick; the longer you
+Playing now: run with I J K L (up, left, down, right) onto the ball to dribble it. Hold F
+and let go to shoot; the longer you
 hold, the harder and higher. Just after the kick, hold a direction to bend the ball: sideways
 curls it, back lifts it, forward keeps it low. You play against the computer: you control the
-player nearest the ball, and when defending Shift switches to the next one; without the ball,
-Space tackles (a slide when running). A foul gives a free kick, or a penalty in the box,
+player nearest the ball, and when defending S switches to the next one; without the ball,
+F tackles (a slide when running). A foul gives a free kick, or a penalty in the box,
 and may earn a card: a slide from behind most of all, and a second yellow sends the player
 off. Kickoffs, penalties,
-throw-ins, corners and goal kicks wait for you when they are yours: aim with the arrows and
-kick with Space; your kickoff starts facing the team-mate beside you. A match is two
-halves of 3 minutes; the ends change at half-time, and the report shows at full time.
+throw-ins, corners and goal kicks wait for you when they are yours: aim with I J K L and
+kick with F; your kickoff starts facing the team-mate beside you. A match is two
+halves of 3 minutes; the ends change at half-time, and the report shows at full time. Space
+pauses and resumes. D (pass) and E (sprint) are reserved for what comes next.
 
 ## Documentation
 

@@ -19,8 +19,15 @@ export interface InputState {
   readonly down: boolean
   readonly left: boolean
   readonly right: boolean
-  readonly fire: boolean
+  /** Shoot: let go to kick, harder the longer it was held; without the ball, a tackle. */
+  readonly shoot: boolean
+  /** Pass (#54): not used yet. */
+  readonly pass: boolean
   readonly switch: boolean
+  /** Sprint (#56): not used yet. */
+  readonly sprint: boolean
+  /** Pause and resume, on each press. */
+  readonly pause: boolean
 }
 
 export const NO_INPUT: InputState = {
@@ -28,8 +35,11 @@ export const NO_INPUT: InputState = {
   down: false,
   left: false,
   right: false,
-  fire: false,
+  shoot: false,
+  pass: false,
   switch: false,
+  sprint: false,
+  pause: false,
 }
 
 /** A keyboard, a gamepad (#23) or a test. */
@@ -58,6 +68,8 @@ export interface Frame {
   /** The slot of the player the human controls, or −1 when nobody does. */
   readonly controlled: number
   readonly sheet: MatchSheet
+  /** The human paused the match: nothing steps until they resume. */
+  readonly paused: boolean
 }
 
 export interface Renderer {
