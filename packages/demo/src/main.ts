@@ -6,21 +6,31 @@ import { sampleSheet } from './sample-sheets.ts'
 const host = document.querySelector<HTMLElement>('.demo')
 if (host === null) throw new Error('demo: index.html has no .demo element')
 
-/** The scenario routes (#84) live under `#/scenarios`, in `pnpm dev` only. */
-const onScenarios = () => location.hash.startsWith('#/scenarios')
+/**
+ * The dev-only pages, in `pnpm dev` only: the scenario routes (#84) under `#/scenarios`, and
+ * the sprite sheet (#95) at `#/sprites`. Anything else is the match.
+ */
+const devPage = (): 'scenarios' | 'sprites' | null =>
+  location.hash.startsWith('#/scenarios')
+    ? 'scenarios'
+    : location.hash.startsWith('#/sprites')
+      ? 'sprites'
+      : null
 
-if (import.meta.env.DEV && onScenarios()) {
-  // Loaded on demand, so `pnpm build` drops the scenarios and their runner altogether.
+const page = import.meta.env.DEV ? devPage() : null
+// Loaded on demand, so `pnpm build` drops the dev pages and what they use altogether.
+if (page === 'scenarios') {
   void import('./scenarios/scenario-page.ts').then((page) => page.mountScenarios(host))
+} else if (page === 'sprites') {
+  void import('./sprites/sprite-page.ts').then((page) => page.mountSprites(host))
 } else {
   playMatch(host)
 }
 
-// In `pnpm dev`, moving between the match and the scenarios starts the page afresh.
+// In `pnpm dev`, moving between the match and a dev page starts the page afresh.
 if (import.meta.env.DEV) {
-  const started = onScenarios()
   window.addEventListener('hashchange', () => {
-    if (onScenarios() !== started) location.reload()
+    if (devPage() !== page) location.reload()
   })
 }
 

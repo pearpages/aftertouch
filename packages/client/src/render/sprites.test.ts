@@ -1,20 +1,29 @@
 import { describe, expect, it } from 'vitest'
 import {
+  ATLAS,
+  CELEBRATE_TICKS,
+  KICK_TICKS,
+  LETTERS,
   LYING_HEIGHT_PX,
   LYING_WIDTH_PX,
+  RUN_FRAMES,
   SPRITE_HEIGHT_PX,
   SPRITE_WIDTH_PX,
   STRIDE_CYCLE_M,
   compile,
+  light,
   looksFor,
   octantOf,
+  outline,
   paint,
+  paintAtlas,
   paletteFor,
   poseOf,
   runDistances,
   runFrameOf,
   shade,
   spriteFor,
+  type PoseContext,
   type Pose,
 } from './sprites.ts'
 
@@ -23,26 +32,45 @@ const UP = 256
 const LEFT = 512
 const DOWN = 768
 
-/** Paints into a grid of letters, for asserting on what lands where. */
-function render(pose: Pose, facing: number): string[] {
-  const { sprite, mirror } = spriteFor(pose, facing)
-  const grid = Array.from({ length: sprite.height }, () => Array<string>(sprite.width).fill('.'))
-  const target = {
+/** A grid target: each pixel holds the palette entry painted on it. */
+function grid(width: number, height: number) {
+  const cells = Array.from({ length: height }, () => Array<string>(width).fill('.'))
+  return {
+    cells,
     fillStyle: '' as string | CanvasGradient | CanvasPattern,
-    fillRect(x: number, y: number, w: number) {
-      for (let i = x; i < x + w; i++) grid[y]![i] = this.fillStyle as string
+    fillRect(x: number, y: number, w: number, h: number) {
+      for (let j = y; j < y + h; j++)
+        for (let i = x; i < x + w; i++) cells[j]![i] = this.fillStyle as string
     },
   }
-  paint(target, sprite, ['h', 's', 'k', 'e', 'S', 'T', 'P', 'Q', 'b'], 0, 0, mirror)
-  return grid.map((row) => row.join(''))
+}
+
+/** Paints a pose in its own letters, for asserting on what lands where. */
+function render(pose: Pose, facing: number): string[] {
+  const { sprite, mirror } = spriteFor(pose, facing)
+  const target = grid(sprite.width, sprite.height)
+  paint(target, sprite, [...LETTERS], 0, 0, mirror)
+  return target.cells.map((row) => row.join(''))
+}
+
+const BODY = { vx: 0, vy: 0, sliding: false, diveTicks: 0, downTicks: 0 }
+const AT: PoseContext = {
+  distanceM: 0,
+  kickAgoTicks: Infinity,
+  scoredAgoTicks: Infinity,
+  throwingIn: false,
 }
 
 describe('spriteFor: a sprite for every pose and facing', () => {
   const standing: Pose[] = [
     { kind: 'stand' },
-    ...[0, 0.4, 0.8, 1.2].map((distanceM): Pose => ({ kind: 'run', distanceM })),
+    ...[0, 0.3, 0.6, 0.9, 1.2, 1.5].map((distanceM): Pose => ({ kind: 'run', distanceM })),
+    { kind: 'kick' },
+    { kind: 'celebrate', frame: 0 },
+    { kind: 'celebrate', frame: 1 },
+    { kind: 'throwIn' },
   ]
-  it.each([0, 128, 256, 384, 512, 640, 768, 896])('standing and running, facing %i', (f) => {
+  it.each([0, 128, 256, 384, 512, 640, 768, 896])('standing poses, facing %i', (f) => {
     for (const pose of standing) {
       const { sprite } = spriteFor(pose, f)
       expect([sprite.width, sprite.height]).toEqual([SPRITE_WIDTH_PX, SPRITE_HEIGHT_PX])
@@ -67,14 +95,50 @@ describe('spriteFor: a sprite for every pose and facing', () => {
   })
 
   it('a slide goes feet first; a fall lies head first', () => {
-    // Facing right: the boots lead a slide, the head leads a fall.
-    expect(render({ kind: 'sliding' }, RIGHT)[1]!.endsWith('bb')).toBe(true)
-    expect(render({ kind: 'lying' }, RIGHT)[1]!.startsWith('bb')).toBe(true)
+    // Facing right: the boots lead a slide, the head leads a fall (inside the outline).
+    expect(render({ kind: 'sliding' }, RIGHT)[2]!.slice(-3, -1)).toBe('bb')
+    expect(render({ kind: 'lying' }, RIGHT)[2]!.slice(1, 3)).toBe('bb')
   })
 
-  it('the run cycle moves the legs; standing still does not', () => {
-    const frames = [0, 0.4, 0.8, 1.2].map((d) => render({ kind: 'run', distanceM: d }, RIGHT))
-    expect(new Set(frames.map((f) => f.join('|'))).size).toBeGreaterThan(2)
+  it('every run frame differs from the next, and celebrating raises the hands', () => {
+    const frames = [0, 1, 2, 3, 4, 5].map((k) =>
+      render({ kind: 'run', distanceM: (k + 0.5) * (STRIDE_CYCLE_M / RUN_FRAMES) }, RIGHT),
+    )
+    for (let k = 0; k < RUN_FRAMES; k++) {
+      expect(frames[k]).not.toEqual(frames[(k + 1) % RUN_FRAMES])
+    }
+    // Hands up beside the hair: skin on the top row, inside the outline.
+    expect(render({ kind: 'celebrate', frame: 0 }, DOWN)[1]).toMatch(/^\.ol.*ko\.$/)
+  })
+
+  it('every sprite is outlined', () => {
+    for (const pose of [{ kind: 'stand' }, { kind: 'lying' }] as Pose[]) {
+      const rows = render(pose, RIGHT)
+      // Nothing but outline or clear on the border.
+      const border = [rows[0]!, rows[rows.length - 1]!, ...rows.map((r) => r[0]! + r.at(-1)!)]
+      expect(border.join('')).toMatch(/^[.o]+$/)
+      expect(border.join('')).toContain('o')
+    }
+  })
+})
+
+describe('outline', () => {
+  it('rings the drawn pixels, four ways, and grows the table a pixel all round', () => {
+    expect(outline(['.S.', '...'])).toEqual(['..o..', '.oSo.', '..o..', '.....'])
+  })
+})
+
+describe('the atlas', () => {
+  it('holds every sprite, mirrored below, painted once per palette', () => {
+    const target = grid(ATLAS.width, ATLAS.height)
+    paintAtlas(target, [...LETTERS])
+    const { sprite, mirror } = spriteFor({ kind: 'stand' }, LEFT)
+    expect(mirror).toBe(true)
+    const top = ATLAS.mirrorTop
+    const fromAtlas = target.cells
+      .slice(top, top + sprite.height)
+      .map((row) => row.slice(sprite.atlasX, sprite.atlasX + sprite.width).join(''))
+    expect(fromAtlas).toEqual(render({ kind: 'stand' }, LEFT))
   })
 })
 
@@ -93,11 +157,11 @@ describe('octantOf: binary angles to eight directions', () => {
   })
 })
 
-describe('runFrameOf: four frames per run cycle', () => {
-  it('steps a frame every quarter cycle and wraps', () => {
-    const q = STRIDE_CYCLE_M / 4
-    expect([0, q, 2 * q, 3 * q, 4 * q, 5 * q].map((d) => runFrameOf(d + 0.01))).toEqual([
-      0, 1, 2, 3, 0, 1,
+describe('runFrameOf: six frames per run cycle', () => {
+  it('steps a frame every sixth of a cycle and wraps', () => {
+    const step = STRIDE_CYCLE_M / RUN_FRAMES
+    expect([0, 1, 2, 3, 4, 5, 6, 7].map((k) => runFrameOf(k * step + 0.01))).toEqual([
+      0, 1, 2, 3, 4, 5, 0, 1,
     ])
   })
 })
@@ -115,25 +179,25 @@ describe('looksFor: skin and hair from the player id', () => {
 })
 
 describe('palettes', () => {
-  it('shade darkens a colour to 70%', () => {
+  it('shade darkens a colour to 70%; light mixes it 30% toward white', () => {
     expect(shade('#ffffff')).toBe('#b3b3b3')
     expect(shade('#c62828')).toBe('#8b1c1c')
+    expect(light('#000000')).toBe('#4d4d4d')
   })
 
-  it('a palette takes the shirt and shorts from the kit', () => {
-    const palette = paletteFor(
-      { shirt: '#c62828', shorts: '#ffffff' },
-      { skin: '#e0ac69', skinShade: '#b8834a', hair: '#1c1410' },
-    )
-    expect(palette).toContain('#c62828')
-    expect(palette).toContain('#ffffff')
-    expect(palette).toHaveLength(9)
+  it('a palette has a colour per letter, the kit among them', () => {
+    const palette = paletteFor({ shirt: '#c62828', shorts: '#ffffff' }, looksFor('home-1'))
+    expect(palette).toHaveLength(LETTERS.length)
+    expect(palette[LETTERS.indexOf('S')]).toBe('#c62828')
+    expect(palette[LETTERS.indexOf('P')]).toBe('#ffffff')
   })
 })
 
 describe('compile', () => {
   it('turns rows into runs of one colour', () => {
-    expect(compile(['.SS', 'bb.']).runs).toEqual([4, 1, 0, 2, 8, 0, 1, 2])
+    const S = LETTERS.indexOf('S')
+    const b = LETTERS.indexOf('b')
+    expect(compile(['.SS', 'bb.']).runs).toEqual([S, 1, 0, 2, b, 0, 1, 2])
   })
 
   it('refuses ragged rows and unknown letters', () => {
@@ -143,21 +207,38 @@ describe('compile', () => {
 })
 
 describe('poseOf: velocities come in metres per tick', () => {
-  const body = { vx: 0, vy: 0, sliding: false, diveTicks: 0, downTicks: 0 }
-
   it('a player running at a jog (0.05 m/tick, 3 m/s) runs', () => {
-    expect(poseOf({ ...body, vx: 0.05 }, 2)).toEqual({ kind: 'run', distanceM: 2 })
+    expect(poseOf({ ...BODY, vx: 0.05 }, { ...AT, distanceM: 2 })).toEqual({
+      kind: 'run',
+      distanceM: 2,
+    })
   })
 
   it('a still or barely moving player stands', () => {
-    expect(poseOf(body, 2)).toEqual({ kind: 'stand' })
-    expect(poseOf({ ...body, vy: 0.005 }, 2)).toEqual({ kind: 'stand' })
+    expect(poseOf(BODY, AT)).toEqual({ kind: 'stand' })
+    expect(poseOf({ ...BODY, vy: 0.005 }, AT)).toEqual({ kind: 'stand' })
   })
 
-  it('diving, sliding and down are on the ground, whatever the speed', () => {
-    expect(poseOf({ ...body, vx: 0.2, diveTicks: 3 }, 0).kind).toBe('diving')
-    expect(poseOf({ ...body, vx: 0.2, sliding: true }, 0).kind).toBe('sliding')
-    expect(poseOf({ ...body, downTicks: 10 }, 0).kind).toBe('lying')
+  it('diving, sliding and down are on the ground, whatever else', () => {
+    const busy = { ...AT, kickAgoTicks: 0, scoredAgoTicks: 0, throwingIn: true }
+    expect(poseOf({ ...BODY, vx: 0.2, diveTicks: 3 }, busy).kind).toBe('diving')
+    expect(poseOf({ ...BODY, vx: 0.2, sliding: true }, busy).kind).toBe('sliding')
+    expect(poseOf({ ...BODY, downTicks: 10 }, busy).kind).toBe('lying')
+  })
+
+  it('a kick shows for a few ticks, even running', () => {
+    expect(poseOf({ ...BODY, vx: 0.1 }, { ...AT, kickAgoTicks: 0 }).kind).toBe('kick')
+    expect(poseOf({ ...BODY, vx: 0.1 }, { ...AT, kickAgoTicks: KICK_TICKS }).kind).toBe('run')
+  })
+
+  it('after a goal the side celebrates, hopping, then plays on', () => {
+    expect(poseOf(BODY, { ...AT, scoredAgoTicks: 0 })).toEqual({ kind: 'celebrate', frame: 0 })
+    expect(poseOf(BODY, { ...AT, scoredAgoTicks: 12 })).toEqual({ kind: 'celebrate', frame: 1 })
+    expect(poseOf(BODY, { ...AT, scoredAgoTicks: CELEBRATE_TICKS }).kind).toBe('stand')
+  })
+
+  it('a throw-in taker holds the ball up', () => {
+    expect(poseOf(BODY, { ...AT, throwingIn: true }).kind).toBe('throwIn')
   })
 })
 

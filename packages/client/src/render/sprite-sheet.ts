@@ -1,0 +1,129 @@
+import {
+  ATLAS,
+  RUN_FRAMES,
+  STRIDE_CYCLE_M,
+  looksFor,
+  paintAtlas,
+  paletteFor,
+  spriteFor,
+  type Pose,
+} from './sprites.ts'
+
+/*
+ * Every player sprite on one sheet, for looking at the art (#95): the demo's dev-only
+ * `#/sprites` page draws it, scaled up. Two kits side by side; in each, a column per direction
+ * and a row per pose, the run and the celebration animated. Lying sprites along the bottom, a row
+ * per kit: down, sliding and diving, each facing right then left.
+ */
+
+/** The facings of the sheet's columns: down, down-right, right, up-right, up, then the left. */
+export const SHEET_FACINGS = [768, 896, 0, 128, 256, 384, 512, 640] as const
+
+/** What each row shows, top to bottom. */
+export const SHEET_ROWS = [
+  'stand',
+  'run (animated)',
+  ...Array.from({ length: RUN_FRAMES }, (_, k) => `run ${k + 1}`),
+  'kick',
+  'celebrate (animated)',
+  'throw-in',
+] as const
+
+const CELL_W = 17
+const CELL_H = 26
+const MARGIN = 4
+const GAP = 8
+const LYING_CELL_W = 27
+const LYING_ROW_H = 10
+
+/** A sprinter's speed, for the animated run, in metres per tick (7.2 m/s). */
+const RUN_M_PER_TICK = 0.12
+
+const BLOCK_W = SHEET_FACINGS.length * CELL_W
+
+/** The sheet's size in pixels, before scaling. */
+export const SPRITE_SHEET = {
+  width: MARGIN * 2 + BLOCK_W * 2 + GAP,
+  height: MARGIN * 2 + SHEET_ROWS.length * CELL_H + GAP + LYING_ROW_H * 2,
+}
+
+type Kit = { readonly shirt: string; readonly shorts: string }
+
+/**
+ * Draws the sheet at 1:1 into `ctx`, `SPRITE_SHEET` in size, as it is at `tick` (60 a
+ * second). Returns a function that draws again: the atlases are painted once.
+ */
+export function spriteSheet(
+  ctx: CanvasRenderingContext2D,
+  kits: readonly [Kit, Kit],
+  createCanvas: () => HTMLCanvasElement,
+): (tick: number) => void {
+  // One atlas per player look and kit, as in a match: each cell gets its own player id.
+  const atlases = new Map<string, HTMLCanvasElement>()
+  const atlasFor = (id: string, kit: Kit) => {
+    const key = `${id} ${kit.shirt}`
+    let atlas = atlases.get(key)
+    if (atlas === undefined) {
+      atlas = createCanvas()
+      atlas.width = ATLAS.width
+      atlas.height = ATLAS.height
+      const actx = atlas.getContext('2d')!
+      paintAtlas(actx, paletteFor(kit, looksFor(id)))
+      atlases.set(key, atlas)
+    }
+    return atlas
+  }
+  const draw = (pose: Pose, facing: number, id: string, kit: Kit, x: number, y: number) => {
+    const { sprite, mirror } = spriteFor(pose, facing)
+    ctx.drawImage(
+      atlasFor(id, kit),
+      sprite.atlasX,
+      mirror ? ATLAS.mirrorTop : 0,
+      sprite.width,
+      sprite.height,
+      x,
+      y,
+      sprite.width,
+      sprite.height,
+    )
+  }
+
+  return (tick) => {
+    // The pitch's grass, striped, so the art is seen as it is in a match.
+    for (let y = 0, i = 0; y < SPRITE_SHEET.height; y += CELL_H, i++) {
+      ctx.fillStyle = i % 2 === 0 ? '#2e7d32' : '#338a37'
+      ctx.fillRect(0, y, SPRITE_SHEET.width, CELL_H)
+    }
+    const stride = STRIDE_CYCLE_M / RUN_FRAMES
+    const poses: Pose[] = [
+      { kind: 'stand' },
+      { kind: 'run', distanceM: tick * RUN_M_PER_TICK },
+      ...Array.from({ length: RUN_FRAMES }, (_, k): Pose => ({
+        kind: 'run',
+        distanceM: (k + 0.5) * stride,
+      })),
+      { kind: 'kick' },
+      { kind: 'celebrate', frame: Math.floor(tick / 12) & 1 },
+      { kind: 'throwIn' },
+    ]
+    kits.forEach((kit, k) => {
+      const left = MARGIN + k * (BLOCK_W + GAP)
+      SHEET_FACINGS.forEach((facing, col) => {
+        poses.forEach((pose, row) => {
+          const id = `sheet-${k}-${col}`
+          draw(pose, facing, id, kit, left + col * CELL_W + 1, MARGIN + row * CELL_H + 1)
+        })
+      })
+    })
+    const lyingTop = MARGIN + SHEET_ROWS.length * CELL_H + GAP
+    const lying: Pose[] = [{ kind: 'lying' }, { kind: 'sliding' }, { kind: 'diving' }]
+    kits.forEach((kit, k) => {
+      lying.forEach((pose, p) => {
+        ;[0, 512].forEach((facing, m) => {
+          const x = MARGIN + (p * 2 + m) * LYING_CELL_W
+          draw(pose, facing, `sheet-lying-${p}`, kit, x, lyingTop + k * LYING_ROW_H)
+        })
+      })
+    })
+  }
+}

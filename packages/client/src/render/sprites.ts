@@ -1,81 +1,338 @@
+import { TICKS_PER_SECOND } from '@aftertouch/engine'
+
 /*
  * The footballers' pixel art (#95), drawn for Aftertouch in the genre's style: nothing taken
  * or traced from another game (P1). Each sprite is a table of letters, one per pixel, coloured
- * at draw time from the kit and the player's looks:
+ * at draw time from the kit and the player's looks, lit from the top left:
  *
- *   .  clear         h  hair          s  skin        k  skin, shaded     e  eye
- *   S  shirt (also the socks)         T  shirt, shaded
- *   P  shorts        Q  shorts, shaded                b  boot
+ *   .  clear       h  hair         H  hair, lit      s  skin     l  skin, lit
+ *   k  skin, shaded                e  eye
+ *   S  shirt (also the socks)      U  shirt, lit     T  shirt, shaded
+ *   P  shorts (also the collar and cuffs)            Q  shorts, shaded
+ *   b  boot        o  outline, added round every sprite by `outline`
  *
- * A standing sprite is 9 × 16 px, its feet on the bottom row; a lying one is 16 × 5 px. Only
- * the right-facing sides are drawn; the left ones are their mirror.
+ * A standing sprite is drawn 13 × 22 px, a lying one 22 × 5; the outline adds a pixel all
+ * round. Only the right-facing sides are drawn; the left ones are their mirror. The renderer
+ * paints each sprite once per palette into an atlas (`ATLAS`) and copies from it after that.
  */
 
-import { TICKS_PER_SECOND } from '@aftertouch/engine'
-
-export const SPRITE_WIDTH_PX = 9
-export const SPRITE_HEIGHT_PX = 16
-export const LYING_WIDTH_PX = 16
-export const LYING_HEIGHT_PX = 5
-
 /** The letters a sprite may hold, in the order a `Palette` lists their colours. */
-export const LETTERS = 'hskeSTPQb'
+export const LETTERS = 'hHslkeSUTPQbo'
 
 type Rows = readonly string[]
 
-/** Heads, 5 rows. */
+/** Heads, 7 rows. */
 const HEAD = {
-  front: ['...hhh...', '..hhhhh..', '..hsssh..', '..sesek..', '...ssk...'],
-  frontSide: ['...hhh...', '..hhhhh..', '..hhsss..', '..hsese..', '...ssk...'],
-  side: ['...hhhh..', '..hhhhhh.', '..hhkses.', '...hssss.', '....sk...'],
-  backSide: ['...hhh...', '..hhhhh..', '..hhhhs..', '..khhhs..', '...kkk...'],
-  back: ['...hhh...', '..hhhhh..', '..hhhhh..', '..khhhk..', '...kkk...'],
+  front: [
+    '....hhhhh....',
+    '...hHHHhhh...',
+    '...hHhhhhh...',
+    '...hlllssh...',
+    '...lesssek...',
+    '...lsskssk...',
+    '....lskss....',
+  ],
+  frontSide: [
+    '....hhhhh....',
+    '...hHHHhhh...',
+    '...hhHhhhh...',
+    '...hhlllss...',
+    '...hhlesse...',
+    '...hksssks...',
+    '....sskss....',
+  ],
+  side: [
+    '....hhhhh....',
+    '...hHHHHhh...',
+    '...hhhhhhhh..',
+    '...hhhhllss..',
+    '...hhksless..',
+    '...hhssssk...',
+    '....hsskk....',
+  ],
+  backSide: [
+    '....hhhhh....',
+    '...hHHHhhh...',
+    '...hHhhhhh...',
+    '...hhhhhhs...',
+    '...hhhhhhs...',
+    '...khhhhsk...',
+    '....kkkss....',
+  ],
+  back: [
+    '....hhhhh....',
+    '...hHHHhhh...',
+    '...hHhhhhh...',
+    '...hhhhhhh...',
+    '...hhhhhhh...',
+    '...khhhhhk...',
+    '....kkkkk....',
+  ],
 } satisfies Record<string, Rows>
 
-/** Shirt, arms and shorts, 6 rows: arms down, and swung either way. */
+const SHORTS = ['...PPPPPPQ...', '...PPPPPPQ...', '...PPQ.PPQ...']
+const SIDE_SHORTS = ['....PPPPPP...', '....PPPPPQ...', '....PPPPPQ...']
+
+/** Shirt, arms and shorts, 9 rows. */
 const BODY = {
-  frontStand: ['.SSSSSSS.', '.SSSSSST.', '.sSSSSTk.', '..TTTTT..', '..PPPPQ..', '..PQ.PQ..'],
-  frontSwingA: ['.SSSSSSS.', '.SSSSSSk.', '.sSSSST..', '.kTTTTT..', '..PPPPQ..', '..PQ.PQ..'],
-  frontSwingB: ['.SSSSSSS.', '.sSSSSST.', '..SSSSTk.', '..TTTTTk.', '..PPPPQ..', '..PQ.PQ..'],
-  sideStand: ['...SSSS..', '...STSS..', '...STSS..', '...TsTT..', '...PPPP..', '...PPPQ..'],
-  sideSwing: ['...SSSS..', '..TSSSSS.', '..kSSSTs.', '...TTTT..', '...PPPP..', '..QPPPPQ.'],
+  frontStand: [
+    '....USPST....',
+    '..UUUSSSSTT..',
+    '.UUTUSSSSTTT.',
+    '.UUTUSSSSTTT.',
+    '.PPTUSSSSTPP.',
+    '.llTSSSSSTkk.',
+    ...SHORTS,
+  ],
+  frontSwingA: [
+    '....USPST....',
+    '..UUUSSSSTT..',
+    '.UUTUSSSSTTT.',
+    '.UUTUSSSSTPP.',
+    '.PPTUSSSSTkk.',
+    '.llTSSSSST...',
+    ...SHORTS,
+  ],
+  frontSwingB: [
+    '....USPST....',
+    '..UUUSSSSTT..',
+    '.UUTUSSSSTTT.',
+    '.PPTUSSSSTTT.',
+    '.llTUSSSSTPP.',
+    '...TSSSSSTkk.',
+    ...SHORTS,
+  ],
+  /** Both arms raised: the arms over the head are drawn by `ARMS_UP`. */
+  frontArmsUp: [
+    '..U.USPST.T..',
+    '..UUUSSSSTT..',
+    '...TUSSSST...',
+    '...TUSSSST...',
+    '...TUSSSST...',
+    '...TSSSSST...',
+    ...SHORTS,
+  ],
+  sideStand: [
+    '.....USST....',
+    '....UUSSST...',
+    '....UTSSST...',
+    '....UTSSST...',
+    '....UPSSST...',
+    '....TlTTTT...',
+    ...SIDE_SHORTS,
+  ],
+  sideSwing: [
+    '.....USST....',
+    '....UUSSST...',
+    '...TUSSSSSU..',
+    '..T.USSSST.P.',
+    '..k.USSSST.l.',
+    '....TTTTTT...',
+    ...SIDE_SHORTS,
+  ],
+  /** Arms out for balance while kicking. */
+  sideKick: [
+    '.....USST....',
+    '....UUSSST...',
+    '...TUSSSSSU..',
+    '..T.USSSST.U.',
+    '.k..USSSST..l',
+    '....TTTTTT...',
+    ...SIDE_SHORTS,
+  ],
+  /** Arms up behind the head, for a throw-in: the arm above by `ARM_UP_SIDE`. */
+  sideArmsUp: [
+    '.....USST....',
+    '....UUSSST...',
+    '....UTSSST...',
+    '....UTSSST...',
+    '....USSSST...',
+    '....TTTTTT...',
+    ...SIDE_SHORTS,
+  ],
 } satisfies Record<string, Rows>
 
-/** Legs and boots, 5 rows. A run is four frames: a stride, passing, the other stride, passing. */
+/** Legs and boots, 6 rows: thighs, knees, sock tops, socks, boots. */
 const LEGS = {
-  frontStand: ['..ss.sk..', '..SS.ST..', '..SS.ST..', '..SS.ST..', '..bb.bb..'],
-  frontLiftA: ['..ss.sk..', '..SS.ST..', '..bb.ST..', '.....ST..', '.....bb..'],
-  frontLiftB: ['..ss.sk..', '..SS.ST..', '..SS.bb..', '..SS.....', '..bb.....'],
-  sideStand: ['....ss...', '....SS...', '....SS...', '....SS...', '....bbb..'],
-  sideStrideA: ['..kk.ss..', '..TT.SS..', '.TT...SS.', '.T.....S.', 'bb.....bb'],
-  sideStrideB: ['..ss.kk..', '..SS.TT..', '.SS...TT.', '.S.....T.', 'bb.....bb'],
-  sidePassing: ['...kss...', '...TSS...', '..bTSS...', '....SS...', '....bbb..'],
+  frontStand: [
+    '....ls.lk....',
+    '....ls.sk....',
+    '....PP.PQ....',
+    '....SS.ST....',
+    '....SS.ST....',
+    '...bbb.bbb...',
+  ],
+  frontLiftA: [
+    '....ls.lk....',
+    '....ls.sk....',
+    '....PP.PQ....',
+    '...bbb.ST....',
+    '.......ST....',
+    '.......bbb...',
+  ],
+  frontHighA: [
+    '....ls.lk....',
+    '....PP.sk....',
+    '...bbb.PQ....',
+    '.......ST....',
+    '.......ST....',
+    '.......bbb...',
+  ],
+  frontLiftB: [
+    '....ls.lk....',
+    '....ls.sk....',
+    '....PP.PQ....',
+    '....SS.bbb...',
+    '....SS.......',
+    '...bbb.......',
+  ],
+  frontHighB: [
+    '....ls.lk....',
+    '....ls.PQ....',
+    '....PP.bbb...',
+    '....SS.......',
+    '....SS.......',
+    '...bbb.......',
+  ],
+  sideStand: [
+    '.....ls......',
+    '.....ls......',
+    '.....PP......',
+    '.....SS......',
+    '.....SS......',
+    '.....bbbb....',
+  ],
+  sideStrideA: [
+    '....kk.ls....',
+    '...kk...ls...',
+    '...QQ....PP..',
+    '..TT......SS.',
+    '.TT.......SS.',
+    'bbb.......bbb',
+  ],
+  sideMidA: [
+    '....kk.ls....',
+    '...kk..ls....',
+    '..QQ...PP....',
+    '.TT....SS....',
+    'bb.....SS....',
+    '.......bbbb..',
+  ],
+  sidePassA: [
+    '....kkls.....',
+    '....kkls.....',
+    '...QQ.PP.....',
+    '..bT..SS.....',
+    '......SS.....',
+    '......bbbb...',
+  ],
+  sideStrideB: [
+    '....ls.kk....',
+    '...ls...kk...',
+    '...PP....QQ..',
+    '..SS......TT.',
+    '.SS.......TT.',
+    'bbb.......bbb',
+  ],
+  sideMidB: [
+    '....ls.kk....',
+    '...ls..kk....',
+    '..PP...QQ....',
+    '.SS....TT....',
+    'bb.....TT....',
+    '.......bbbb..',
+  ],
+  sidePassB: [
+    '....lskk.....',
+    '....lskk.....',
+    '...PP.QQ.....',
+    '..bS..TT.....',
+    '......TT.....',
+    '......bbbb...',
+  ],
+  /** The kicking leg swung forward, the other planted. */
+  sideKick: [
+    '....kkllss...',
+    '....kk..sPP..',
+    '....QQ....bbb',
+    '....TT.......',
+    '....TT.......',
+    '...bbbb......',
+  ],
 } satisfies Record<string, Rows>
 
-/** One direction's frames: standing, then the four of the run. */
+/** Writes `over` onto `rows` wherever it is not clear. */
+const overlay = (rows: Rows, over: Rows): Rows =>
+  rows.map((row, y) =>
+    [...row].map((c, x) => ((over[y]?.[x] ?? '.') === '.' ? c : over[y]![x]!)).join(''),
+  )
+
+/** Both arms raised either side of the head, down to the shoulders. */
+const ARMS_UP: Rows = [
+  '.l.........k.',
+  '.l.........k.',
+  '.l.........k.',
+  '.P.........P.',
+  '.U.........T.',
+  '..U.......T..',
+  '..U.......T..',
+]
+
+/** An arm raised behind a side-facing head, for a throw-in. */
+const ARM_UP_SIDE: Rows = [
+  '..l..........',
+  '..l..........',
+  '..P..........',
+  '..U..........',
+  '..U..........',
+  '..U..........',
+  '..UU.........',
+  '...U.........',
+]
+
+/** One direction's frames. */
 interface Direction {
   readonly stand: Rows
-  readonly run: readonly [Rows, Rows, Rows, Rows]
+  /** Six frames: a stride, landing, passing, then the same off the other foot. */
+  readonly run: readonly Rows[]
+  readonly kick: Rows
+  /** Two frames, arms up: on both feet, then a knee raised. */
+  readonly celebrate: readonly Rows[]
+  readonly throwIn: Rows
 }
+
+/** Arms up, facing the camera: a celebration turns to the crowd. */
+const armsUp = (head: Rows, legs: Rows): Rows =>
+  overlay([...head, ...BODY.frontArmsUp, ...legs], ARMS_UP)
 
 const front = (head: Rows): Direction => ({
   stand: [...head, ...BODY.frontStand, ...LEGS.frontStand],
   run: [
     [...head, ...BODY.frontSwingA, ...LEGS.frontLiftA],
+    [...head, ...BODY.frontSwingA, ...LEGS.frontHighA],
     [...head, ...BODY.frontStand, ...LEGS.frontStand],
     [...head, ...BODY.frontSwingB, ...LEGS.frontLiftB],
+    [...head, ...BODY.frontSwingB, ...LEGS.frontHighB],
     [...head, ...BODY.frontStand, ...LEGS.frontStand],
   ],
+  kick: [...head, ...BODY.frontSwingA, ...LEGS.frontHighB],
+  celebrate: [armsUp(head, LEGS.frontStand), armsUp(head, LEGS.frontHighA)],
+  throwIn: armsUp(head, LEGS.frontStand),
 })
 
 const side = (head: Rows): Direction => ({
   stand: [...head, ...BODY.sideStand, ...LEGS.sideStand],
   run: [
     [...head, ...BODY.sideSwing, ...LEGS.sideStrideA],
-    [...head, ...BODY.sideStand, ...LEGS.sidePassing],
+    [...head, ...BODY.sideSwing, ...LEGS.sideMidA],
+    [...head, ...BODY.sideStand, ...LEGS.sidePassA],
     [...head, ...BODY.sideSwing, ...LEGS.sideStrideB],
-    [...head, ...BODY.sideStand, ...LEGS.sidePassing],
+    [...head, ...BODY.sideSwing, ...LEGS.sideMidB],
+    [...head, ...BODY.sideStand, ...LEGS.sidePassB],
   ],
+  kick: [...head, ...BODY.sideKick, ...LEGS.sideKick],
+  celebrate: [armsUp(HEAD.front, LEGS.frontStand), armsUp(HEAD.front, LEGS.frontHighA)],
+  throwIn: overlay([...head, ...BODY.sideArmsUp, ...LEGS.sideStand], ARM_UP_SIDE),
 })
 
 /** The five drawn directions, from facing the camera (down the screen) round to facing away. */
@@ -89,31 +346,52 @@ const DIRECTIONS = {
 
 /** Lying on the ground, head to the right: down after a slide or a fall. */
 const LYING: Rows = [
-  '...........s....',
-  'bbSSsPPPSSSSShh.',
-  'bbSSsPPPSSSSShse',
-  '.bTTkQQQTTTTThh.',
-  '...........k....',
+  '..............UUl.....',
+  'bbSSSlsPPPUUSSSSShhh..',
+  'bbSSSssPPPSSSSSSShlle.',
+  'bbTTTkkQQQTTTTTTThhs..',
+  '.b...........TTk......',
 ]
 
 /** A keeper's dive, head and hands to the right. */
 const DIVING: Rows = [
-  '..........TSSss.',
-  'bbSSsPPPSSSShh..',
-  'bbSSsPPPSSSShhe.',
-  '.bTTkQQQTTTThh..',
-  '..........TTTss.',
+  '..............UUUll...',
+  'bbSSSlsPPPUUSSSShhh...',
+  'bbSSSssPPPSSSSSShlle..',
+  'bbTTTkkQQQTTTTTThhs...',
+  '..............TTTkk...',
 ]
 
-/** A sprite as runs of one colour: [letter index, x, y, length], four numbers each. */
+/** Adds a one-pixel outline round a table: every clear pixel beside a drawn one. */
+export function outline(rows: Rows): Rows {
+  const width = (rows[0]?.length ?? 0) + 2
+  const padded = ['.'.repeat(width), ...rows.map((r) => `.${r}.`), '.'.repeat(width)]
+  const drawn = (x: number, y: number) => {
+    const c = padded[y]?.[x]
+    return c !== undefined && c !== '.' && c !== 'o'
+  }
+  return padded.map((row, y) =>
+    [...row]
+      .map((c, x) =>
+        c === '.' && (drawn(x - 1, y) || drawn(x + 1, y) || drawn(x, y - 1) || drawn(x, y + 1))
+          ? 'o'
+          : c,
+      )
+      .join(''),
+  )
+}
+
+/** A sprite as runs of one colour, [letter index, x, y, length], and its place in the atlas. */
 export interface Sprite {
   readonly width: number
   readonly height: number
   readonly runs: readonly number[]
+  /** Its left edge in the atlas; mirrored, it sits `ATLAS.mirrorTop` lower. */
+  readonly atlasX: number
 }
 
 /** Turns a table into runs, so a row of one colour is one `fillRect`. */
-export function compile(rows: Rows): Sprite {
+export function compile(rows: Rows, atlasX = 0): Sprite {
   const width = rows[0]?.length ?? 0
   const runs: number[] = []
   rows.forEach((row, y) => {
@@ -131,12 +409,32 @@ export function compile(rows: Rows): Sprite {
       x = end
     }
   })
-  return { width, height: rows.length, runs }
+  return { width, height: rows.length, runs, atlasX }
 }
 
-const compileDirection = (d: Direction) => ({
-  stand: compile(d.stand),
-  run: d.run.map(compile),
+/** Every sprite, outlined and laid side by side in the atlas. */
+const ALL: Sprite[] = []
+const add = (rows: Rows): Sprite => {
+  const last = ALL[ALL.length - 1]
+  const sprite = compile(outline(rows), last === undefined ? 0 : last.atlasX + last.width)
+  ALL.push(sprite)
+  return sprite
+}
+
+interface CompiledDirection {
+  readonly stand: Sprite
+  readonly run: readonly Sprite[]
+  readonly kick: Sprite
+  readonly celebrate: readonly Sprite[]
+  readonly throwIn: Sprite
+}
+
+const compileDirection = (d: Direction): CompiledDirection => ({
+  stand: add(d.stand),
+  run: d.run.map(add),
+  kick: add(d.kick),
+  celebrate: d.celebrate.map(add),
+  throwIn: add(d.throwIn),
 })
 
 /** Indexed by octant (0 is facing +x, counter-clockwise), with the mirror for the left side. */
@@ -158,25 +456,62 @@ const OCTANTS = (() => {
   ]
 })()
 
-const LYING_SPRITE = compile(LYING)
-const DIVING_SPRITE = compile(DIVING)
+const LYING_SPRITE = add(LYING)
+const DIVING_SPRITE = add(DIVING)
+
+/** Standing sprites, outline included. */
+export const SPRITE_WIDTH_PX = 15
+export const SPRITE_HEIGHT_PX = 24
+/** Lying sprites, outline included. */
+export const LYING_WIDTH_PX = 24
+export const LYING_HEIGHT_PX = 7
+
+/** The atlas every palette's sprites are painted into once: unmirrored on top, mirrored below. */
+export const ATLAS = (() => {
+  const last = ALL[ALL.length - 1]!
+  const height = Math.max(...ALL.map((s) => s.height))
+  return { width: last.atlasX + last.width, height: 2 * height, mirrorTop: height }
+})()
+
+/** Paints every sprite in `palette` into a target the size of `ATLAS`. */
+export function paintAtlas(ctx: PixelTarget, palette: Palette): void {
+  for (const sprite of ALL) {
+    paint(ctx, sprite, palette, sprite.atlasX, 0, false)
+    paint(ctx, sprite, palette, sprite.atlasX, ATLAS.mirrorTop, true)
+  }
+}
 
 /** How far a run cycle (two strides) carries a player, in metres. */
-export const STRIDE_CYCLE_M = 1.6
+export const STRIDE_CYCLE_M = 1.8
+
+/** The frames in a run cycle. */
+export const RUN_FRAMES = 6
 
 /** Below this speed a player stands, in metres per second. */
 export const RUN_SPEED_MPS = 0.5
 
+/** How long a kick shows, in ticks. */
+export const KICK_TICKS = 10
+
+/** How long the scorers celebrate after a goal, in ticks (3 s). */
+export const CELEBRATE_TICKS = 180
+
+/** Ticks per frame of a celebration's hop. */
+const CELEBRATE_FRAME_TICKS = 12
+
 /** The octant, 0–7, of a binary angle (0–1023, counter-clockwise from +x; up the screen is +y). */
 export const octantOf = (facing: number): number => ((facing + 64) >> 7) & 7
 
-/** The run frame, 0–3, after `distanceM` metres run. */
+/** The run frame, 0–5, after `distanceM` metres run. */
 export const runFrameOf = (distanceM: number): number =>
-  Math.floor((distanceM / STRIDE_CYCLE_M) * 4) & 3
+  Math.floor((distanceM / STRIDE_CYCLE_M) * RUN_FRAMES) % RUN_FRAMES
 
 export type Pose =
   | { readonly kind: 'stand' }
   | { readonly kind: 'run'; readonly distanceM: number }
+  | { readonly kind: 'kick' }
+  | { readonly kind: 'celebrate'; readonly frame: number }
+  | { readonly kind: 'throwIn' }
   | { readonly kind: 'lying' }
   | { readonly kind: 'sliding' }
   | { readonly kind: 'diving' }
@@ -213,13 +548,31 @@ export interface PoseSource {
   readonly downTicks: number
 }
 
-/** A player's pose, after `distanceM` metres run. */
-export function poseOf(p: PoseSource, distanceM: number): Pose {
+/** What `poseOf` needs from around the player. */
+export interface PoseContext {
+  /** Metres run so far, for the run cycle. */
+  readonly distanceM: number
+  /** Ticks since the player last kicked the ball, or Infinity. */
+  readonly kickAgoTicks: number
+  /** Ticks since their side scored, or Infinity. */
+  readonly scoredAgoTicks: number
+  /** The player waits to take a throw-in. */
+  readonly throwingIn: boolean
+}
+
+/** A player's pose. */
+export function poseOf(p: PoseSource, at: PoseContext): Pose {
   if (p.diveTicks > 0) return { kind: 'diving' }
   if (p.sliding) return { kind: 'sliding' }
   if (p.downTicks > 0) return { kind: 'lying' }
+  if (at.throwingIn) return { kind: 'throwIn' }
+  if (at.kickAgoTicks < KICK_TICKS) return { kind: 'kick' }
+  if (at.scoredAgoTicks < CELEBRATE_TICKS) {
+    return { kind: 'celebrate', frame: Math.floor(at.scoredAgoTicks / CELEBRATE_FRAME_TICKS) & 1 }
+  }
   const speedMps = Math.hypot(p.vx, p.vy) * TICKS_PER_SECOND
-  return speedMps >= RUN_SPEED_MPS ? { kind: 'run', distanceM } : { kind: 'stand' }
+  if (speedMps >= RUN_SPEED_MPS) return { kind: 'run', distanceM: at.distanceM }
+  return { kind: 'stand' }
 }
 
 /** The sprite for a pose and a facing, and whether to draw it mirrored. */
@@ -232,65 +585,104 @@ export function spriteFor(pose: Pose, facing: number): { sprite: Sprite; mirror:
   if (pose.kind === 'sliding') return { sprite: LYING_SPRITE, mirror: !leftward }
   if (pose.kind === 'diving') return { sprite: DIVING_SPRITE, mirror: leftward }
   const { frames, mirror } = OCTANTS[octant]!
-  const sprite = pose.kind === 'run' ? frames.run[runFrameOf(pose.distanceM)]! : frames.stand
-  return { sprite, mirror }
+  switch (pose.kind) {
+    case 'run':
+      return { sprite: frames.run[runFrameOf(pose.distanceM)]!, mirror }
+    case 'kick':
+      return { sprite: frames.kick, mirror }
+    case 'celebrate':
+      return { sprite: frames.celebrate[pose.frame]!, mirror }
+    case 'throwIn':
+      return { sprite: frames.throwIn, mirror }
+    default:
+      return { sprite: frames.stand, mirror }
+  }
 }
 
-/** Skin tones, each with its shade. */
-const SKINS: readonly (readonly [string, string])[] = [
-  ['#f3cfa6', '#d9a77c'],
-  ['#e0ac69', '#b8834a'],
-  ['#c68642', '#9c6430'],
-  ['#8d5524', '#6b3e18'],
-  ['#5c3a21', '#432914'],
+/** Skin tones: lit, plain and shaded. */
+const SKINS: readonly (readonly [string, string, string])[] = [
+  ['#ffe2c2', '#f3cfa6', '#d9a77c'],
+  ['#f0c088', '#e0ac69', '#b8834a'],
+  ['#d99a58', '#c68642', '#9c6430'],
+  ['#a56a35', '#8d5524', '#6b3e18'],
+  ['#74492b', '#5c3a21', '#432914'],
 ]
 
-const HAIRS = ['#1c1410', '#3b2412', '#6b3e1e', '#c8a050', '#a0522d', '#2b2b2b']
+/** Hair colours: plain and lit. */
+const HAIRS: readonly (readonly [string, string])[] = [
+  ['#1c1410', '#3a2c24'],
+  ['#3b2412', '#5e3b20'],
+  ['#6b3e1e', '#8f5a30'],
+  ['#c8a050', '#e6c878'],
+  ['#a0522d', '#c4703f'],
+  ['#2b2b2b', '#4a4a4a'],
+]
 
 const EYE = '#1a1010'
 const BOOT = '#141414'
+const OUTLINE = '#10180f'
+
+export interface Looks {
+  readonly skin: readonly [string, string, string]
+  readonly hair: readonly [string, string]
+}
 
 /** A player's skin and hair, picked from their id: the same player always looks the same. */
-export function looksFor(id: string): { skin: string; skinShade: string; hair: string } {
+export function looksFor(id: string): Looks {
   // FNV-1a over the id's UTF-16 code units.
   let hash = 0x811c9dc5
   for (let i = 0; i < id.length; i++) {
     hash ^= id.charCodeAt(i)
     hash = Math.imul(hash, 0x01000193) >>> 0
   }
-  const [skin, skinShade] = SKINS[hash % SKINS.length]!
-  const hair = HAIRS[(hash >>> 8) % HAIRS.length]!
-  return { skin, skinShade, hair }
+  return {
+    skin: SKINS[hash % SKINS.length]!,
+    hair: HAIRS[(hash >>> 8) % HAIRS.length]!,
+  }
 }
 
 /** The colours a sprite's letters stand for, in the order of `LETTERS`. */
 export type Palette = readonly string[]
 
-/** A `#rrggbb` colour darkened to 70%. */
-export function shade(hex: string): string {
+/** A `#rrggbb` colour mixed toward `toward` (0 or 255) by `amount`. */
+function mix(hex: string, toward: number, amount: number): string {
   const n = Number.parseInt(hex.slice(1), 16)
-  const part = (shift: number) =>
-    Math.round(((n >> shift) & 0xff) * 0.7)
+  const part = (shift: number) => {
+    const c = (n >> shift) & 0xff
+    return Math.round(c + (toward - c) * amount)
       .toString(16)
       .padStart(2, '0')
+  }
   return `#${part(16)}${part(8)}${part(0)}`
 }
+
+/** A `#rrggbb` colour darkened to 70%. */
+export const shade = (hex: string): string => mix(hex, 0, 0.3)
+
+/** A `#rrggbb` colour lightened 30% toward white. */
+export const light = (hex: string): string => mix(hex, 255, 0.3)
 
 /** The palette for a kit and a player's looks. */
 export function paletteFor(
   kit: { readonly shirt: string; readonly shorts: string },
-  looks: { readonly skin: string; readonly skinShade: string; readonly hair: string },
+  looks: Looks,
 ): Palette {
+  const [skinLit, skin, skinShade] = looks.skin
+  const [hair, hairLit] = looks.hair
   return [
-    looks.hair,
-    looks.skin,
-    looks.skinShade,
+    hair,
+    hairLit,
+    skin,
+    skinLit,
+    skinShade,
     EYE,
     kit.shirt,
+    light(kit.shirt),
     shade(kit.shirt),
     kit.shorts,
     shade(kit.shorts),
     BOOT,
+    OUTLINE,
   ]
 }
 

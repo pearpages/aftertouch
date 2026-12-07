@@ -8,24 +8,27 @@ import {
 import { PIXELS_PER_METRE, VIEW_HEIGHT_PX, VIEW_WIDTH_PX } from '../camera/camera.ts'
 import type { Camera, Frame, Renderer } from '../ports.ts'
 import { integerScale } from './scale.ts'
+import { kickWatch, scoredAgoTicks } from './moments.ts'
 import {
+  ATLAS,
+  CELEBRATE_TICKS,
   LYING_HEIGHT_PX,
   LYING_WIDTH_PX,
   SPRITE_HEIGHT_PX,
   SPRITE_WIDTH_PX,
   looksFor,
-  paint,
+  paintAtlas,
   paletteFor,
   poseOf,
   runDistances,
   spriteFor,
-  type Palette,
 } from './sprites.ts'
 
 /*
  * The players are pixel-art sprites in kit colours (#95, `sprites.ts`); the pitch, ball and
- * HUD are still placeholder shapes (#31). Everything is drawn on a 384 × 216 canvas, then copied onto the visible one at a whole-number scale with smoothing
- * off, so pixels stay square without any CSS.
+ * HUD are still placeholder shapes (#31). Everything is drawn on a 384 × 216 canvas, then
+ * copied onto the visible one at a whole-number scale with smoothing off, so pixels stay
+ * square without any CSS.
  */
 
 const GRASS = ['#2e7d32', '#338a37']
@@ -162,22 +165,27 @@ const ASIDE_KIT = { shirt: '#8a8f8a', shorts: '#6b706b' }
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t
 
 /**
- * What the renderer keeps per player between frames: how far each has run, for the run cycle,
- * and their palettes, made once per kit and player.
+ * What the renderer keeps between frames: how far each player has run, when each last kicked,
+ * and an atlas of every sprite per kit and player, painted once and copied from after that.
  */
 function playerArt() {
   const strides = runDistances()
-  const palettes = new Map<string, Palette>()
+  const kicks = kickWatch()
+  const atlases = new Map<string, HTMLCanvasElement>()
   return {
     run: strides.advance,
-    palette(id: string, kit: { shirt: string; shorts: string }): Palette {
+    kicks,
+    atlas(id: string, kit: { shirt: string; shorts: string }): HTMLCanvasElement {
       const key = `${id} ${kit.shirt} ${kit.shorts}`
-      let palette = palettes.get(key)
-      if (palette === undefined) {
-        palette = paletteFor(kit, looksFor(id))
-        palettes.set(key, palette)
+      let atlas = atlases.get(key)
+      if (atlas === undefined) {
+        atlas = document.createElement('canvas')
+        atlas.width = ATLAS.width
+        atlas.height = ATLAS.height
+        paintAtlas(context(atlas), paletteFor(kit, looksFor(id)))
+        atlases.set(key, atlas)
       }
-      return palette
+      return atlas
     },
   }
 }
@@ -188,8 +196,14 @@ function drawPlayers(
   art: ReturnType<typeof playerArt>,
 ): void {
   const { state, previous, alpha, camera, sheet } = frame
+  const { restart } = state
   // The carrier the human's player is locked on (#57), marked at their feet.
   const locked = state.players[frame.controlled]?.lockedOn ?? -1
+  art.kicks.observe(state.ball, state.tick)
+  const scored = {
+    home: scoredAgoTicks(state.events, 'home', state.tick, CELEBRATE_TICKS),
+    away: scoredAgoTicks(state.events, 'away', state.tick, CELEBRATE_TICKS),
+  }
   // Nearest the bottom of the screen drawn last, so they stand in front.
   const order = state.players.map((_, i) => i)
   order.sort((a, b) => (state.players[b]?.y ?? 0) - (state.players[a]?.y ?? 0))
@@ -201,34 +215,49 @@ function drawPlayers(
     const x = lerp(previous.x[i] ?? p.x, p.x, alpha)
     const y = lerp(previous.y[i] ?? p.y, p.y, alpha)
     const [sx, sy] = toScreen(camera, x, y)
-    const runM = art.run(i, Math.hypot(p.vx, p.vy), state.tick + alpha)
-    const { sprite, mirror } = spriteFor(poseOf(p, runM), p.facing)
+    const pose = poseOf(p, {
+      distanceM: art.run(i, Math.hypot(p.vx, p.vy), state.tick + alpha),
+      kickAgoTicks: art.kicks.agoTicks(i, state.tick),
+      scoredAgoTicks: p.setAside ? Infinity : scored[p.side],
+      throwingIn: restart.kind === 'throwIn' && restart.waiting && restart.taker === i,
+    })
+    const { sprite, mirror } = spriteFor(pose, p.facing)
     const lying = sprite.height === LYING_HEIGHT_PX
     ctx.fillStyle = 'rgba(0, 0, 0, 0.3)'
-    if (lying) ctx.fillRect(sx - LYING_WIDTH_PX / 2, sy, LYING_WIDTH_PX, 1)
-    else ctx.fillRect(sx - 3, sy, 7, 1)
+    if (lying) ctx.fillRect(sx - LYING_WIDTH_PX / 2, sy + 1, LYING_WIDTH_PX, 1)
+    else ctx.fillRect(sx - 5, sy + 1, 11, 1)
     if (i === locked) {
       ctx.fillStyle = MARKER
-      ctx.fillRect(sx - 6, sy, 2, 1)
-      ctx.fillRect(sx + 5, sy, 2, 1)
+      ctx.fillRect(sx - 9, sy, 2, 1)
+      ctx.fillRect(sx + 8, sy, 2, 1)
     }
-    // Centred over the player's spot, the feet (or the body, lying) just above the shadow.
+    // Centred over the player's spot, the feet (or the body, lying) on it.
     const left = sx - Math.floor(sprite.width / 2)
-    const top = sy - sprite.height
-    paint(ctx, sprite, art.palette(p.id, kit), left, top, mirror)
+    const top = sy - sprite.height + 1
+    ctx.drawImage(
+      art.atlas(p.id, kit),
+      sprite.atlasX,
+      mirror ? ATLAS.mirrorTop : 0,
+      sprite.width,
+      sprite.height,
+      left,
+      top,
+      sprite.width,
+      sprite.height,
+    )
     if (i === frame.controlled) {
-      const head = sy - SPRITE_HEIGHT_PX
+      const head = sy - SPRITE_HEIGHT_PX + 1
       ctx.fillStyle = MARKER
-      ctx.fillRect(sx - 2, head - 3, 5, 1)
-      ctx.fillRect(sx - 1, head - 2, 3, 1)
-      ctx.fillRect(sx, head - 1, 1, 1)
+      ctx.fillRect(sx - 2, head - 4, 5, 1)
+      ctx.fillRect(sx - 1, head - 3, 3, 1)
+      ctx.fillRect(sx, head - 2, 1, 1)
       if (p.energy < 1) {
         // The sprint energy left (#56), shown only once some is spent.
         const barLeft = sx - Math.floor(SPRITE_WIDTH_PX / 2)
         ctx.fillStyle = 'rgba(0, 0, 0, 0.6)'
-        ctx.fillRect(barLeft, head - 6, SPRITE_WIDTH_PX, 2)
+        ctx.fillRect(barLeft, head - 7, SPRITE_WIDTH_PX, 2)
         ctx.fillStyle = MARKER
-        ctx.fillRect(barLeft, head - 6, Math.round(SPRITE_WIDTH_PX * p.energy), 2)
+        ctx.fillRect(barLeft, head - 7, Math.round(SPRITE_WIDTH_PX * p.energy), 2)
       }
     }
   }
