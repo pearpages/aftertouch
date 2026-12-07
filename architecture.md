@@ -195,8 +195,7 @@ flowchart LR
 
 Rules in the first release: throw-ins, corners, goal kicks, fouls and free kicks, yellow and
 red cards, penalties and up to five subs. Offside comes later. The controlled player switches
-to the one nearest the ball or the team-mate who receives it; S switches by hand when
-defending.
+to the one nearest the ball or the team-mate who receives it; S switches by hand.
 
 ## Build, test, deploy
 

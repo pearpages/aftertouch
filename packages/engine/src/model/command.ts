@@ -56,8 +56,9 @@ export type Command =
     }
   | {
       /**
-       * The human asks to control another player: the next one nearest the ball. Only when
-       * defending; ignored while their side has the ball. The AI never sends it.
+       * The human asks to control another player: the next one nearest the ball, defending or
+       * attacking (#55); ignored while their player has the ball at their feet. The AI never
+       * sends it.
        */
       readonly type: 'switch'
     }

@@ -38,6 +38,11 @@ export interface Control {
   switchRequested: boolean
   /** Ticks left in which control stays where a switch put it, not following the ball. */
   heldTicks: number
+  /**
+   * The team-mate whose touch last took control, or −1 (#55): a touch hands control over once,
+   * so a switch made while the side keeps the ball is not undone by the same touch.
+   */
+  received: number
 }
 
 /** A foul seen by the physics and given by the referee in the same tick. */

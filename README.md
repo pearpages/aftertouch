@@ -38,7 +38,8 @@ and let go to shoot; the longer you
 hold, the harder and higher. D passes to the team-mate you face: a tap finds one nearby, a
 longer hold one further away, and a full hold is a long ball in the air. Just after the kick, hold a direction to bend the ball: sideways
 curls it, back lifts it, forward keeps it low. You play against the computer: you control the
-player nearest the ball, and when defending S switches to the next one. Right on the player
+player nearest the ball, and S switches to the next one nearest it, attacking or defending
+(never off the player with the ball). Right on the player
 with the ball you lock on (a mark at their feet) and follow them; D tries to steal it, never a
 foul. A little further off, F tackles (a slide when running); with nobody near, F does
 nothing. A foul gives a free kick, or a penalty in the box,
