@@ -25,7 +25,7 @@ match report and the same state hash, bit for bit.
 ([ADR-0003](docs/adr/0003-stack-canvas-deterministic-engine.md),
 [ADR-0007](docs/adr/0007-deterministic-floats.md),
 [ADR-0008](docs/adr/0008-simulate-with-engine.md)).
-*Check:* `pnpm typecheck` (no DOM in the engine); `pnpm lint` bans inexact `Math`, `Math.random`, `Date` and `performance` there; the determinism tests in `packages/engine/src/pipeline/step.test.ts`; a full replay test to come ([#3](https://github.com/pearpages/aftertouch/issues/3)).
+*Check:* `pnpm typecheck` (no DOM in the engine); `pnpm lint` bans inexact `Math`, `Math.random`, `Date` and `performance` there; `tests/engine-replay.test.ts` (a recorded match replays to the same hash and report).
 
 **P3. The manager decides the teams; the game never adds its own difficulty.** Who plays,
 the formation, the tactic and every attribute come from the match sheet. There is no
@@ -79,12 +79,12 @@ carries its unit wherever it could be misread (`reachM`, `delayTicks`).
 ([ADR-0010](docs/adr/0010-layered-deep-modules.md)).
 *Check:* `pnpm lint` (`no-restricted-syntax`).
 
-**P11. Nothing allocates in the tick path.** No object or array literals, no `map`/`filter`/
-spread in `step`; write into preallocated buffers. The one exception: a rare event (a goal, a
-card) appends one object to the event log.
+**P11. The tick path creates no objects.** No object or array literals, closures, `map`/
+`filter`/spread or `for…of` in `step`; write into preallocated buffers. A rare event may append
+to the event log; V8's boxed floats leave a small, capped garbage per tick.
 *Why:* garbage-collector pauses show as stutter at 60 Hz
-([ADR-0010](docs/adr/0010-layered-deep-modules.md), [ADR-0013](docs/adr/0013-rare-events-may-allocate.md)).
-*Check:* No script: no code yet; a heap-growth test to come ([#3](https://github.com/pearpages/aftertouch/issues/3)).
+([ADR-0010](docs/adr/0010-layered-deep-modules.md), [ADR-0013](docs/adr/0013-rare-events-may-allocate.md), [ADR-0014](docs/adr/0014-bounded-garbage-per-tick.md)).
+*Check:* `pnpm lint` (no `for…of` in the tick path); `tests/engine-heap.test.ts`.
 
 ## Process
 

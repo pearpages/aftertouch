@@ -28,6 +28,8 @@
     "format:check": "prettier --check ."
   },
   "devDependencies": {
+    "@aftertouch/contract": "workspace:*",
+    "@aftertouch/engine": "workspace:*",
     "@eslint/js": "10.0.1",
     "@types/node": "26.2.0",
     "eslint": "10.8.1",

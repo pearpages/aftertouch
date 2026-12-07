@@ -22,7 +22,7 @@ const AFTERTOUCH: AftertouchStrategy = heldDirection
  * step(state, [{ type: 'move', player: 9, direction: 256 }]) // slot 9 runs up the pitch
  */
 export function step(state: MatchState, commands: readonly Command[]): void {
-  for (const command of commands) applyCommand(state, command)
+  for (let i = 0; i < commands.length; i++) applyCommand(state, commands[i]!)
   advancePlayers(state)
   advanceBall(state, AFTERTOUCH)
   judge(state)

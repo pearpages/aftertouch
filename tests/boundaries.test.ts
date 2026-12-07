@@ -3,7 +3,7 @@ import { ESLint } from 'eslint'
 import { beforeAll, describe, expect, it } from 'vitest'
 
 /**
- * The lint rules that guard P2, P4, P7, P8 and P10 really fire. A rule that silently stops
+ * The lint rules that guard P2, P4, P7, P8, P10 and P11 really fire. A rule that silently stops
  * matching after a config change is worse than none: the principle looks guarded while it
  * isn't. So each rule is tested against a planted violation, and against code it must allow.
  */
@@ -151,5 +151,23 @@ describe('P10: engine and contract hold no classes', () => {
 
   it('allows a class in the client', async () => {
     expect(await lintAs('packages/client/src/probe.ts', 'export class Probe {}')).toBe('')
+  })
+})
+
+describe('P11: no for…of in the tick path', () => {
+  const sum =
+    'export const sum = (xs: number[]) => {\n  let n = 0\n  for (const x of xs) n += x\n  return n\n}'
+
+  it.each([
+    `${ENGINE}/systems/physics/probe.ts`,
+    `${ENGINE}/pipeline/probe.ts`,
+    `${ENGINE}/model/kickoff.ts`,
+  ])('rejects for…of in %s', async (filePath) => {
+    expect(await lintAs(filePath, sum)).toMatch(/no-restricted-syntax.*P11/)
+  })
+
+  it('allows for…of off the tick path and in tests', async () => {
+    expect(await lintAs(`${ENGINE}/model/probe.ts`, sum)).toBe('')
+    expect(await lintAs(`${ENGINE}/systems/physics/probe.test.ts`, sum)).toBe('')
   })
 })

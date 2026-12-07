@@ -87,8 +87,10 @@ feel of the ball → physics, how the AI plays → ai, the contract → contract
   system has one function that writes state.
 - **Declarative where it is data:** formations, the referee's transitions, the attribute
   curves, the AI roles and every tuning constant are tables.
-- **Imperative in the hot loop:** physics writes into preallocated buffers, with no new
-  objects and no `map`/`filter` per tick, so the garbage collector never stutters at 60 Hz.
+- **Imperative in the hot loop:** physics writes into the state in place, with no new
+  objects, `map`/`filter` or `for…of` per tick. V8 boxes each float written to an object
+  field, so a tick still leaves about 130 bytes of garbage, capped by a test
+  ([ADR-0014](docs/adr/0014-bounded-garbage-per-tick.md); typed arrays would make it zero, #42).
 
 There are no ports or adapters inside the engine: it has no outside world.
 
@@ -207,14 +209,22 @@ their tsconfig (P2). Prettier formats code, not Markdown: prose is wrapped by ha
 
 ### How it's tested
 
-The principles a lint rule can guard (P2, P4, P7, P8, P10) are in `eslint.config.js`, and
+The principles a lint rule can guard (P2, P4, P7, P8, P10, P11) are in `eslint.config.js`, and
 `tests/boundaries.test.ts` plants a violation of each to prove the rule still fires.
 
 Vitest, with one named project per package plus `workspace` (repo-level tests in `tests/`,
 such as the check that `contract` and `engine` have no runtime dependencies). Tests sit next
-to the code. The plan from here: unit tests per engine module (ball physics, the referee's state
-machine, clock and stoppage time); replay tests where a recorded match must always give the
-same state hash and the same match report; harness tests that
+to the code, one file per engine module. Two repo-level tests guard the engine whole, through
+its facade, on a match a simple bot plays and records (`tests/support/recorded-match.ts`):
+
+- `tests/engine-replay.test.ts` (P2): the recording replays to the same state hash and match
+  report, also from a copy of the state taken at half-time, and the hash is pinned. A change
+  to how the engine plays changes it on purpose: check the report, then update it.
+- `tests/engine-heap.test.ts` (P11): after two warm-up matches, a third is stepped in windows
+  of 1,000 ticks with a full garbage collection before each; a typical tick must leave under
+  160 bytes, no window over 256, and a whole match must keep only its event log.
+
+The plan from here: harness tests that
 simulate many AI-vs-AI matches headless and assert distribution bands (goals per match,
 stronger side's win rate) against the manager's model. One command, run once:
 `pnpm test -- --run`, never watch mode.

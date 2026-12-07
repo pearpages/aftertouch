@@ -16,7 +16,8 @@ const ARRIVAL_SLACK_M_PER_TICK = 1e-12
  * area. Allocates nothing (P11).
  */
 export function advancePlayers(state: MatchState): void {
-  for (const p of state.players) {
+  for (let i = 0; i < state.players.length; i++) {
+    const p = state.players[i]!
     const top = p.params.topSpeedMPerTick
     const targetVx = p.intent === null ? 0 : cosOf(p.intent) * top
     const targetVy = p.intent === null ? 0 : sinOf(p.intent) * top

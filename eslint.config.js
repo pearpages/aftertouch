@@ -54,17 +54,31 @@ const NO_CLASSES = [
   { selector: 'ClassExpression', message: P10 },
 ]
 
+// ── P11: nothing allocates in the tick path ────────────────────────────────
+const P11 =
+  'P11: for…of allocates an iterator until the JIT optimises it fully; in the tick path use an index loop (tests/engine-heap.test.ts).'
+const NO_FOR_OF = [{ selector: 'ForOfStatement', message: P11 }]
+
 const imports = ({ paths = [], patterns = [] }) => ['error', { paths, patterns }]
 
 /** The engine's import and syntax rules for one folder. */
-const engineFolder = (files, layerPatterns, { readsAttributes = false } = {}) => ({
+const engineFolder = (
+  files,
+  layerPatterns,
+  { readsAttributes = false, tickPath = false } = {},
+) => ({
   files,
   rules: {
     'no-restricted-imports': imports({
       paths: readsAttributes ? [] : [ATTRIBUTE_TYPES],
       patterns: [...ENGINE_PACKAGES, ...layerPatterns],
     }),
-    'no-restricted-syntax': ['error', ...NO_CLASSES, ...(readsAttributes ? [] : [ATTRIBUTE_READ])],
+    'no-restricted-syntax': [
+      'error',
+      ...NO_CLASSES,
+      ...(readsAttributes ? [] : [ATTRIBUTE_READ]),
+      ...(tickPath ? NO_FOR_OF : []),
+    ],
   },
 })
 
@@ -127,15 +141,21 @@ export default tseslint.config(
     },
   },
 
-  // engine, folder by folder (P4, P7, P8, P10).
+  // engine, folder by folder (P4, P7, P8, P10, P11).
   engineFolder([`${ENGINE}/*.ts`], []),
   engineFolder([`${ENGINE}/math/**/*.ts`], [TO_MODEL, TO_SYSTEMS, TO_PIPELINE, TO_FACADE]),
   engineFolder([`${ENGINE}/model/**/*.ts`], [TO_SYSTEMS, TO_PIPELINE, TO_FACADE]),
   engineFolder([`${ENGINE}/model/attributes.ts`], [TO_SYSTEMS, TO_PIPELINE, TO_FACADE], {
     readsAttributes: true,
   }),
-  engineFolder([`${ENGINE}/systems/**/*.ts`], [TO_PIPELINE, TO_FACADE, TO_OTHER_SYSTEM]),
-  engineFolder([`${ENGINE}/pipeline/**/*.ts`], [TO_FACADE]),
+  // The tick path (P11): what `step` runs every tick.
+  engineFolder([`${ENGINE}/model/kickoff.ts`], [TO_SYSTEMS, TO_PIPELINE, TO_FACADE], {
+    tickPath: true,
+  }),
+  engineFolder([`${ENGINE}/systems/**/*.ts`], [TO_PIPELINE, TO_FACADE, TO_OTHER_SYSTEM], {
+    tickPath: true,
+  }),
+  engineFolder([`${ENGINE}/pipeline/**/*.ts`], [TO_FACADE], { tickPath: true }),
 
   // engine determinism (P2); tests may compare against Math.sin and read attributes.
   {
