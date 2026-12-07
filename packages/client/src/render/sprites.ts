@@ -9,7 +9,10 @@ import { TICKS_PER_SECOND } from '@aftertouch/engine'
  *   k  skin, shaded                e  eye
  *   S  shirt (also the socks)      U  shirt, lit     T  shirt, shaded
  *   P  shorts (also the collar and cuffs)            Q  shorts, shaded
- *   b  boot        o  outline, added round every sprite by `outline`
+ *   b  boot
+ *
+ * `outline` adds the outline, each pixel a dark tone of what it borders: o (hair, boots), X
+ * (shirt), Y (shorts), Z (skin). N is the shirt number, painted on the back by `paintAtlas`.
  *
  * A standing sprite is drawn 13 × 22 px, a lying one 22 × 5; the outline adds a pixel all
  * round. Only the right-facing sides are drawn; the left ones are their mirror. The renderer
@@ -17,7 +20,7 @@ import { TICKS_PER_SECOND } from '@aftertouch/engine'
  */
 
 /** The letters a sprite may hold, in the order a `Palette` lists their colours. */
-export const LETTERS = 'hHslkeSUTPQbo'
+export const LETTERS = 'hHslkeSUTPQboXYZN'
 
 type Rows = readonly string[]
 
@@ -250,6 +253,54 @@ const LEGS = {
     '......TT.....',
     '......bbbb...',
   ],
+  diagStrideA: [
+    '....ls.lk....',
+    '...ls...sk...',
+    '...PP....PQ..',
+    '..SS......ST.',
+    '.bbb......ST.',
+    '..........bbb',
+  ],
+  diagMidA: [
+    '....ls.lk....',
+    '....ls..sk...',
+    '...PP...PQ...',
+    '..bbb...ST...',
+    '........ST...',
+    '........bbb..',
+  ],
+  diagPassA: [
+    '....lslk.....',
+    '....lssk.....',
+    '....PPPQ.....',
+    '...bbbST.....',
+    '......ST.....',
+    '......bbb....',
+  ],
+  diagStrideB: [
+    '....ls.lk....',
+    '....ls.sk....',
+    '.....PPPQ....',
+    '......SSbbb..',
+    '.......SS....',
+    '.......bbb...',
+  ],
+  diagMidB: [
+    '....ls.lk....',
+    '....ls.sk....',
+    '....PP.PQ....',
+    '.....SSbbb...',
+    '.....SS......',
+    '.....bbb.....',
+  ],
+  diagPassB: [
+    '....lslk.....',
+    '....lssk.....',
+    '....PPPQ.....',
+    '....STbbb....',
+    '....ST.......',
+    '....bbb......',
+  ],
   /** The kicking leg swung forward, the other planted. */
   sideKick: [
     '....kkllss...',
@@ -305,29 +356,54 @@ interface Direction {
 const armsUp = (head: Rows, legs: Rows): Rows =>
   overlay([...head, ...BODY.frontArmsUp, ...legs], ARMS_UP)
 
+/**
+ * The body dipped a pixel as the weight lands, for the run's bob: head and body drop, and
+ * the legs lose a row of sock (the knees bend). Same size as the table it is given.
+ */
+export const dip = (rows: Rows): Rows => [
+  '.'.repeat(rows[0]?.length ?? 0),
+  ...rows.slice(0, rows.length - 3),
+  ...rows.slice(rows.length - 2),
+]
+
+/** Facing the camera or away: the legs go up and down. */
 const front = (head: Rows): Direction => ({
   stand: [...head, ...BODY.frontStand, ...LEGS.frontStand],
   run: [
     [...head, ...BODY.frontSwingA, ...LEGS.frontLiftA],
     [...head, ...BODY.frontSwingA, ...LEGS.frontHighA],
-    [...head, ...BODY.frontStand, ...LEGS.frontStand],
+    dip([...head, ...BODY.frontStand, ...LEGS.frontStand]),
     [...head, ...BODY.frontSwingB, ...LEGS.frontLiftB],
     [...head, ...BODY.frontSwingB, ...LEGS.frontHighB],
-    [...head, ...BODY.frontStand, ...LEGS.frontStand],
+    dip([...head, ...BODY.frontStand, ...LEGS.frontStand]),
   ],
   kick: [...head, ...BODY.frontSwingA, ...LEGS.frontHighB],
   celebrate: [armsUp(head, LEGS.frontStand), armsUp(head, LEGS.frontHighA)],
   throwIn: armsUp(head, LEGS.frontStand),
 })
 
+/** Half turned: the legs stride across, toward the camera's corner or away from it. */
+const diagonal = (head: Rows): Direction => ({
+  ...front(head),
+  run: [
+    [...head, ...BODY.frontSwingA, ...LEGS.diagStrideA],
+    dip([...head, ...BODY.frontSwingA, ...LEGS.diagMidA]),
+    [...head, ...BODY.frontStand, ...LEGS.diagPassA],
+    [...head, ...BODY.frontSwingB, ...LEGS.diagStrideB],
+    dip([...head, ...BODY.frontSwingB, ...LEGS.diagMidB]),
+    [...head, ...BODY.frontStand, ...LEGS.diagPassB],
+  ],
+})
+
+/** Side on: the legs stride. */
 const side = (head: Rows): Direction => ({
   stand: [...head, ...BODY.sideStand, ...LEGS.sideStand],
   run: [
     [...head, ...BODY.sideSwing, ...LEGS.sideStrideA],
-    [...head, ...BODY.sideSwing, ...LEGS.sideMidA],
+    dip([...head, ...BODY.sideSwing, ...LEGS.sideMidA]),
     [...head, ...BODY.sideStand, ...LEGS.sidePassA],
     [...head, ...BODY.sideSwing, ...LEGS.sideStrideB],
-    [...head, ...BODY.sideSwing, ...LEGS.sideMidB],
+    dip([...head, ...BODY.sideSwing, ...LEGS.sideMidB]),
     [...head, ...BODY.sideStand, ...LEGS.sidePassB],
   ],
   kick: [...head, ...BODY.sideKick, ...LEGS.sideKick],
@@ -338,9 +414,9 @@ const side = (head: Rows): Direction => ({
 /** The five drawn directions, from facing the camera (down the screen) round to facing away. */
 const DIRECTIONS = {
   down: front(HEAD.front),
-  downRight: front(HEAD.frontSide),
+  downRight: diagonal(HEAD.frontSide),
   right: side(HEAD.side),
-  upRight: front(HEAD.backSide),
+  upRight: diagonal(HEAD.backSide),
   up: front(HEAD.back),
 } satisfies Record<string, Direction>
 
@@ -362,21 +438,34 @@ const DIVING: Rows = [
   '..............TTTkk...',
 ]
 
-/** Adds a one-pixel outline round a table: every clear pixel beside a drawn one. */
+/** The outline letter for what a pixel borders. */
+const OUTLINE_OF: Readonly<Record<string, string>> = {
+  S: 'X',
+  U: 'X',
+  T: 'X',
+  P: 'Y',
+  Q: 'Y',
+  s: 'Z',
+  l: 'Z',
+  k: 'Z',
+}
+
+/**
+ * Adds a one-pixel outline round a table: every clear pixel beside a drawn one, in a dark tone
+ * of the first drawn pixel it touches (below, beside, then above), so a kit is ringed in its own
+ * colour rather than in black.
+ */
 export function outline(rows: Rows): Rows {
   const width = (rows[0]?.length ?? 0) + 2
   const padded = ['.'.repeat(width), ...rows.map((r) => `.${r}.`), '.'.repeat(width)]
-  const drawn = (x: number, y: number) => {
-    const c = padded[y]?.[x]
-    return c !== undefined && c !== '.' && c !== 'o'
-  }
+  const at = (x: number, y: number) => padded[y]?.[x] ?? '.'
   return padded.map((row, y) =>
     [...row]
-      .map((c, x) =>
-        c === '.' && (drawn(x - 1, y) || drawn(x + 1, y) || drawn(x, y - 1) || drawn(x, y + 1))
-          ? 'o'
-          : c,
-      )
+      .map((c, x) => {
+        if (c !== '.') return c
+        const near = [at(x, y + 1), at(x - 1, y), at(x + 1, y), at(x, y - 1)].find((n) => n !== '.')
+        return near === undefined ? '.' : (OUTLINE_OF[near] ?? 'o')
+      })
       .join(''),
   )
 }
@@ -388,10 +477,12 @@ export interface Sprite {
   readonly runs: readonly number[]
   /** Its left edge in the atlas; mirrored, it sits `ATLAS.mirrorTop` lower. */
   readonly atlasX: number
+  /** The top row of the shirt number on its back, or −1 when the back is not shown. */
+  readonly numberTop: number
 }
 
 /** Turns a table into runs, so a row of one colour is one `fillRect`. */
-export function compile(rows: Rows, atlasX = 0): Sprite {
+export function compile(rows: Rows, atlasX = 0, numberTop = -1): Sprite {
   const width = rows[0]?.length ?? 0
   const runs: number[] = []
   rows.forEach((row, y) => {
@@ -409,14 +500,17 @@ export function compile(rows: Rows, atlasX = 0): Sprite {
       x = end
     }
   })
-  return { width, height: rows.length, runs, atlasX }
+  return { width, height: rows.length, runs, atlasX, numberTop }
 }
 
 /** Every sprite, outlined and laid side by side in the atlas. */
 const ALL: Sprite[] = []
-const add = (rows: Rows): Sprite => {
+const add = (rows: Rows, back = false): Sprite => {
   const last = ALL[ALL.length - 1]
-  const sprite = compile(outline(rows), last === undefined ? 0 : last.atlasX + last.width)
+  const outlined = outline(rows)
+  // The number sits on the shirt's back, its top on the first full row of torso.
+  const numberTop = back ? outlined.findIndex((r) => r.slice(4, 11) === 'TUSSSST') : -1
+  const sprite = compile(outlined, last === undefined ? 0 : last.atlasX + last.width, numberTop)
   ALL.push(sprite)
   return sprite
 }
@@ -429,19 +523,20 @@ interface CompiledDirection {
   readonly throwIn: Sprite
 }
 
-const compileDirection = (d: Direction): CompiledDirection => ({
-  stand: add(d.stand),
-  run: d.run.map(add),
-  kick: add(d.kick),
-  celebrate: d.celebrate.map(add),
+/** `back`: the direction shows the player's back, so the shirt number. */
+const compileDirection = (d: Direction, back = false): CompiledDirection => ({
+  stand: add(d.stand, back),
+  run: d.run.map((rows) => add(rows, back)),
+  kick: add(d.kick, back),
+  celebrate: d.celebrate.map((rows) => add(rows)),
   throwIn: add(d.throwIn),
 })
 
 /** Indexed by octant (0 is facing +x, counter-clockwise), with the mirror for the left side. */
 const OCTANTS = (() => {
   const right = compileDirection(DIRECTIONS.right)
-  const upRight = compileDirection(DIRECTIONS.upRight)
-  const up = compileDirection(DIRECTIONS.up)
+  const upRight = compileDirection(DIRECTIONS.upRight, true)
+  const up = compileDirection(DIRECTIONS.up, true)
   const down = compileDirection(DIRECTIONS.down)
   const downRight = compileDirection(DIRECTIONS.downRight)
   return [
@@ -473,11 +568,46 @@ export const ATLAS = (() => {
   return { width: last.atlasX + last.width, height: 2 * height, mirrorTop: height }
 })()
 
-/** Paints every sprite in `palette` into a target the size of `ATLAS`. */
-export function paintAtlas(ctx: PixelTarget, palette: Palette): void {
+/** Digits 3 × 4 px, for the shirt number. */
+const DIGITS: readonly Rows[] = [
+  ['xxx', 'x.x', 'x.x', 'xxx'],
+  ['.x.', 'xx.', '.x.', 'xxx'],
+  ['xx.', '..x', '.x.', 'xxx'],
+  ['xxx', '.xx', '..x', 'xxx'],
+  ['x.x', 'x.x', 'xxx', '..x'],
+  ['xxx', 'xx.', '..x', 'xx.'],
+  ['x..', 'xxx', 'x.x', 'xxx'],
+  ['xxx', '..x', '.x.', '.x.'],
+  ['xxx', 'xxx', 'x.x', 'xxx'],
+  ['xxx', 'x.x', 'xxx', '..x'],
+]
+
+/** Paints `number` (1–99) centred on a back at (`left`, `top`), in the palette's N colour. */
+function paintNumber(ctx: PixelTarget, palette: Palette, n: number, left: number, top: number) {
+  const digits = n >= 10 ? [Math.floor(n / 10) % 10, n % 10] : [n]
+  // A standing sprite is 15 wide: one digit at columns 6–8, two at 4–6 and 8–10.
+  const firstX = digits.length === 1 ? 6 : 4
+  ctx.fillStyle = palette[LETTERS.indexOf('N')]!
+  digits.forEach((d, i) => {
+    DIGITS[d]!.forEach((row, y) => {
+      for (let x = 0; x < row.length; x++) {
+        if (row[x] === 'x') ctx.fillRect(left + firstX + i * 4 + x, top + y, 1, 1)
+      }
+    })
+  })
+}
+
+/**
+ * Paints every sprite in `palette` into a target the size of `ATLAS`, with `number` on the
+ * backs when given. The digits are never mirrored.
+ */
+export function paintAtlas(ctx: PixelTarget, palette: Palette, number?: number): void {
   for (const sprite of ALL) {
     paint(ctx, sprite, palette, sprite.atlasX, 0, false)
     paint(ctx, sprite, palette, sprite.atlasX, ATLAS.mirrorTop, true)
+    if (number === undefined || sprite.numberTop < 0) continue
+    paintNumber(ctx, palette, number, sprite.atlasX, sprite.numberTop)
+    paintNumber(ctx, palette, number, sprite.atlasX, ATLAS.mirrorTop + sprite.numberTop)
   }
 }
 
@@ -683,7 +813,27 @@ export function paletteFor(
     shade(kit.shorts),
     BOOT,
     OUTLINE,
+    outlineOf(kit.shirt),
+    outlineOf(kit.shorts),
+    outlineOf(skin),
+    numberColour(kit),
   ]
+}
+
+/** An outline's tone of a `#rrggbb` colour: darkened to 40%. */
+export const outlineOf = (hex: string): string => mix(hex, 0, 0.6)
+
+/** Relative brightness of a `#rrggbb` colour, 0–1. */
+function brightness(hex: string): number {
+  const n = Number.parseInt(hex.slice(1), 16)
+  return (0.299 * ((n >> 16) & 0xff) + 0.587 * ((n >> 8) & 0xff) + 0.114 * (n & 0xff)) / 255
+}
+
+/** The shirt number's colour: the shorts' when they stand out on the shirt, else white or black. */
+export function numberColour(kit: { readonly shirt: string; readonly shorts: string }): string {
+  const shirt = brightness(kit.shirt)
+  if (Math.abs(brightness(kit.shorts) - shirt) > 0.35) return kit.shorts
+  return shirt > 0.5 ? '#141414' : '#ffffff'
 }
 
 /** The canvas calls a sprite needs: only `fillStyle` and `fillRect`. */

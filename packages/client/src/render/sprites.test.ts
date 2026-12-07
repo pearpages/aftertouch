@@ -11,6 +11,8 @@ import {
   SPRITE_WIDTH_PX,
   STRIDE_CYCLE_M,
   compile,
+  dip,
+  numberColour,
   light,
   looksFor,
   octantOf,
@@ -108,7 +110,7 @@ describe('spriteFor: a sprite for every pose and facing', () => {
       expect(frames[k]).not.toEqual(frames[(k + 1) % RUN_FRAMES])
     }
     // Hands up beside the hair: skin on the top row, inside the outline.
-    expect(render({ kind: 'celebrate', frame: 0 }, DOWN)[1]).toMatch(/^\.ol.*ko\.$/)
+    expect(render({ kind: 'celebrate', frame: 0 }, DOWN)[1]).toMatch(/^\.Zl.*kZ\.$/)
   })
 
   it('every sprite is outlined', () => {
@@ -116,15 +118,20 @@ describe('spriteFor: a sprite for every pose and facing', () => {
       const rows = render(pose, RIGHT)
       // Nothing but outline or clear on the border.
       const border = [rows[0]!, rows[rows.length - 1]!, ...rows.map((r) => r[0]! + r.at(-1)!)]
-      expect(border.join('')).toMatch(/^[.o]+$/)
-      expect(border.join('')).toContain('o')
+      expect(border.join('')).toMatch(/^[.oXYZ]+$/)
+      expect(border.join('')).toMatch(/[oXYZ]/)
     }
   })
 })
 
 describe('outline', () => {
   it('rings the drawn pixels, four ways, and grows the table a pixel all round', () => {
-    expect(outline(['.S.', '...'])).toEqual(['..o..', '.oSo.', '..o..', '.....'])
+    expect(outline(['.b.', '...'])).toEqual(['..o..', '.obo.', '..o..', '.....'])
+  })
+
+  it('rings each part in a dark tone of its own colour', () => {
+    expect(outline(['S', 'P'])).toEqual(['.X.', 'XSX', 'YPY', '.Y.'])
+    expect(outline(['s'])).toEqual(['.Z.', 'ZsZ', '.Z.'])
   })
 })
 
@@ -202,7 +209,7 @@ describe('compile', () => {
 
   it('refuses ragged rows and unknown letters', () => {
     expect(() => compile(['SS', 'S'])).toThrow(/row 1/)
-    expect(() => compile(['SX'])).toThrow(/'X'/)
+    expect(() => compile(['SW'])).toThrow(/'W'/)
   })
 })
 
@@ -258,5 +265,50 @@ describe('runDistances: the run from the speed and the ticks gone by', () => {
     expect(runs.advance(1, 0.2, 10)).toBeCloseTo(2)
     expect(runs.advance(0, 0.1, 10)).toBeCloseTo(1)
     expect(runs.advance(0, 0.1, 2)).toBeCloseTo(1)
+  })
+})
+
+describe('the run bobs', () => {
+  it('dip drops the head and body a pixel and keeps the feet on the ground', () => {
+    const rows = ['h', 'S', 'P', 's', 'S', 'S', 'b']
+    expect(dip(rows)).toEqual(['.', 'h', 'S', 'P', 's', 'S', 'b'])
+  })
+
+  it('a landing frame sits a pixel lower than the stride before it', () => {
+    const firstDrawn = (rows: string[]) => rows.findIndex((r) => /[^.]/.test(r))
+    const stride = render({ kind: 'run', distanceM: 0.01 }, RIGHT)
+    const landing = render({ kind: 'run', distanceM: STRIDE_CYCLE_M / RUN_FRAMES + 0.01 }, RIGHT)
+    expect(firstDrawn(landing)).toBe(firstDrawn(stride) + 1)
+  })
+})
+
+describe('the shirt number', () => {
+  const backOf = (facing: number, number: number | undefined) => {
+    const target = grid(ATLAS.width, ATLAS.height)
+    paintAtlas(target, [...LETTERS], number)
+    const { sprite, mirror } = spriteFor({ kind: 'stand' }, facing)
+    const top = mirror ? ATLAS.mirrorTop : 0
+    return target.cells
+      .slice(top, top + sprite.height)
+      .map((row) => row.slice(sprite.atlasX, sprite.atlasX + sprite.width).join(''))
+  }
+
+  it('is painted on the back, never mirrored', () => {
+    const up = backOf(UP, 10)
+    expect(up.join('')).toContain('N')
+    // Facing up-left is mirrored, yet the digits read the same as facing up-right.
+    const numberRows = (rows: string[]) => rows.map((r) => r.replace(/[^N]/g, '.'))
+    expect(numberRows(backOf(384, 7))).toEqual(numberRows(backOf(128, 7)))
+  })
+
+  it('is not on the front, nor without a number', () => {
+    expect(backOf(DOWN, 10).join('')).not.toContain('N')
+    expect(backOf(UP, undefined).join('')).not.toContain('N')
+  })
+
+  it('takes the shorts colour when it stands out on the shirt, else white or black', () => {
+    expect(numberColour({ shirt: '#c62828', shorts: '#ffffff' })).toBe('#ffffff')
+    expect(numberColour({ shirt: '#1565c0', shorts: '#0d1b2a' })).toBe('#ffffff')
+    expect(numberColour({ shirt: '#ffeb3b', shorts: '#fff59d' })).toBe('#141414')
   })
 })

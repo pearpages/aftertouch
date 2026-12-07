@@ -175,19 +175,47 @@ function playerArt() {
   return {
     run: strides.advance,
     kicks,
-    atlas(id: string, kit: { shirt: string; shorts: string }): HTMLCanvasElement {
+    atlas(id: string, kit: { shirt: string; shorts: string }, number?: number): HTMLCanvasElement {
       const key = `${id} ${kit.shirt} ${kit.shorts}`
       let atlas = atlases.get(key)
       if (atlas === undefined) {
         atlas = document.createElement('canvas')
         atlas.width = ATLAS.width
         atlas.height = ATLAS.height
-        paintAtlas(context(atlas), paletteFor(kit, looksFor(id)))
+        paintAtlas(context(atlas), paletteFor(kit, looksFor(id)), number)
         atlases.set(key, atlas)
       }
       return atlas
     },
   }
+}
+
+/** Each player's shirt number by id, read once per sheet. */
+const numbersBySheet = new WeakMap<Frame['sheet'], Map<string, number>>()
+function shirtNumbers(sheet: Frame['sheet']): Map<string, number> {
+  let numbers = numbersBySheet.get(sheet)
+  if (numbers === undefined) {
+    numbers = new Map()
+    for (const team of [sheet.home, sheet.away]) {
+      for (const player of [...team.starters, ...team.bench]) {
+        numbers.set(player.id, player.shirtNumber)
+      }
+    }
+    numbersBySheet.set(sheet, numbers)
+  }
+  return numbers
+}
+
+/**
+ * A soft oval shadow at a player's feet, cast a pixel to the bottom right (the light is top
+ * left); longer under a player lying down.
+ */
+function drawShadow(ctx: CanvasRenderingContext2D, sx: number, sy: number, lying: boolean) {
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.25)'
+  const half = lying ? Math.floor(LYING_WIDTH_PX / 2) : 7
+  ctx.fillRect(sx - half + 3, sy - 1, half * 2 - 3, 1)
+  ctx.fillRect(sx - half + 1, sy, half * 2 + 1, 1)
+  ctx.fillRect(sx - half + 3, sy + 1, half * 2 - 3, 1)
 }
 
 function drawPlayers(
@@ -223,9 +251,7 @@ function drawPlayers(
     })
     const { sprite, mirror } = spriteFor(pose, p.facing)
     const lying = sprite.height === LYING_HEIGHT_PX
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.3)'
-    if (lying) ctx.fillRect(sx - LYING_WIDTH_PX / 2, sy + 1, LYING_WIDTH_PX, 1)
-    else ctx.fillRect(sx - 5, sy + 1, 11, 1)
+    drawShadow(ctx, sx, sy, lying)
     if (i === locked) {
       ctx.fillStyle = MARKER
       ctx.fillRect(sx - 9, sy, 2, 1)
@@ -235,7 +261,7 @@ function drawPlayers(
     const left = sx - Math.floor(sprite.width / 2)
     const top = sy - sprite.height + 1
     ctx.drawImage(
-      art.atlas(p.id, kit),
+      art.atlas(p.id, kit, shirtNumbers(sheet).get(p.id)),
       sprite.atlasX,
       mirror ? ATLAS.mirrorTop : 0,
       sprite.width,

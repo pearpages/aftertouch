@@ -135,9 +135,9 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   angles), `camera/` (view size, lagged follow clamped to the pitch), `render/` (integer
   scale, sprites, moments, canvas renderer), `ports.ts` (interfaces) and `index.ts` (`startMatch`).
 - **Pixels:** a 384 × 216 canvas at 5 px per metre, integer-scaled, smoothing off.
-  Players: outlined 13 × 22 px sprites, cached per kit; eight directions, a
-  distance-paced run, kicks, celebrations, throw-ins; skin and hair by id. The camera follows
-  the ball; the score sits by the minute (HT, FT).
+  Players: 13 × 22 px sprites, self-coloured outlines, cached per kit; eight directions, a
+  bobbing distance-paced run, kicks, celebrations, throw-ins, back numbers; skin, hair by id.
+  Camera follows the ball; score by the minute (HT, FT).
 - **Input → commands per tick**, for the player the engine says the human controls. I J K
   L send a move when they change or control moves; S sends a switch; F a kick and D a pass
   when let go, with power from how long it was held (full at 0.5 s); without the ball F

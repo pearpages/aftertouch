@@ -36,6 +36,9 @@ const GAP = 8
 const LYING_CELL_W = 27
 const LYING_ROW_H = 10
 
+/** Shirt numbers for the sheet's players, one and two digits. */
+const SHEET_NUMBERS = [1, 4, 7, 9, 10, 11, 14, 23, 5, 8]
+
 /** A sprinter's speed, for the animated run, in metres per tick (7.2 m/s). */
 const RUN_M_PER_TICK = 0.12
 
@@ -68,7 +71,11 @@ export function spriteSheet(
       atlas.width = ATLAS.width
       atlas.height = ATLAS.height
       const actx = atlas.getContext('2d')!
-      paintAtlas(actx, paletteFor(kit, looksFor(id)))
+      paintAtlas(
+        actx,
+        paletteFor(kit, looksFor(id)),
+        SHEET_NUMBERS[atlases.size % SHEET_NUMBERS.length],
+      )
       atlases.set(key, atlas)
     }
     return atlas
