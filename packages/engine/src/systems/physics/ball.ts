@@ -191,7 +191,7 @@ function passTarget(state: MatchState, passer: number): number {
   let anyD2 = Infinity
   for (let i = 0; i < state.players.length; i++) {
     const mate = state.players[i]!
-    if (i === passer || mate.side !== p.side || mate.sentOff) continue
+    if (i === passer || mate.side !== p.side || mate.outOfPlay) continue
     const dx = mate.x - p.x
     const dy = mate.y - p.y
     const d2 = dx * dx + dy * dy
@@ -338,7 +338,7 @@ function dive(state: MatchState, taker: PlayerBody): void {
   let keeper: PlayerBody | undefined
   for (let i = 0; i < state.players.length; i++) {
     const p = state.players[i]!
-    if (p.side !== taker.side && p.position === 'GK' && !p.sentOff) keeper = p
+    if (p.side !== taker.side && p.position === 'GK' && !p.outOfPlay) keeper = p
   }
   if (keeper === undefined) return
   const roll = nextFloat(state.rng)
@@ -356,7 +356,7 @@ function dive(state: MatchState, taker: PlayerBody): void {
 function hold(state: MatchState): boolean {
   const { ball } = state
   const p = state.players[ball.hands]!
-  if (p.sentOff || !inPenaltyArea(p.x, p.y, defendedEnd(p.side, state.clock.half))) {
+  if (p.outOfPlay || !inPenaltyArea(p.x, p.y, defendedEnd(p.side, state.clock.half))) {
     ball.hands = -1
     return false
   }
@@ -518,5 +518,5 @@ function carrier(state: MatchState): number {
 
 /** On their feet: not sent off, sliding, down or diving. */
 function canPlay(p: PlayerBody): boolean {
-  return !p.sentOff && !p.sliding && p.downTicks === 0 && p.diveTicks === 0
+  return !p.outOfPlay && !p.sliding && p.downTicks === 0 && p.diveTicks === 0
 }

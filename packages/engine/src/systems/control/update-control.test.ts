@@ -218,7 +218,7 @@ describe('who the human controls', () => {
     state.control.player = 5
     state.control.heldTicks = SWITCH_HOLD_TICKS
     place(state, 9, 0, 15)
-    state.players[5]!.sentOff = true
+    state.players[5]!.outOfPlay = true
     updateControl(state)
     expect(state.control.player).toBe(9)
   })

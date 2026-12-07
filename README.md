@@ -30,6 +30,11 @@ pnpm test -- --run     # every test, once
 pnpm build             # the demo into packages/demo/dist
 ```
 
+In `pnpm dev`, <http://localhost:5173/#/scenarios> lists prepared situations to try over and
+over (a short pass, so far). Each opens at `#/scenarios/<name>`: R plays it again, N and P
+go to the next and previous, Esc back to the list. A run stops at a goal, a foul, the ball
+going out or its time limit, and the band above the pitch says how it ended.
+
 The plan: a standalone demo at <https://aftertouch.pearpages.com> for friendlies, keyboard and
 gamepad on the desktop, and a package that Futbol Manager embeds.
 

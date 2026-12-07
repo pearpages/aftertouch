@@ -173,6 +173,16 @@ export interface PlayerBody {
   readTicks: number
   /** Yellow cards so far: a second one is a red (#17). */
   yellowCards: number
-  /** Sent off: parked off the pitch, and every system leaves them out; the team plays a man down. */
-  sentOff: boolean
+  /**
+   * Out of play: sent off, or set aside by a scenario. Every system leaves them out; the team
+   * plays a man down.
+   */
+  outOfPlay: boolean
+  /** Set aside by a scenario (#85): out of play, standing greyed beside the pitch. */
+  setAside: boolean
+  /**
+   * Stands still in a scenario (#85): while the AI plays them they get no commands, and they
+   * neither lock on nor dive. They still touch the ball, and the human may take them over.
+   */
+  still: boolean
 }

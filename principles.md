@@ -52,11 +52,10 @@ not support.
 
 ## Structure
 
-**P7. Imports flow only `demo → client → engine → contract`.** Never an import that reverses
-or skips a step; `contract` imports nothing. The client reads engine state and sends commands;
-it never writes state.
-*Why:* keeps the engine headless and the contract light enough for Futbol Manager to import
-alone ([ADR-0004](docs/adr/0004-manager-integration-contract.md)).
+**P7. Imports flow only `demo → client → engine → contract`.** Never one that reverses or
+skips a step; `contract` imports nothing. The client only reads state and sends commands.
+*Why:* keeps the engine headless, the contract light for Futbol Manager to import alone, and
+the demo proof the client is enough ([ADR-0004](docs/adr/0004-manager-integration-contract.md)).
 *Check:* `pnpm lint` (`no-restricted-imports`) and pnpm's strict `node_modules`.
 
 **P8. Engine systems never import each other.** Physics, referee, clock, ai and fatigue

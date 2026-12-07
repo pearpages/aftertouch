@@ -21,7 +21,7 @@ export function updateControl(state: MatchState): void {
   const requested = control.switchRequested
   control.switchRequested = false
   const { ball, restart } = state
-  if (state.players[control.player]?.sentOff === true) {
+  if (state.players[control.player]?.outOfPlay === true) {
     // Sent off: control goes at once to the team-mate nearest the ball.
     control.player = nearestTo(state, control.side, ball.x, ball.y, -1, false)
     control.heldTicks = 0

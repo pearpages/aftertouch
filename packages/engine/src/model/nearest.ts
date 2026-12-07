@@ -20,7 +20,7 @@ export function nearestTo(
   let bestD2 = Infinity
   for (let i = 0; i < state.players.length; i++) {
     const p = state.players[i]!
-    if (p.side !== side || p.sentOff || i === except) continue
+    if (p.side !== side || p.outOfPlay || i === except) continue
     if (!withKeeper && p.position === 'GK') continue
     const dx = p.x - x
     const dy = p.y - y

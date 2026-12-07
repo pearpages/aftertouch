@@ -52,9 +52,13 @@ export const FULL_POWER_TICKS = 30
 export function createMatchLoop(
   sheet: MatchSheet,
   deps: { clock: WallClock; input: InputSource; renderer: Renderer },
-  options: { onFullTime?: (report: MatchReport) => void } = {},
+  options: {
+    onFullTime?: (report: MatchReport) => void
+    /** A prepared state to play from instead of the kickoff (a scenario, #85); the sheet must match it. */
+    from?: MatchState
+  } = {},
 ): MatchLoop {
-  const state = createMatch(sheet)
+  const state = options.from ?? createMatch(sheet)
   const camera = newCamera(state.ball.x, state.ball.y)
   const previous = { x: new Float64Array(BODIES), y: new Float64Array(BODIES) }
   let carryMs = 0

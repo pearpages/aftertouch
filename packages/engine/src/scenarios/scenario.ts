@@ -1,0 +1,192 @@
+import { validateSheet, type MatchSheet, type Side } from '@aftertouch/contract'
+import {
+  aSheet,
+  aTeam,
+  withAttributes,
+  type AttributeOverrides,
+} from '@aftertouch/contract/testing'
+import { cosOf, sinOf, type BinaryAngle } from '../math/angle.ts'
+import { createMatch } from '../model/create-match.ts'
+import { PITCH_HALF_WIDTH_M, PLAYABLE_MARGIN_M } from '../model/pitch.ts'
+import type { MatchState, RestartKind } from '../model/state.ts'
+import { TICKS_PER_SECOND } from '../model/time.ts'
+
+/** A player in a scenario: their side, and `n`, their place in the team sheet, 0 (the keeper) to 10. */
+export interface PlayerRef {
+  readonly side: Side
+  readonly n: number
+}
+
+/** A player the scenario uses, and where they stand when it starts. */
+export interface ScenarioPlayer extends PlayerRef {
+  /** Metres from the centre spot; home attacks +y. */
+  readonly x: number
+  readonly y: number
+  /** Where they face; by default the end they attack (256 for home, 768 for away). */
+  readonly facing?: BinaryAngle
+  /** `ai` (the default) plays them as in a match; `still` stands them like a cone. */
+  readonly does?: 'ai' | 'still'
+  /** What to change in the average player's attribute values; they reach the game through the mapping (P4). */
+  readonly overrides?: AttributeOverrides
+}
+
+/**
+ * A prepared situation to play over and over (#84): who stands where, who has the ball, and
+ * which player the human controls. The human plays home, attacking +y, in the first half.
+ * Players not listed are set aside: out of play, beside the pitch.
+ */
+export interface Scenario {
+  /** Lower-case words joined by hyphens: the route, `#/scenarios/<name>`. */
+  readonly name: string
+  /** The group it is listed under: Passing, Winning the ball back, Fouls, Shots, The keeper. */
+  readonly group: string
+  /** One line on what to try. */
+  readonly tryThis: string
+  readonly players: readonly ScenarioPlayer[]
+  /** The home player the human controls; they must be listed. */
+  readonly human: PlayerRef
+  /** The player with the ball at their feet; or give `ball` instead. */
+  readonly withBall?: PlayerRef
+  /** Where a loose ball lies, metres from the centre spot; or give `withBall` instead. */
+  readonly ball?: { readonly x: number; readonly y: number }
+  /** The PRNG seed; 1 by default. */
+  readonly seed?: number
+  /** A run ends after this long; 10 s by default. */
+  readonly limitSeconds?: number
+}
+
+/** How a run ended: what `scenarioEnd` returns, read by the demo's band. */
+export type ScenarioEnd =
+  | { readonly kind: 'goal'; readonly side: Side; readonly scorer: number }
+  | { readonly kind: 'foul'; readonly by: number; readonly on: number }
+  | { readonly kind: 'out'; readonly restart: RestartKind }
+  | { readonly kind: 'time'; readonly seconds: number }
+
+const STARTERS = 11
+/** How far in front of the carrier the ball lies, in metres. */
+const AT_FEET_M = 0.5
+/** Set-aside players stand this far outside the touchline, one every `ASIDE_GAP_M` up it. */
+const ASIDE_OUT_M = PITCH_HALF_WIDTH_M + PLAYABLE_MARGIN_M + 1
+const ASIDE_GAP_M = 5
+
+/** The engine's slot for a scenario player: home are 0–10, away 11–21. */
+export function slotOf(ref: PlayerRef): number {
+  return ref.side === 'home' ? ref.n : STARTERS + ref.n
+}
+
+const named = (ref: PlayerRef): string => `${ref.side} ${ref.n}`
+
+/**
+ * Turns a scenario into a match ready to step: an average team on each side, with the
+ * scenario's attribute overrides, run through `validateSheet` and the attribute mapping (P4);
+ * every listed player on their spot; the rest set aside; the ball at the carrier's feet or on
+ * its spot; and the ball in play, with no kickoff to wait for. Throws, naming the scenario,
+ * when it cannot be placed: the scenarios are written by hand, so that is a bug to fix.
+ *
+ * @example
+ * const { sheet, state } = placeScenario(SCENARIOS[0]!)
+ * step(state, [])
+ */
+export function placeScenario(scenario: Scenario): { sheet: MatchSheet; state: MatchState } {
+  check(scenario)
+  const sheet = sheetFor(scenario)
+  const state = createMatch(sheet)
+  state.restart.waiting = false
+  state.restart.taker = -1
+  state.restart.inTicks = 0
+  const aside = { home: 0, away: 0 }
+  state.players.forEach((p, slot) => {
+    const listed = scenario.players.find((s) => slotOf(s) === slot)
+    p.vx = 0
+    p.vy = 0
+    p.intent = null
+    if (listed === undefined) {
+      const k = aside[p.side]++
+      p.outOfPlay = true
+      p.setAside = true
+      p.x = p.side === 'home' ? -ASIDE_OUT_M : ASIDE_OUT_M
+      p.y = (k - (STARTERS - 1) / 2) * ASIDE_GAP_M
+      p.facing = p.side === 'home' ? 0 : 512
+      return
+    }
+    p.x = listed.x
+    p.y = listed.y
+    p.facing = listed.facing ?? (p.side === 'home' ? 256 : 768)
+    p.still = listed.does === 'still'
+  })
+  const { ball, control } = state
+  ball.vx = 0
+  ball.vy = 0
+  ball.vz = 0
+  ball.z = 0
+  if (scenario.withBall !== undefined) {
+    const slot = slotOf(scenario.withBall)
+    const carrier = state.players[slot]!
+    ball.x = carrier.x + AT_FEET_M * cosOf(carrier.facing)
+    ball.y = carrier.y + AT_FEET_M * sinOf(carrier.facing)
+    ball.lastTouch = slot
+    ball.carrier = slot
+  } else {
+    ball.x = scenario.ball!.x
+    ball.y = scenario.ball!.y
+    ball.lastTouch = -1
+    ball.carrier = -1
+  }
+  control.player = slotOf(scenario.human)
+  return { sheet, state }
+}
+
+/**
+ * How a run of `scenario` ended, or null while it goes on: a goal, then a foul, then the ball
+ * going out (a restart called), then the time limit.
+ *
+ * @example
+ * const end = scenarioEnd(state, scenario) // { kind: 'out', restart: 'corner' }
+ */
+export function scenarioEnd(state: MatchState, scenario: Scenario): ScenarioEnd | null {
+  const goal = state.events.find((e) => e.type === 'goal')
+  if (goal?.type === 'goal') return { kind: 'goal', side: goal.side, scorer: goal.scorer }
+  const foul = state.events.find((e) => e.type === 'foul')
+  if (foul?.type === 'foul') return { kind: 'foul', by: foul.by, on: foul.on }
+  if (state.restart.inTicks > 0) return { kind: 'out', restart: state.restart.kind }
+  const seconds = scenario.limitSeconds ?? 10
+  if (state.tick >= seconds * TICKS_PER_SECOND) return { kind: 'time', seconds }
+  return null
+}
+
+function check(s: Scenario): void {
+  const fail = (why: string): never => {
+    throw new Error(`Scenario ${s.name}: ${why}`)
+  }
+  const seen = new Set<number>()
+  for (const p of s.players) {
+    if (!Number.isInteger(p.n) || p.n < 0 || p.n >= STARTERS)
+      fail(`${named(p)} is not a player: n goes from 0 (the keeper) to 10`)
+    if (seen.has(slotOf(p))) fail(`${named(p)} is listed twice`)
+    seen.add(slotOf(p))
+  }
+  if (s.human.side !== 'home') fail('the human plays home')
+  if (!seen.has(slotOf(s.human))) fail(`the human, ${named(s.human)}, is not in the scenario`)
+  if ((s.withBall === undefined) === (s.ball === undefined))
+    fail('give the ball a spot or a player, not both')
+  if (s.withBall !== undefined && !seen.has(slotOf(s.withBall)))
+    fail(`the carrier, ${named(s.withBall)}, is not in the scenario`)
+}
+
+function sheetFor(s: Scenario): MatchSheet {
+  const team = (side: Side) => {
+    const base = side === 'home' ? aTeam() : aSheet().away
+    const starters = base.starters.map((player, n) => {
+      const overrides = s.players.find((p) => p.side === side && p.n === n)?.overrides
+      return overrides === undefined ? player : withAttributes(player, overrides)
+    })
+    return { ...base, starters }
+  }
+  const sheet = aSheet({ seed: s.seed ?? 1, home: team('home'), away: team('away') })
+  const result = validateSheet(sheet)
+  if (!result.ok) {
+    const why = result.errors.map((e) => `${e.path}: ${e.message}`).join('; ')
+    throw new Error(`Scenario ${s.name}: its match sheet is not valid: ${why}`)
+  }
+  return result.value
+}
