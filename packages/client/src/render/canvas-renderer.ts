@@ -233,7 +233,8 @@ function drawScore(ctx: CanvasRenderingContext2D, frame: Frame): void {
   ctx.fillRect(4, 4, ctx.measureText(text).width + 6, 11)
   ctx.fillStyle = LINE
   ctx.fillText(text, 7, 6)
-  if (state.clock.phase !== 'play')
+  if (frame.paused) banner(ctx, 'PAUSED')
+  else if (state.clock.phase !== 'play')
     banner(ctx, state.clock.phase === 'halfTime' ? 'HALF TIME' : 'FULL TIME')
   else {
     const call = refereeCall(state)

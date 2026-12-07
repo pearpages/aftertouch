@@ -87,13 +87,13 @@ describe('the match loop', () => {
     expect(loop.commandsSent).toBe(2)
   })
 
-  it('kicks when fire is let go, harder the longer it was held', () => {
+  it('kicks when shoot is let go, harder the longer it was held', () => {
     const kickAfterHolding = (ticks: number) => {
       const { clock, input, loop } = setup()
       const p = loop.state.players[loop.controlled]!
       Object.assign(p, { x: 0, y: -0.5, facing: 256 })
       loop.start()
-      input.hold({ fire: true })
+      input.hold({ shoot: true })
       for (let i = 0; i < ticks; i++) clock.frame(STEP_MS)
       expect(Math.hypot(loop.state.ball.vx, loop.state.ball.vy)).toBe(0)
       input.hold({})
@@ -158,11 +158,11 @@ describe('the match loop', () => {
 })
 
 describe('tackling', () => {
-  it('tackles when fire goes down without the ball, and kicks nothing when it is let go', () => {
+  it('tackles when shoot goes down without the ball, and kicks nothing when it is let go', () => {
     const { clock, input, loop } = setup()
     loop.start()
     Object.assign(loop.state.ball, { x: 20, y: 20 })
-    input.hold({ fire: true })
+    input.hold({ shoot: true })
     for (let i = 0; i < 10; i++) clock.frame(STEP_MS)
     input.hold({})
     clock.frame(STEP_MS)
@@ -198,5 +198,35 @@ describe('switching player', () => {
     clock.frame(STEP_MS)
     clock.frame(STEP_MS)
     expect(loop.state.players[loop.controlled]!.intent).toBe(256)
+  })
+})
+
+describe('pausing', () => {
+  it('pauses on a press of pause and resumes on the next, without catching up the paused time', () => {
+    const { clock, input, render, loop } = setup()
+    loop.start()
+    clock.frame(STEP_MS)
+    input.hold({ pause: true })
+    clock.frame(STEP_MS)
+    const tick = loop.state.tick
+    for (let i = 0; i < 30; i++) clock.frame(STEP_MS)
+    input.hold({})
+    clock.frame(STEP_MS * 60)
+    expect(loop.state.tick).toBe(tick)
+    expect(render.frames.at(-1)!.paused).toBe(true)
+    input.hold({ pause: true })
+    clock.frame(STEP_MS)
+    expect(render.frames.at(-1)!.paused).toBe(false)
+    expect(loop.state.tick).toBe(tick + 1)
+  })
+
+  it('sends no commands while paused', () => {
+    const { clock, input, loop } = setup()
+    loop.start()
+    input.hold({ pause: true })
+    clock.frame(STEP_MS)
+    input.hold({ up: true, switch: true })
+    for (let i = 0; i < 10; i++) clock.frame(STEP_MS)
+    expect(loop.commandsSent).toBe(0)
   })
 })

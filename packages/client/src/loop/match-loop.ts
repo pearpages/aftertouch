@@ -19,7 +19,7 @@ export interface MatchLoop {
   readonly controlled: number
   /**
    * Commands sent so far: a move each time the arrows change or control passes to another
-   * player, a kick each time fire is let go, a switch each time the switch key goes down.
+   * player, a kick each time shoot is let go, a switch each time the switch key goes down.
    */
   readonly commandsSent: number
   start(): void
@@ -28,16 +28,16 @@ export interface MatchLoop {
 
 const NONE: readonly Command[] = []
 const BODIES = 23 // 22 players and the ball
-/** Ticks fire must be held for a full-power kick (0.5 s); a one-tick tap is power 0. */
+/** Ticks shoot must be held for a full-power kick (0.5 s); a one-tick tap is power 0. */
 export const FULL_POWER_TICKS = 30
 
 /**
  * Runs a match from a valid sheet: on each screen frame it steps the engine as many 60 Hz
  * ticks as wall time owes, turning the human's input into commands for the player they
- * control (arrows to move, fire held then let go to kick, harder the longer it was held, fire
- * pressed without the ball to tackle, the
- * switch key to take the next player when defending), moves the camera after the ball, and
- * draws once. The engine's AI plays everyone else. At full time it calls `onFullTime` once with the match report, and keeps drawing.
+ * control (I J K L to move, shoot held then let go to kick, harder the longer it was held, shoot
+ * pressed without the ball to tackle, switch to take the next player when defending), moves the
+ * camera after the ball, and draws once. Pause stops and resumes the match on each press; the
+ * engine knows nothing of it, since no tick runs while paused. The engine's AI plays everyone else. At full time it calls `onFullTime` once with the match report, and keeps drawing.
  * The outside world comes in through `deps`, so a test drives it with fakes.
  *
  * @example
@@ -58,9 +58,11 @@ export function createMatchLoop(
   /** The slot the last move went to: when control moves, the held direction goes to the new one. */
   let movedSlot = state.control.player
   let switchHeld = false
-  let fireTicks = 0
-  /** Fire went down without the ball: it was a tackle, so letting go kicks nothing. */
-  let fireTackled = false
+  let pauseHeld = false
+  let paused = false
+  let shootTicks = 0
+  /** Shoot went down without the ball: it was a tackle, so letting go kicks nothing. */
+  let shootTackled = false
   let commandsSent = 0
   let cancel: (() => void) | null = null
   let reported = false
@@ -92,17 +94,17 @@ export function createMatchLoop(
       movedSlot = controlled
       commands.push({ type: 'move', player: controlled, direction: wanted })
     }
-    if (held.fire && fireTicks === 0 && !fireTackled && !hasBall(state, controlled)) {
+    if (held.shoot && shootTicks === 0 && !shootTackled && !hasBall(state, controlled)) {
       commands.push({ type: 'tackle', player: controlled })
-      fireTackled = true
-    } else if (held.fire && !fireTackled) {
-      fireTicks += 1
-    } else if (!held.fire && fireTackled) {
-      fireTackled = false
-    } else if (!held.fire && fireTicks > 0) {
-      const power = Math.min(1, (fireTicks - 1) / FULL_POWER_TICKS)
+      shootTackled = true
+    } else if (held.shoot && !shootTackled) {
+      shootTicks += 1
+    } else if (!held.shoot && shootTackled) {
+      shootTackled = false
+    } else if (!held.shoot && shootTicks > 0) {
+      const power = Math.min(1, (shootTicks - 1) / FULL_POWER_TICKS)
       commands.push({ type: 'kick', player: controlled, power })
-      fireTicks = 0
+      shootTicks = 0
     }
     if (held.switch && !switchHeld) commands.push({ type: 'switch' })
     switchHeld = held.switch
@@ -110,7 +112,11 @@ export function createMatchLoop(
   }
 
   const frame = (nowMs: number) => {
-    const due = stepsDue(carryMs, nowMs - lastMs)
+    const pause = deps.input.read().pause
+    if (pause && !pauseHeld) paused = !paused
+    pauseHeld = pause
+    // While paused the wall time is let go, so resuming does not catch it up.
+    const due = stepsDue(paused ? 0 : carryMs, paused ? 0 : nowMs - lastMs)
     lastMs = nowMs
     carryMs = due.carryMs
     for (let i = 0; i < due.steps; i++) tick()
@@ -125,6 +131,7 @@ export function createMatchLoop(
       camera,
       controlled: state.control.player,
       sheet,
+      paused,
     })
   }
 

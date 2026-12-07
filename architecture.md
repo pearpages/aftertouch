@@ -99,7 +99,7 @@ There are no ports or adapters inside the engine: it has no outside world.
 - **Restarts.** The referee sets the ball down and teleports the taker beside it, opponents
   9.15 m away (2 m at a throw-in). At the kickoff the taker faces a partner, so an unaimed
   kick is a pass. Until the kick only the taker plays the ball, turning on the spot: the human
-  aims with the arrows (a goal kick is the AI keeper's); the AI kicks after 0.75 s. A throw-in
+  aims with I J K L (a goal kick is the AI keeper's); the AI kicks after 0.75 s. A throw-in
   is a softer, lofted throw; a free kick within 30 m of goal faces a wall of three.
 - **Tackles.** Running, a tackle slides (then the player is down); standing, it pokes.
   Reaching only the ball is clean, only an opponent a foul, both a seeded roll on `tackling`
@@ -133,20 +133,20 @@ There are no ports or adapters inside the engine: it has no outside world.
 
 - **A fixed-step loop with an accumulator** (`loop/`): the engine steps at 60 Hz and the
   renderer interpolates between the last two states. A frame runs at most 5 steps, so a
-  stalled tab slows the match instead of spiralling.
-- **Folders:** `loop/` (fixed step, match loop), `input/` (keyboard, arrows to binary
+  stalled tab slows the match.
+- **Folders:** `loop/` (fixed step, match loop), `input/` (keyboard, I J K L to binary
   angles), `camera/` (view size, lagged follow clamped to the pitch), `render/` (integer
   scale, canvas renderer), `ports.ts` (the interfaces) and `index.ts` (`startMatch`).
 - **Pixels:** everything is drawn on a 384 × 216 canvas at 5 px per metre (a 76.8 × 43.2 m
   view), then copied onto the visible canvas at the largest whole-number scale that fits,
   smoothing off. Placeholder shapes in kit colours until the pixel art (#31). The camera
   follows the ball; the score on screen is counted from the event log, beside the match minute
-  (HT and FT at the breaks, with a banner).
-- **Input → commands per tick**, for the player the engine says the human controls. The
-  arrows send a move when they change or control moves; Shift sends a switch; fire sends a kick
+  (HT and FT, with a banner).
+- **Input → commands per tick**, for the player the engine says the human controls. I J K
+  L send a move when they change or control moves; S sends a switch; F (shoot) sends a kick
   when let go, with power from how long it was held (full at 0.5 s), or without the ball a
-  tackle at once. Aftertouch is the arrow
-  direction still held just after the kick.
+  tackle at once. Aftertouch is the
+  direction still held just after the kick. Space pauses: no tick runs.
 - **A recording is the sheet, the seed and the human's commands:** replays, replay tests and
   reproducible bug reports.
 - **Menus (pause, tactic, subs) are drawn on the canvas in pixel art**, with no HTML overlay
