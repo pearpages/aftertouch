@@ -47,8 +47,8 @@ const TACKLE_REACH_M = { at1: 0.8, at99: 1.4 }
 /** Clean-tackle chance when both are in reach: 0.5 at tackling 1 to 0.9 at tackling 99. */
 const CLEAN_TACKLE_CHANCE = { at1: 0.5, at99: 0.9 }
 
-/** Dive reach: 0.7 m at keeping 1 to 1.4 m at keeping 99. */
-const DIVE_REACH_M = { at1: 0.7, at99: 1.4 }
+/** Dive reach: 1.4 m at keeping 1 to 2.8 m at keeping 99; twice life size, like the goal's width (#109). */
+const DIVE_REACH_M = { at1: 1.4, at99: 2.8 }
 /** Reaction: 0.35 s at keeping 1 to 0.1 s at keeping 99 (#45). */
 const REACTION_S = { at1: 0.35, at99: 0.1 }
 /** Catch chance: 0.2 at keeping 1 to 0.7 at keeping 99 (#45). */

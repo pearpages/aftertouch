@@ -1,7 +1,8 @@
 import {
   matchMinute,
+  GOAL_AREA_HALF_WIDTH_M,
   GOAL_DEPTH_M,
-  GOAL_HALF_WIDTH_M,
+  PENALTY_AREA_HALF_WIDTH_M,
   PITCH_HALF_LENGTH_M,
   PITCH_HALF_WIDTH_M,
   PASS_INTO_SPACE_FROM,
@@ -11,6 +12,13 @@ import type { Camera, Charge, Frame, Renderer } from '../ports.ts'
 import { integerScale } from './scale.ts'
 import { BALL_FRAMES, BALL_SIZE_PX, ballFrameOf, ballShadowOf, paintBallFrames } from './ball.ts'
 import { BALL, drawOrder } from './depth.ts'
+import {
+  GOAL_SPRITE,
+  HEIGHT_PX_PER_METRE,
+  goalLineRow,
+  paintGoalFrame,
+  paintGoalNet,
+} from './goal.ts'
 import { keeperKits } from './kits.ts'
 import { kickWatch, scoredAgoTicks } from './moments.ts'
 import {
@@ -29,8 +37,8 @@ import {
 } from './sprites.ts'
 
 /*
- * The players are pixel-art sprites in kit colours (#95, `sprites.ts`); the pitch, ball and
- * HUD are still placeholder shapes (#31). Everything is drawn on a 384 × 216 canvas, then
+ * The players, the ball and the goals are pixel art (#95, #97, #109); the pitch and HUD are
+ * still placeholder shapes (#31). Everything is drawn on a 384 × 216 canvas, then
  * copied onto the visible one at a whole-number scale with smoothing off, so pixels stay
  * square without any CSS.
  */
@@ -44,11 +52,10 @@ const PASS_POWER = '#4dd0e1'
 const STRIPE_M = 5.25
 
 /** Pitch markings, in metres (Laws of the Game). */
-const PENALTY_AREA = { halfWidth: 20.16, depth: 16.5 }
-const GOAL_AREA = { halfWidth: 9.16, depth: 5.5 }
+const PENALTY_AREA = { halfWidth: PENALTY_AREA_HALF_WIDTH_M, depth: 16.5 }
+const GOAL_AREA = { halfWidth: GOAL_AREA_HALF_WIDTH_M, depth: 5.5 }
 const CENTRE_CIRCLE_R = 9.15
 const PENALTY_SPOT = 11
-const GOAL = { halfWidth: GOAL_HALF_WIDTH_M, depth: GOAL_DEPTH_M }
 
 const MINIMAP_PX_PER_M = 0.5
 
@@ -69,6 +76,7 @@ export function canvasRenderer(host: HTMLElement): Renderer & { dispose(): void 
 
   const players = playerArt()
   const ballSprite = ballArt()
+  const goals = goalArt()
 
   const resize = () => {
     const scale = integerScale(host.clientWidth || innerWidth, host.clientHeight || innerHeight)
@@ -82,7 +90,7 @@ export function canvasRenderer(host: HTMLElement): Renderer & { dispose(): void 
   return {
     draw(frame) {
       drawPitch(ctx, frame.camera)
-      drawBodies(ctx, frame, players, ballSprite)
+      drawBodies(ctx, frame, players, ballSprite, goals)
       drawMinimap(ctx, frame)
       drawScore(ctx, frame)
       screenCtx.drawImage(view, 0, 0, screen.width, screen.height)
@@ -153,12 +161,6 @@ function drawPitch(ctx: CanvasRenderingContext2D, camera: Camera): void {
       Math.min(line, line + inward * GOAL_AREA.depth),
       GOAL_AREA.halfWidth,
       Math.max(line, line + inward * GOAL_AREA.depth),
-    )
-    rect(
-      -GOAL.halfWidth,
-      Math.min(line, line + end * GOAL.depth),
-      GOAL.halfWidth,
-      Math.max(line, line + end * GOAL.depth),
     )
     const [sx, sy] = toScreen(camera, 0, line + inward * PENALTY_SPOT)
     ctx.fillStyle = LINE
@@ -236,12 +238,56 @@ function drawShadow(ctx: CanvasRenderingContext2D, sx: number, sy: number, lying
   ctx.fillRect(sx - half + 3, sy + 1, half * 2 - 3, 1)
 }
 
-/** The players and the ball, each in its place in depth. */
+/** Each goal's net and frame (#109), painted once into a canvas of their own. */
+function goalArt() {
+  const layer = (paint: (ctx: CanvasRenderingContext2D) => void) => {
+    const canvas = document.createElement('canvas')
+    canvas.width = GOAL_SPRITE.width
+    canvas.height = GOAL_SPRITE.height
+    paint(context(canvas))
+    return canvas
+  }
+  const of = (end: number) => ({
+    net: layer((ctx) => paintGoalNet(ctx, end)),
+    frame: layer((ctx) => paintGoalFrame(ctx, end)),
+  })
+  return { top: of(1), bottom: of(-1) }
+}
+
+/** A part of a goal to draw at its depth among the bodies: its pitch y, its end, its canvas. */
+interface GoalPart {
+  readonly y: number
+  readonly end: number
+  readonly art: HTMLCanvasElement
+}
+
+/**
+ * The goals' parts by depth, farthest up the screen first. At the top end the net is beyond
+ * the frame; at the bottom end it is nearer the camera, so it is drawn over whatever is in the
+ * goal, and the frame behind it.
+ */
+function goalParts(goals: ReturnType<typeof goalArt>): GoalPart[] {
+  const L = PITCH_HALF_LENGTH_M
+  return [
+    { y: L + GOAL_DEPTH_M, end: 1, art: goals.top.net },
+    { y: L, end: 1, art: goals.top.frame },
+    { y: -L, end: -1, art: goals.bottom.frame },
+    { y: -L - GOAL_DEPTH_M, end: -1, art: goals.bottom.net },
+  ]
+}
+
+function drawGoalPart(ctx: CanvasRenderingContext2D, camera: Camera, part: GoalPart): void {
+  const [cx, gy] = toScreen(camera, 0, part.end * PITCH_HALF_LENGTH_M)
+  ctx.drawImage(part.art, cx - Math.floor(GOAL_SPRITE.width / 2), gy - goalLineRow(part.end))
+}
+
+/** The players, the ball and the goals, each in its place in depth. */
 function drawBodies(
   ctx: CanvasRenderingContext2D,
   frame: Frame,
   art: ReturnType<typeof playerArt>,
   ballSprite: ReturnType<typeof ballArt>,
+  goals: ReturnType<typeof goalArt>,
 ): void {
   const { state, previous, alpha, camera, sheet } = frame
   const { restart } = state
@@ -258,7 +304,13 @@ function drawBodies(
     state.ball.y,
     state.ball.hands,
   )
+  // A goal's part goes before every body nearer the bottom of the screen than it (#109).
+  const parts = goalParts(goals)
+  let part = 0
+  const ballDepth = state.ball.hands >= 0 ? state.players[state.ball.hands]!.y : state.ball.y
   for (const i of order) {
+    const depth = i === BALL ? ballDepth : state.players[i]!.y
+    while (part < parts.length && parts[part]!.y >= depth) drawGoalPart(ctx, camera, parts[part++]!)
     if (i === BALL) {
       drawBall(ctx, frame, ballSprite)
       continue
@@ -318,6 +370,7 @@ function drawBodies(
       if (frame.charge !== null) drawCharge(ctx, barLeft, barTop, frame.charge)
     }
   }
+  while (part < parts.length) drawGoalPart(ctx, camera, parts[part++]!)
 }
 
 /** A bar the width of a sprite, 2 px tall, filled `full` (0–1) of the way in `colour`. */
@@ -364,7 +417,8 @@ function drawBall(ctx: CanvasRenderingContext2D, frame: Frame, art: ReturnType<t
   const x = lerp(frame.previous.x[last] ?? ball.x, ball.x, frame.alpha)
   const y = lerp(frame.previous.y[last] ?? ball.y, ball.y, frame.alpha)
   const [sx, sy] = toScreen(frame.camera, x, y)
-  const lift = Math.round(ball.z * PIXELS_PER_METRE)
+  // Heights are drawn on the goal's scale, so a ball at the bar's height meets the bar.
+  const lift = Math.round(ball.z * HEIGHT_PX_PER_METRE)
   // The shadow stays on the grass, a pixel to the bottom right, smaller the higher the ball.
   const [shadowW, shadowH] = ballShadowOf(ball.z)
   ctx.fillStyle = 'rgba(0, 0, 0, 0.3)'

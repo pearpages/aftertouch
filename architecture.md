@@ -32,7 +32,7 @@ imports `client` and `contract`.
 | contract | The match sheet and match report types, their version, `validateSheet`, and builders for tests (`@aftertouch/contract/testing`) | No dependencies |
 | engine | Simulation, rules, AI, clock, the event log and the report | Its tsconfig has no DOM lib, so it cannot touch the browser |
 | client | Game loop, renderer, camera, input, menus, sound, i18n | Reads engine state; never writes it |
-| demo | The standalone friendlies site | Mounts the client with two sample sheets and shows the match report at full time. In `pnpm dev`, `window.aftertouch` holds the running match, `#/scenarios` the scenarios, `#/sprites` the sprite sheet |
+| demo | The standalone friendlies site | Mounts the client with two sample sheets; shows the report at full time. Dev only: `window.aftertouch` (the match), `#/scenarios`, `#/sprites` |
 
 ### Inside the engine
 
@@ -53,10 +53,10 @@ Folders in `packages/engine/src/`: `math/`, `model/`, `systems/<system>/`, `pipe
 | Layer | Module | Owns | Interface |
 |---|---|---|---|
 | 4 | facade | The engine's public API | `createMatch(sheet)`, `step(state, commands)`, `hashState(state)`, `buildReport(state)`, `matchMinute(state)`; later `simulateMatch(sheet)` |
-| 3 | pipeline | The order of systems in one tick: commands → control → AI → fatigue (to come) → physics → referee → clock | One function, no logic; picks the aftertouch strategy and the AI |
+| 3 | pipeline | The order of systems in one tick: commands → control → AI → fatigue (to come) → physics → referee → clock | One function, no logic; picks aftertouch and AI |
 | 2 | physics | Integration, contacts, possession, ball height, aftertouch, locks, tackles, steals, the keeper's dive and hands. Each player's params live on their body | `advanceLocks`, `advanceKeepers`, `advancePlayers`, `advanceTackles`, `advanceBall` |
 | 2 | referee | The laws as tables (`laws.ts`): which restart, who takes it, how far opponents stay, the card odds. To come: the shoot-out | `judge(state)` |
-| 2 | clock | Counts the half's time and possession, announces stoppage time, blows for half-time (2 s break, ends changed, kickoff) and full time | `advanceClock(state)` |
+| 2 | clock | Counts time and possession, announces stoppage, blows for half-time (2 s, ends changed) and full time | `advanceClock(state)` |
 | 2 | control | Which player the human controls | `updateControl(state)` |
 | 2 | ai | The commands for every player the human does not control | `decide(state, out)` |
 | 2 | fatigue | Stamina drain and its effect on params | `drain(state, params)` |
@@ -65,7 +65,7 @@ Folders in `packages/engine/src/`: `math/`, `model/`, `systems/<system>/`, `pipe
 | 1 | events | The event log's types and the one way to append to it, used by every system | `emit(state, event)` |
 | 1 | tuning | Named constants with unit and reason, one file per system (`model/tuning/`) | Constants |
 | 1 | formations | Each formation as a table of base positions | Data |
-| 1 | clock, ends, kickoff, restart | The clock's state and `matchMinute`; which end a side defends in a half; lining up for a kickoff; calling a restart, placing its taker, keeping opponents away | `matchMinute`, `defendedEnd`, `kickOff`, `awardRestart`, `keepAway` |
+| 1 | clock, ends, kickoff, restart | Clock state, `matchMinute`; which end a side defends; kickoff line-up; restarts, their taker, opponents kept away | `matchMinute`, `defendedEnd`, `kickOff`, `awardRestart`, `keepAway` |
 | 1 | report | Folds the event log into a `MatchReport` | `buildReport(state)` |
 | 0 | math | Vectors as scalars, binary angles (0–1023), trig tables, sfc32 | Pure functions |
 
@@ -107,6 +107,7 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   (`tackleOutcome`). The physics flags a foul and how it happened; the referee books it
   (`CARDS`; a second yellow is red, and a red puts the player out of play, ignored by every
   system) and gives a penalty in the box, else a free kick. At a penalty the keeper guesses a side.
+- **The goal** is 14.64 × 3.66 m, scaled to the players; so are keepers' reach and dive ([ADR-0019](docs/adr/0019-goal-at-player-scale.md)).
 - **The keeper** (#45): after their reaction time they dive at a shot out of standing reach;
   in their box it is caught (by `keeping` and pace), held beyond any rival until kicked, or parried wide.
 - **The clock** ([ADR-0006](docs/adr/0006-match-length-and-first-release-scope.md)). A half of
@@ -137,7 +138,8 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   Players: 13 × 22 px, outlined, cached per kit; eight directions, a
   paced run, kicks, celebrations, throw-ins, back numbers; looks by id;
   keepers in a kit apart from both teams.
-  Ball: 7 × 7 px, rolling panels; camera on it; score by minute.
+  Ball: 7 × 7 px, rolling panels, heights at 8 px/m; camera on it; score by minute.
+  Goals: posts, bar, net, depth-sorted (#109).
 - **Input → commands per tick**, for the human's player. I J K
   L send a move when they change or control moves; S sends a switch; F a kick and D a pass
   when let go, with power from how long it was held (full at 0.5 s, a pass 0.8 s; a bar shows it); without the ball F

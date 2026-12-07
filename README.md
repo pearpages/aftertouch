@@ -64,7 +64,8 @@ nothing. A foul gives a free kick, or a penalty in the box,
 and may earn a card: a slide from behind most of all, and a second yellow sends the player
 off. Kickoffs, penalties,
 throw-ins, corners and goal kicks wait for you when they are yours: aim with I J K L and
-kick with F; your kickoff starts facing the team-mate beside you. Keepers dive at shots on
+kick with F; your kickoff starts facing the team-mate beside you. The goals are drawn to the
+players' scale, twice as wide as real ones, and the keepers reach further to match. Keepers dive at shots on
 their own, and catch or parry them. When your keeper catches the ball, wins it or takes a
 goal kick, they are yours: a caught ball is safe in their hands inside the box until you pass
 or kick it (after 6 s they kick it long); run with them anywhere and pass or kick it out;
