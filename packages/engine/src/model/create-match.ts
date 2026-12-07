@@ -127,6 +127,7 @@ function lineUp(team: TeamSheet, side: Side): PlayerBody[] {
       outOfPlay: false,
       setAside: false,
       still: false,
+      spot: -1,
     }
   })
 }

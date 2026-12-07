@@ -135,9 +135,13 @@ export interface PlayerBody {
   readonly side: Side
   readonly position: Position
   readonly params: PlayerParams
-  /** The player's kickoff spot in the first half; mirrored in the second. */
-  readonly kickoffX: number
-  readonly kickoffY: number
+  /**
+   * The player's place in the formation: their kickoff spot in the first half, mirrored in the
+   * second, and the place the AI's block carries with the ball. A scenario sets it from its
+   * layout, so its players hold their shape around their starting spots (#104).
+   */
+  kickoffX: number
+  kickoffY: number
   x: number
   y: number
   vx: number
@@ -190,4 +194,10 @@ export interface PlayerBody {
    * neither lock on nor dive. They still touch the ball, and the human may take them over.
    */
   still: boolean
+  /**
+   * The AI's passing angle for this player off the ball (#104): −1 for their place in the
+   * block, or 0–7 for the spot `LANE_STEP_M` around it at that eighth of a turn. Chosen every
+   * `LANE_EVERY_TICKS`, so the player does not flicker between spots.
+   */
+  spot: number
 }

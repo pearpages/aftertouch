@@ -436,6 +436,22 @@ describe('a pass (#69)', () => {
     }
   })
 
+  it('goes to the team-mate the facing points at before a nearer one on the diagonal (#105)', () => {
+    for (const facing of [0, 512]) {
+      const side = facing === 0 ? 1 : -1
+      const state = emptyPitch()
+      passer(state, 0).facing = facing
+      place(state, 5, side * 8, 7) // nearer, 41° off: on the diagonal
+      place(state, 6, side * 20, 2) // further, 6° off: to the side
+      expect(reached(state)).toBe(6)
+    }
+    // With nobody to the side, the diagonal team-mate still gets it.
+    const state = emptyPitch()
+    passer(state, 0).facing = 0
+    place(state, 5, 8, 7)
+    expect(reached(state)).toBe(5)
+  })
+
   it('gets there fast and is controlled: 20 m in about 2/3 s, arriving at 27 m/s (#79, #101)', () => {
     const state = emptyPitch()
     passer(state, 0)

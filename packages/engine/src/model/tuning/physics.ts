@@ -138,7 +138,13 @@ export const DIVE_WITHIN_TICKS = 30
 export const HANDS_MAX_TICKS = 360
 export const HANDS_RELEASE_POWER = 1
 
-/** A pass (#54) looks for a team-mate within this angle of the passer's facing (45°). */
+/**
+ * A pass (#54) looks first for a team-mate within this angle of the passer's facing (22.5°):
+ * the facing's own eighth of the turn, so a pass to the side goes to the side, not to a nearer
+ * team-mate on the diagonal (#105)...
+ */
+export const PASS_AIM_ANGLE = 64
+/** ...then within this angle (45°), then anywhere. */
 export const PASS_CONE_ANGLE = 128
 /**
  * From this power up, half the pass bar (D held about 0.4 s, #100), a pass goes into space, not

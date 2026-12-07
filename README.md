@@ -41,8 +41,8 @@ gamepad on the desktop, and a package that Futbol Manager embeds.
 
 Playing now: run with I J K L (up, left, down, right) onto the ball to dribble it; it stays at your feet when you turn or stop. Hold F
 and let go to shoot; the longer you
-hold, the harder and higher. D passes to the nearest team-mate you face (the nearest of all when
-nobody is in front), along the ground, or in the air when they are over 25 m away, always
+hold, the harder and higher. D passes to the nearest team-mate in the direction you face (failing that,
+the nearest within 45° of it, then the nearest of all), along the ground, or in the air when they are over 25 m away, always
 to their feet. Hold D past half its bar (about 0.4 s) and the ball goes into
 space the way you face instead: 10 m just past that, up to 55 m with the bar full (0.8 s). It
 is exact up to 32.5 m; further, the longer, the less precise, and a better passer misses by
@@ -51,8 +51,11 @@ you hold F or D, a bar over your player's head fills with the power: orange for 
 for a pass, with a white notch where the pass turns into one into space. The
 team-mate who gets there first sets off after it, and you control them at once: let go of the
 arrows and they run onto it, or steer them. Just after a shot or a pass into space (not a pass to a team-mate), hold a direction to bend the ball: sideways
-curls it, back lifts it, forward keeps it low. You play against the computer. When you pass, you
-take over the team-mate it is for as the ball reaches them; defending, you control the player
+curls it, back lifts it, forward keeps it low. You play against the computer. Your team-mates
+keep the shape of the team around the ball, and when your side has it they step out of a marker's
+way to give you a clear pass; the two nearest the ball move to stay 8–14 m from it with a clear
+line, so after a pass you still have one back. When you pass, the team-mate it is for waits for it, and you
+take over as the ball reaches them; defending, you control the player
 nearest the rival with the ball. S switches to the next one nearest it, attacking or defending
 (never off the player with the ball). Right on the player
 with the ball you lock on (a mark at their feet) and follow them; D tries to steal it, never a

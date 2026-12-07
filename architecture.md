@@ -90,7 +90,7 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
 - **The ball.** A kick goes the way the kicker faces, power 0–1: a
   tap rolls to a stop (#81), a full kick rises. For 20 ticks, aftertouch steers it
   from the kicker's held direction ([ADR-0012](docs/adr/0012-aftertouch-from-held-direction.md)).
-  A pass goes to the nearest team-mate within 45° (#69), or held past half power into space,
+  A pass goes to the nearest team-mate within 22.5°, else 45° (#69, #105), or held past half power into space,
   10–55 m (#70), run onto by the team-mate there first, controlled (#92); it leaves at 33+ m/s,
   arrives at 27, or flies 1 s lofted past 25 m (#101).
   Players stop dead, turn at once (#67).
@@ -99,7 +99,7 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   9.15 m away (2 m at a throw-in). At the kickoff the taker faces a partner, so an unaimed
   kick is a pass. Until the kick only the taker plays the ball, turning on the spot: the human
   aims with I J K L (a goal kick with the keeper); the AI kicks after 0.75 s. A throw-in
-  is a softer, lofted throw; a free kick within 30 m of goal faces a wall of three.
+  is softer, lofted; a free kick within 30 m of goal faces a wall of three.
 - **Tackles**, only with an opponent within 4 m: running, a slide (then down); standing, a
   poke. Within 1.5 m of the carrier a defender locks on (shadowing them when idle) and may
   steal (`stealChance`), never a foul.
@@ -113,29 +113,29 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   2, 3 or 4 real minutes is 45 match minutes (160, 240 or 320 ticks each). Minutes read as on
   TV: 1′ to 45′, then 45+1. Goals, fouls, cards, penalties and slow restarts add match seconds (`STOPPAGE_SECONDS`), announced at 45′ and 90′ rounded up, at
   most +5. Home
-  defends −y in half 1, +y in half 2. After full time nobody plays the ball.
+  defends −y in half 1, then +y. After full time nobody plays the ball.
 - **Report stats.** A shot heads for goal from within 35 m, its line within 6 m of the
-  posts; on target between them. Possession: live ticks each side last touched it. Corners and fouls counted; cards and penalty goals reported; assists and subs not yet.
-- **The event log is the source of truth** for the report, the sound and the score on screen.
+  posts; on target between them. Possession: live ticks by last touch. Corners, fouls, cards and penalty goals counted; assists, subs later.
+- **The event log is the source of truth**: report, sound, on-screen score.
 - **The state is mutated inside `step`, but stays plain data**, so it can be cloned and hashed.
-- **AI v0**: the player nearest the ball chases it, sprinting from 5 m (the human, on their side), steals
-  when locked, else tackles a carrier in 2 m (once booked or in their own box, only standing), dribbles, shoots from 25 m; the others hold their kickoff spot carried with the ball, 8 m beyond it in attack (defenders stop at halfway), 30% toward its side, never deeper than the goal area; the
-  keeper keeps the line, holds a catch 1 s; with the ball, passes to the nearest team-mate 8–45 m
-  off, 8 m clear, else clears long. Tactics: #19.
+- **AI v0**: the player nearest the ball (the human, on their side) chases it, sprinting from 5 m, steals
+  when locked, else tackles a carrier in 2 m (booked, or in their box: standing), dribbles, shoots from 25 m; the others hold their place (kickoff or scenario spot) carried with the ball, 8 m beyond it in attack (defenders stop at halfway), 30% toward its side, never deeper than the goal area; attacking, the two nearest support it 8–14 m off, others step 4 m to clear lanes; receivers wait (#104, #106, #107). The
+  keeper keeps the line, holds a catch 1 s; with the ball, passes to the nearest free team-mate 8–45 m
+  off, else clears long. Tactics: #19.
 - **Floats, kept deterministic** ([ADR-0007](docs/adr/0007-deterministic-floats.md),
-  [ADR-0011](docs/adr/0011-exact-math-helpers.md)): `+ − × ÷` and exact `Math` helpers, which
-  lint enforces; trig comes from our own tables.
+  [ADR-0011](docs/adr/0011-exact-math-helpers.md)): `+ − × ÷` and exact `Math` helpers,
+  lint-enforced; trig comes from our own tables.
 
 ### Inside the client
 
 - **A fixed-step loop with an accumulator** (`loop/`): the engine steps at 60 Hz and the
-  renderer interpolates the last two states, at most 5 steps a frame.
+  renderer interpolates the last two states, ≤ 5 steps a frame.
 - **Folders:** `loop/` (fixed step, match), `input/` (keyboard, I J K L to binary
   angles), `camera/` (view size, lagged follow clamped to the pitch), `render/` (integer
   scale, sprites, ball, kits, moments, depth, canvas renderer), `ports.ts` (interfaces), `index.ts` (`startMatch`).
 - **Pixels:** a 384 × 216 canvas at 5 px per metre, integer-scaled, smoothing off.
   Players: 13 × 22 px, outlined, cached per kit; eight directions, a
-  bobbing distance-paced run, kicks, celebrations, throw-ins, back numbers; looks by id;
+  paced run, kicks, celebrations, throw-ins, back numbers; looks by id;
   keepers in a kit apart from both teams.
   Ball: 7 × 7 px, rolling panels; camera on it; score by minute.
 - **Input → commands per tick**, for the human's player. I J K
@@ -147,11 +147,11 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
 - **Menus (pause, tactic, subs) are drawn on the canvas in pixel art**, no HTML overlay
   ([ADR-0009](docs/adr/0009-canvas-menus.md)).
 - **The outside world sits behind small interfaces** (`ports.ts`): `Renderer`, `InputSource`,
-  `WallClock`, later `AudioOut`. The client's logic is tested with fakes.
+  `WallClock`, later `AudioOut`. Its logic is tested with fakes.
 - **Scenarios** (#84), in `pnpm dev` only: the engine's `scenarios/` holds them as data,
   places one (`placeScenario`: unlisted players out of play, `still` ones without AI) and
   says how a run ended (`scenarioEnd`), via `@aftertouch/engine/testing`. Only
-  `@aftertouch/client/testing` (`startScenario`, which freezes at the end) may import it. The
+  `@aftertouch/client/testing` (`startScenario`, frozen at the end) may import it. The
   demo loads them on demand; `pnpm build` leaves them out.
 - **The API Futbol Manager uses:**
 
