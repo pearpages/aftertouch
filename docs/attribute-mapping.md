@@ -10,7 +10,7 @@ its own. A new use of an attribute is written here first ([P4](../principles.md)
 
 | Attribute | Drives |
 |---|---|
-| pace | Acceleration and top speed |
+| pace | Acceleration from standing and top speed; stopping and turning are instant for everyone |
 | dribbling | How far the ball runs ahead when dribbling, and turning radius |
 | passing | Angle and power error on passes and crosses (the engine adds the noise) |
 | finishing | Angle error and power on shots |
@@ -37,6 +37,9 @@ Provisional and linear until #5 tunes them. `a` is the attribute, 1–99.
 | Sprint: how long a full energy bar lasts sprinting (stamina) | 4 + 4 × (a − 1) / 98 s | 4.0 | 6.5 | 8.0 |
 
 The engine stores them per tick (÷ 60), so a player with pace 99 gains 0.125 m/s each tick.
+
+Players are not cars (#67): letting go of the direction stops them dead, and a new direction
+is taken at once at the speed they had. Only getting up to speed takes time, by pace.
 
 A smaller dribble push keeps the ball closer, so a good dribbler can turn and stop with it; a
 poor one pushes it further ahead, where a defender can take it. A kick's power and height come

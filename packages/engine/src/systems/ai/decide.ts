@@ -4,7 +4,12 @@ import { nextFloat } from '../../math/rng.ts'
 import { pushCommand, type Command, type CommandBuffer } from '../../model/command.ts'
 import { defendedEnd } from '../../model/ends.ts'
 import { distanceTo, nearestTo } from '../../model/nearest.ts'
-import { GOAL_HALF_WIDTH_M, PITCH_HALF_LENGTH_M, PITCH_HALF_WIDTH_M } from '../../model/pitch.ts'
+import {
+  GOAL_HALF_WIDTH_M,
+  inPenaltyArea,
+  PITCH_HALF_LENGTH_M,
+  PITCH_HALF_WIDTH_M,
+} from '../../model/pitch.ts'
 import type { MatchState } from '../../model/state.ts'
 import {
   AI_DIRECTION_STEP,
@@ -208,7 +213,10 @@ function shouldTackle(state: MatchState, i: number): boolean {
   if (carrier === undefined || carrier.side === p.side) return false
   // Booked: no more slides, only a standing tackle (the mildest foul) or none.
   const slow = STAND_TACKLE_BELOW_M_PER_TICK
-  if (p.yellowCards > 0 && p.vx * p.vx + p.vy * p.vy >= slow * slow) return false
+  // In their own box too, where a foul is a penalty (#67).
+  const careful =
+    p.yellowCards > 0 || inPenaltyArea(p.x, p.y, defendedEnd(p.side, state.clock.half))
+  if (careful && p.vx * p.vx + p.vy * p.vy >= slow * slow) return false
   return (
     distanceTo(state, i, ball.x, ball.y) < TACKLE_FROM_M &&
     distanceTo(state, ball.lastTouch, ball.x, ball.y) < CARRIER_WITHIN_M

@@ -163,6 +163,16 @@ describe('AI v0', () => {
     expect(forSlot(state, 9)).toContainEqual({ type: 'tackle', player: 9 })
   })
 
+  it('never slides in their own box, where a foul is a penalty, only tackles standing (#67)', () => {
+    const state = aiMatch() // home defends −y in the first half
+    Object.assign(state.ball, { x: 0, y: -45, lastTouch: 20 })
+    Object.assign(state.players[20]!, { x: 0, y: -44.2 })
+    Object.assign(state.players[9]!, { x: 0, y: -46.5, vx: 0.12, vy: 0 })
+    expect(forSlot(state, 9).map((c) => c.type)).not.toContain('tackle')
+    Object.assign(state.players[9]!, { vx: 0 })
+    expect(forSlot(state, 9)).toContainEqual({ type: 'tackle', player: 9 })
+  })
+
   it('steals instead of tackling once locked on the carrier, and waits after a failed steal (#57)', () => {
     const state = aiMatch()
     Object.assign(state.ball, { x: 0, y: 10, lastTouch: 20 })
