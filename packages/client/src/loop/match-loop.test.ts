@@ -172,7 +172,7 @@ describe('tackling', () => {
 })
 
 describe('passing (#54)', () => {
-  it('passes when pass is let go, further the longer it was held', () => {
+  it('passes when pass is let go, to the nearest team-mate however long it was held (#69)', () => {
     const passAfterHolding = (ticks: number) => {
       const { clock, input, loop } = setup()
       const slot = loop.controlled
@@ -185,10 +185,11 @@ describe('passing (#54)', () => {
       input.hold({})
       clock.frame(STEP_MS)
       expect(loop.commandsSent).toBe(1)
-      return Math.hypot(loop.state.ball.vx, loop.state.ball.vy)
+      return { vx: loop.state.ball.vx, vy: loop.state.ball.vy }
     }
-    expect(passAfterHolding(1)).toBeGreaterThan(0)
-    expect(passAfterHolding(FULL_POWER_TICKS / 2)).toBeGreaterThan(passAfterHolding(1))
+    const tap = passAfterHolding(1)
+    expect(Math.hypot(tap.vx, tap.vy)).toBeGreaterThan(0)
+    expect(passAfterHolding(FULL_POWER_TICKS / 2)).toEqual(tap)
   })
 
   it('steals when pass goes down without the ball, once per press, and passes nothing (#57)', () => {

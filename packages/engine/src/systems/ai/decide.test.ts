@@ -114,8 +114,13 @@ describe('AI v0', () => {
     expect(sent).toContainEqual({ type: 'move', player: 0, direction: expect.any(Number) })
     const pass = sent.find((c) => c.type === 'pass')
     expect(pass).toMatchObject({ type: 'pass', player: 0 })
-    expect((pass as { power: number }).power).toBeCloseTo((Math.hypot(10, 12) - 8) / 37, 9)
+    expect((pass as { power: number }).power).toBe(0)
     expect(sent.map((c) => c.type)).not.toContain('kick')
+    // A nearer team-mate in the way, inside the pass cone: the pass would go to them, so it clears.
+    const inTheWay = { x: state.players[4]!.x, y: state.players[4]!.y }
+    Object.assign(state.players[4]!, { x: 4, y: keeperY + 5 })
+    expect(forSlot(state, 0).map((c) => c.type)).toContain('kick')
+    Object.assign(state.players[4]!, inTheWay)
     // Marked: an opponent beside the only free team-mate, so the keeper clears it.
     Object.assign(state.players[14]!, { x: 11, y: keeperY + 12 })
     const cleared = forSlot(state, 0).map((c) => c.type)

@@ -1,5 +1,5 @@
 import type { Side } from '@aftertouch/contract'
-import { angleOf, type BinaryAngle } from '../../math/angle.ts'
+import { angleOf, toAngle, type BinaryAngle } from '../../math/angle.ts'
 import { nextFloat } from '../../math/rng.ts'
 import { pushCommand, type Command, type CommandBuffer } from '../../model/command.ts'
 import { defendedEnd } from '../../model/ends.ts'
@@ -37,6 +37,7 @@ import {
 } from '../../model/tuning/ai.ts'
 import {
   KICK_HEIGHT_M,
+  PASS_CONE_ANGLE,
   PASS_RANGE_M,
   STAND_TACKLE_BELOW_M_PER_TICK,
 } from '../../model/tuning/physics.ts'
@@ -167,8 +168,7 @@ function keeper(
     }
     const m = state.players[mate]!
     runTo(state, i, m.x, m.y, out)
-    const d = distanceTo(state, i, m.x, m.y)
-    pass(i, Math.min(1, (d - PASS_RANGE_M.min) / (PASS_RANGE_M.max - PASS_RANGE_M.min)), out)
+    pass(i, 0, out)
     return
   }
   let x = ball.x * KEEPER_FOLLOW
@@ -236,7 +236,8 @@ function tackle(i: number, out: CommandBuffer): void {
 
 /**
  * The keeper's nearest outfield team-mate at least `KEEPER_PASS_FROM_M` away with no
- * opponent within `FREE_OF_M` of them, or −1.
+ * opponent within `FREE_OF_M` of them, and no nearer team-mate within the pass cone toward them
+ * (a pass goes to the nearest one there, #69), or −1.
  */
 function freeMate(state: MatchState, keeper: number): number {
   const k = state.players[keeper]!
@@ -247,11 +248,26 @@ function freeMate(state: MatchState, keeper: number): number {
     if (j === keeper || m.side !== k.side || m.sentOff || m.position === 'GK') continue
     const d = distanceTo(state, keeper, m.x, m.y)
     if (d < KEEPER_PASS_FROM_M || d > PASS_RANGE_M.max || d >= bestD) continue
-    if (markedBy(state, j) !== -1) continue
+    if (markedBy(state, j) !== -1 || nearerInCone(state, keeper, j, d)) continue
     best = j
     bestD = d
   }
   return best
+}
+
+/** Whether a team-mate of `passer` nearer than `d` stands within the pass cone toward slot `j`. */
+function nearerInCone(state: MatchState, passer: number, j: number, d: number): boolean {
+  const p = state.players[passer]!
+  const toJ = angleOf(state.players[j]!.x - p.x, state.players[j]!.y - p.y)
+  for (let o = 0; o < state.players.length; o++) {
+    const m = state.players[o]!
+    if (o === passer || o === j || m.side !== p.side || m.sentOff) continue
+    if (distanceTo(state, passer, m.x, m.y) >= d) continue
+    let off = toAngle(angleOf(m.x - p.x, m.y - p.y) - toJ)
+    if (off > 512) off = 1024 - off
+    if (off <= PASS_CONE_ANGLE) return true
+  }
+  return false
 }
 
 /** An opponent within `FREE_OF_M` of slot `j`, or −1. */

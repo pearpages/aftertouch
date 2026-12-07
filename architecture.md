@@ -90,8 +90,8 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
 - **The ball.** A kick goes the way the kicker faces, with power 0–1 from the command: a
   tap rolls along the ground, a full kick rises. For 20 ticks after it, aftertouch steers the
   ball from the kicker's held direction ([ADR-0012](docs/adr/0012-aftertouch-from-held-direction.md)).
-  A pass picks the team-mate within 45° whose distance best fits the power (8–45 m), paced to
-  reach them, straying by the `passing` error.
+  A pass goes to the nearest team-mate within 45° (else the nearest), paced for them,
+  lofted beyond 25 m, landing within the `passing` error of their feet (#69).
   Players stop dead and turn at once; only speed builds up (#67).
   A sprint runs 25% faster while energy lasts. The carrier keeps it at their feet ([ADR-0016](docs/adr/0016-close-control.md)); a nearer rival takes it, a shot bounces off. Posts and bar bounce it; the net
   absorbs it.

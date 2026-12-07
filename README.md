@@ -35,8 +35,9 @@ gamepad on the desktop, and a package that Futbol Manager embeds.
 
 Playing now: run with I J K L (up, left, down, right) onto the ball to dribble it; it stays at your feet when you turn or stop. Hold F
 and let go to shoot; the longer you
-hold, the harder and higher. D passes to the team-mate you face: a tap finds one nearby, a
-longer hold one further away, and a full hold is a long ball in the air. Just after the kick, hold a direction to bend the ball: sideways
+hold, the harder and higher. D passes to the nearest team-mate you face (the nearest of all when
+nobody is in front), along the ground, or in the air when they are over 25 m away; a better
+passer lands it nearer their feet. Just after the kick, hold a direction to bend the ball: sideways
 curls it, back lifts it, forward keeps it low. You play against the computer: you control the
 player nearest the ball, and S switches to the next one nearest it, attacking or defending
 (never off the player with the ball). Right on the player
