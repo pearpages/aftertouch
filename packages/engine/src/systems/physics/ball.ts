@@ -41,6 +41,7 @@ import {
   PASS_INTO_SPACE_FROM,
   PASS_INTO_SPACE_M,
   PASS_ARRIVES_M_PER_TICK,
+  PASS_LEAVES_MIN_M_PER_TICK,
   ROLLING_KEEP,
   SHOT_RANGE_M,
   SHOT_WIDE_M,
@@ -86,7 +87,9 @@ export function advanceBall(state: MatchState, aftertouch: AftertouchStrategy): 
     }
     catchInNet(ball)
   }
-  if (live && ball.untouchableTicks === 0 && !state.restart.waiting) touch(state)
+  // Just after a pass only its team-mate may take it, so a short pass reaches them (#79).
+  const touchable = ball.untouchableTicks === 0 || ball.passTo !== -1
+  if (live && touchable && !state.restart.waiting) touch(state)
   if (ball.untouchableTicks > 0) ball.untouchableTicks -= 1
 }
 
@@ -211,7 +214,7 @@ const LOFT_CARRY = ((): number => {
 
 /**
  * Gives a pass the pace to reach `distanceM`: along the ground, arriving at
- * `PASS_ARRIVES_M_PER_TICK` (no softer than the softest kick); lofted beyond `PASS_LOFT_FROM_M`, dropping there, low enough to take. A lofted ball too far for
+ * `PASS_ARRIVES_M_PER_TICK` (never leaving slower than `PASS_LEAVES_MIN_M_PER_TICK`); lofted beyond `PASS_LOFT_FROM_M`, dropping there, low enough to take. A lofted ball too far for
  * the usual lift at the hardest kick flies higher, and longer, to carry it.
  */
 function pace(ball: Ball, angle: BinaryAngle, distanceM: number): void {
@@ -235,9 +238,9 @@ function pace(ball: Ball, angle: BinaryAngle, distanceM: number): void {
   } else {
     ball.vz = 0
     // Rolling keeps ROLLING_KEEP of its speed each tick, so it slows by (1 − k) / k a metre.
-    // Never softer than the softest kick, so a short pass leaves the passer behind.
+    // Never slower than the floor, so even a short pass outruns the players.
     speed = Math.max(
-      KICK_SPEED_M_PER_TICK.min,
+      PASS_LEAVES_MIN_M_PER_TICK,
       PASS_ARRIVES_M_PER_TICK + (distanceM * (1 - ROLLING_KEEP)) / ROLLING_KEEP,
     )
   }
@@ -419,8 +422,10 @@ function catchInNet(ball: Ball): void {
  * their dribble lead running and `STAND_LEAD_M` standing, catching up by at most
  * `CONTROL_CATCH_M_PER_TICK`, so a turn or a stop never leaves it behind. A rival within touching
  * reach and nearer the ball than the carrier takes it; a team-mate does not. A ball arriving
- * faster than `CONTROL_BELOW_M_PER_TICK` (a shot) bounces back off the player instead. Players
- * sliding, down or diving play no part. Another player's touch ends the kicker's aftertouch.
+ * faster than `CONTROL_BELOW_M_PER_TICK` (a shot) bounces back off the player instead, unless it is
+ * a pass to them. Players sliding, down or diving play no part, nor anyone but the pass's
+ * team-mate while the ball is still leaving the passer's feet. Another player's touch ends the
+ * kicker's aftertouch.
  */
 function touch(state: MatchState): void {
   const { ball } = state
@@ -429,7 +434,7 @@ function touch(state: MatchState): void {
   let best = TOUCH_REACH_M * TOUCH_REACH_M
   for (let i = 0; i < state.players.length; i++) {
     const p = state.players[i]!
-    if (!canPlay(p)) continue
+    if (!canPlay(p) || (ball.untouchableTicks > 0 && i !== ball.passTo)) continue
     const dx = ball.x - p.x
     const dy = ball.y - p.y
     const d2 = dx * dx + dy * dy
@@ -449,6 +454,7 @@ function touch(state: MatchState): void {
   const p = state.players[owner]!
   if (
     owner !== ball.lastTouch &&
+    owner !== ball.passTo &&
     ball.vx * ball.vx + ball.vy * ball.vy > CONTROL_BELOW_M_PER_TICK * CONTROL_BELOW_M_PER_TICK
   ) {
     // Too fast to control: it bounces back off them, a block.
