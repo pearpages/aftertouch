@@ -19,6 +19,7 @@ const KICKOFF_SPREAD_M = 56
  * step(state, [{ type: 'move', player: 9, direction: 256 }])
  */
 export function createMatch(sheet: MatchSheet): MatchState {
+  const players = [...lineUp(sheet.home, 'home'), ...lineUp(sheet.away, 'away')]
   return {
     tick: 0,
     rng: seedRng(sheet.seed),
@@ -33,7 +34,7 @@ export function createMatch(sheet: MatchSheet): MatchState {
       untouchableTicks: 0,
       aftertouch: { by: -1, angle: 0, ticksLeft: 0 },
     },
-    players: [...lineUp(sheet.home, 'home'), ...lineUp(sheet.away, 'away')],
+    players,
     events: [],
     restart: { inTicks: 0, kickoff: false, x: 0, y: 0 },
     clock: {
@@ -45,6 +46,12 @@ export function createMatch(sheet: MatchSheet): MatchState {
       deadTicks: 0,
     },
     possession: { home: 0, away: 0 },
+    control: {
+      side: sheet.humanSide,
+      player: sheet.humanSide === 'none' ? -1 : nearestToCentre(players, sheet.humanSide),
+      switchRequested: false,
+      heldTicks: 0,
+    },
   }
 }
 
@@ -62,6 +69,7 @@ function lineUp(team: TeamSheet, side: Side): PlayerBody[] {
     return {
       id: player.id,
       side,
+      position: player.position,
       params: toParams(player),
       kickoffX: x,
       kickoffY: y,
@@ -74,4 +82,18 @@ function lineUp(team: TeamSheet, side: Side): PlayerBody[] {
       kickPower: -1,
     }
   })
+}
+
+/** At kickoff the human controls their outfield player nearest the centre spot. */
+function nearestToCentre(players: readonly PlayerBody[], side: Side): number {
+  let best = -1
+  let bestD2 = Infinity
+  players.forEach((p, i) => {
+    const d2 = p.x * p.x + p.y * p.y
+    if (p.side === side && p.position !== 'GK' && d2 < bestD2) {
+      best = i
+      bestD2 = d2
+    }
+  })
+  return best
 }

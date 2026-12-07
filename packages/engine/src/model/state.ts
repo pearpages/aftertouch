@@ -1,4 +1,4 @@
-import type { Side } from '@aftertouch/contract'
+import type { HumanSide, Position, Side } from '@aftertouch/contract'
 import type { BinaryAngle } from '../math/angle.ts'
 import type { Rng } from '../math/rng.ts'
 import type { PlayerParams } from './attributes.ts'
@@ -23,6 +23,19 @@ export interface MatchState {
   clock: Clock
   /** Ticks of live play each side was last to touch the ball, for possession. */
   possession: { home: number; away: number }
+  control: Control
+}
+
+/** Which player the human controls; the AI plays everyone else. */
+export interface Control {
+  /** The human's side, or 'none' when the AI plays both (a simulated match). */
+  readonly side: HumanSide
+  /** The controlled player's slot, or −1 with no human. */
+  player: number
+  /** A switch command asked to change player this tick. */
+  switchRequested: boolean
+  /** Ticks left in which control stays where a switch put it, not following the ball. */
+  heldTicks: number
 }
 
 /**
@@ -64,6 +77,7 @@ export interface Aftertouch {
 export interface PlayerBody {
   readonly id: string
   readonly side: Side
+  readonly position: Position
   readonly params: PlayerParams
   /** The player's kickoff spot in the first half; mirrored in the second. */
   readonly kickoffX: number

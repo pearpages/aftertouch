@@ -42,3 +42,34 @@ export const toAngle = (a: number): BinaryAngle => a & (ANGLES - 1)
 export const sinOf = (a: number): number => SIN[a & (ANGLES - 1)] as number
 
 export const cosOf = (a: number): number => SIN[(a + QUARTER) & (ANGLES - 1)] as number
+
+const EIGHTH = ANGLES / 8
+const HALF = ANGLES / 2
+
+/**
+ * The binary angle of the vector (dx, dy), to the nearest step: an exact atan2 built on the
+ * sine table, by bisection in the first octant then reflection. 0 for the zero vector.
+ *
+ * @example angleOf(0, 5) // 256
+ */
+export function angleOf(dx: number, dy: number): BinaryAngle {
+  if (dx === 0 && dy === 0) return 0
+  const ax = Math.abs(dx)
+  const ay = Math.abs(dy)
+  const small = Math.min(ax, ay)
+  const big = Math.max(ax, ay)
+  // The angle t in 0–128 with tan t = small / big: tan k ≤ small / big ⇔ big·sin k ≤ small·cos k.
+  let lo = 0
+  let hi = EIGHTH
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1
+    if (big * sinOf(mid) <= small * cosOf(mid)) lo = mid
+    else hi = mid
+  }
+  const miss = (k: number) => Math.abs(small * cosOf(k) - big * sinOf(k))
+  const t = miss(lo) <= miss(hi) ? lo : hi
+  let a = ay > ax ? QUARTER - t : t
+  if (dx < 0) a = HALF - a
+  if (dy < 0) a = ANGLES - a
+  return toAngle(a)
+}

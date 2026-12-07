@@ -1,7 +1,7 @@
 # 0014. A tick may leave a small, capped amount of garbage
 
 - **Date:** 2026-12-07
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-0015](0015-garbage-caps-for-a-full-match.md)
 
 ## Context
 

@@ -147,3 +147,33 @@ describe('the match loop', () => {
     expect(render.frames).toHaveLength(1)
   })
 })
+
+describe('switching player', () => {
+  it('sends a switch when the switch key goes down, once per press', () => {
+    const { clock, input, loop } = setup()
+    loop.start()
+    const first = loop.controlled
+    input.hold({ switch: true })
+    clock.frame(STEP_MS)
+    const second = loop.controlled
+    expect(second).not.toBe(first)
+    for (let i = 0; i < 10; i++) clock.frame(STEP_MS)
+    expect(loop.controlled).toBe(second)
+    input.hold({})
+    clock.frame(STEP_MS)
+    input.hold({ switch: true })
+    clock.frame(STEP_MS)
+    expect(loop.controlled).not.toBe(second)
+  })
+
+  it('gives the held direction to the new player when control moves', () => {
+    const { clock, input, loop } = setup()
+    loop.start()
+    input.hold({ up: true })
+    clock.frame(STEP_MS)
+    input.hold({ up: true, switch: true })
+    clock.frame(STEP_MS)
+    clock.frame(STEP_MS)
+    expect(loop.state.players[loop.controlled]!.intent).toBe(256)
+  })
+})

@@ -4,7 +4,7 @@ export { step } from './pipeline/step.ts'
 export { hashState } from './model/hash.ts'
 export { buildReport } from './model/report.ts'
 export { matchMinute, type Clock } from './model/clock.ts'
-export { ANGLES, type BinaryAngle } from './math/angle.ts'
+export { ANGLES, angleOf, type BinaryAngle } from './math/angle.ts'
 export {
   PITCH_LENGTH_M,
   PITCH_WIDTH_M,
@@ -16,6 +16,6 @@ export {
 } from './model/pitch.ts'
 export { TICKS_PER_SECOND } from './model/time.ts'
 export type { Command } from './model/command.ts'
-export type { MatchState, Ball, PlayerBody } from './model/state.ts'
+export type { MatchState, Ball, PlayerBody, Control } from './model/state.ts'
 export type { PlayerParams } from './model/attributes.ts'
 export type { EngineEvent } from './model/events.ts'

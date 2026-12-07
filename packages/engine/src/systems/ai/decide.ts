@@ -1,0 +1,152 @@
+import type { Side } from '@aftertouch/contract'
+import { angleOf, type BinaryAngle } from '../../math/angle.ts'
+import { pushCommand, type Command, type CommandBuffer } from '../../model/command.ts'
+import { defendedEnd } from '../../model/ends.ts'
+import { distanceTo, nearestTo } from '../../model/nearest.ts'
+import { GOAL_HALF_WIDTH_M, PITCH_HALF_LENGTH_M, PITCH_HALF_WIDTH_M } from '../../model/pitch.ts'
+import type { MatchState } from '../../model/state.ts'
+import {
+  AI_DIRECTION_STEP,
+  AT_FEET_M,
+  BLOCK_FOLLOW,
+  CHASE_LOOKAHEAD_TICKS,
+  CLEARANCE_POWER,
+  IN_POSITION_M,
+  KEEPER_FOLLOW,
+  KEEPER_OFF_LINE_M,
+  KEEPER_READS_M,
+  KEEPER_READS_SPEED_M_PER_TICK,
+  SHOOTING_RANGE_M,
+  SHOT_POWER,
+} from '../../model/tuning/ai.ts'
+import { KICK_HEIGHT_M } from '../../model/tuning/physics.ts'
+
+/**
+ * AI v0: appends to `out` the commands for every player the human does not control, the same
+ * `move` and `kick` commands a human sends (P3). It sends a move only when a player's
+ * direction changes, so most ticks it sends nothing. The commands come from a pool, one move
+ * and one kick per slot, so deciding allocates nothing after the first ticks (P11): read them
+ * before the next call.
+ *
+ * - The outfield player nearest the ball goes for it; with the ball at their feet they
+ *   dribble at goal and shoot from 25 m. On the human's side the human is that player.
+ * - The others hold their kickoff spot, with the block shifted up and down with the ball.
+ * - While the ball is dead (a restart pending, half-time) everyone stands.
+ * - The keeper stays just off the line, follows the ball across, runs to block a shot coming
+ *   at goal, and clears the ball long when it reaches them.
+ *
+ * The tactic slider does not move the block yet (#16).
+ *
+ * @example
+ * out.count = 0
+ * decide(state, out)
+ */
+export function decide(state: MatchState, out: CommandBuffer): void {
+  const deadBall = state.clock.phase !== 'play' || state.restart.inTicks > 0
+  decideSide(state, 'home', deadBall, out)
+  decideSide(state, 'away', deadBall, out)
+}
+
+function decideSide(state: MatchState, side: Side, deadBall: boolean, out: CommandBuffer): void {
+  const { ball, control } = state
+  const human = control.side === side ? control.player : -1
+  const chaser = human === -1 ? nearestTo(state, side, ball.x, ball.y, -1, false) : -1
+  const defends = defendedEnd(side, state.clock.half)
+  const attacksY = -defends * PITCH_HALF_LENGTH_M
+  const mirror = state.clock.half === 1 ? 1 : -1
+  for (let i = 0; i < state.players.length; i++) {
+    const p = state.players[i]!
+    if (p.side !== side || i === human) continue
+    if (deadBall) {
+      stand(state, i, out)
+      continue
+    }
+    const atFeet = distanceTo(state, i, ball.x, ball.y) < AT_FEET_M && ball.z < KICK_HEIGHT_M
+    if (p.position === 'GK') {
+      keeper(state, i, defends, atFeet, attacksY, out)
+    } else if (i === chaser) {
+      if (atFeet) {
+        runTo(state, i, 0, attacksY, out)
+        if (Math.abs(attacksY - p.y) < SHOOTING_RANGE_M) kick(i, SHOT_POWER, out)
+      } else {
+        const ahead = CHASE_LOOKAHEAD_TICKS
+        runTo(state, i, ball.x + ball.vx * ahead, ball.y + ball.vy * ahead, out)
+      }
+    } else {
+      const x = mirror * p.kickoffX
+      const y = clamp(mirror * p.kickoffY + BLOCK_FOLLOW * ball.y, PITCH_HALF_LENGTH_M - 2)
+      if (distanceTo(state, i, x, y) < IN_POSITION_M) stand(state, i, out)
+      else runTo(state, i, x, y, out)
+    }
+  }
+}
+
+function keeper(
+  state: MatchState,
+  i: number,
+  defends: number,
+  atFeet: boolean,
+  attacksY: number,
+  out: CommandBuffer,
+): void {
+  const { ball } = state
+  const lineY = defends * (PITCH_HALF_LENGTH_M - KEEPER_OFF_LINE_M)
+  if (atFeet) {
+    runTo(state, i, ball.x, attacksY, out)
+    kick(i, CLEARANCE_POWER, out)
+    return
+  }
+  let x = ball.x * KEEPER_FOLLOW
+  const toLine = lineY - ball.y
+  const coming = ball.vy * defends > KEEPER_READS_SPEED_M_PER_TICK
+  if (coming && Math.abs(toLine) < KEEPER_READS_M) x = ball.x + ball.vx * (toLine / ball.vy)
+  x = clamp(x, GOAL_HALF_WIDTH_M)
+  if (distanceTo(state, i, x, lineY) < 0.3) stand(state, i, out)
+  else runTo(state, i, x, lineY, out)
+}
+
+/** Commands the AI reuses, by slot. They are `Command`s; only this module writes them. */
+interface PooledMove {
+  readonly type: 'move'
+  player: number
+  direction: BinaryAngle | null
+}
+interface PooledKick {
+  readonly type: 'kick'
+  player: number
+  power: number
+}
+const MOVES: PooledMove[] = []
+const KICKS: PooledKick[] = []
+
+function move(i: number, direction: BinaryAngle | null): Command {
+  while (MOVES.length <= i) MOVES.push({ type: 'move', player: MOVES.length, direction: null })
+  const command = MOVES[i]!
+  command.direction = direction
+  return command
+}
+
+const clamp = (v: number, limit: number): number => Math.min(limit, Math.max(-limit, v))
+
+/** Sends a move toward (x, y), snapped to the AI's 32 directions, if it changes. */
+function runTo(state: MatchState, i: number, x: number, y: number, out: CommandBuffer): void {
+  const p = state.players[i]!
+  const tx = clamp(x, PITCH_HALF_WIDTH_M)
+  const raw = angleOf(tx - p.x, y - p.y)
+  const half = AI_DIRECTION_STEP / 2
+  const direction: BinaryAngle =
+    (Math.floor((raw + half) / AI_DIRECTION_STEP) * AI_DIRECTION_STEP) & 1023
+  if (p.intent !== direction) pushCommand(out, move(i, direction))
+}
+
+function stand(state: MatchState, i: number, out: CommandBuffer): void {
+  if (state.players[i]!.intent !== null) pushCommand(out, move(i, null))
+}
+
+function kick(i: number, power: number, out: CommandBuffer): void {
+  while (KICKS.length <= i) KICKS.push({ type: 'kick', player: KICKS.length, power: 0 })
+  const command = KICKS[i]!
+  // Writing a float field boxes it (ADR-0014): write only a new power.
+  if (command.power !== power) command.power = power
+  pushCommand(out, command)
+}

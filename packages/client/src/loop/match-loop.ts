@@ -14,9 +14,12 @@ import { stepsDue } from './fixed-step.ts'
 
 export interface MatchLoop {
   readonly state: MatchState
-  /** The slot the human controls, or −1 in a match with no human. */
+  /** The slot the human controls now (the engine switches it), or −1 in a match with no human. */
   readonly controlled: number
-  /** Commands sent so far: a move each time the arrows change, a kick each time fire is let go. */
+  /**
+   * Commands sent so far: a move each time the arrows change or control passes to another
+   * player, a kick each time fire is let go, a switch each time the switch key goes down.
+   */
   readonly commandsSent: number
   start(): void
   stop(): void
@@ -29,9 +32,10 @@ export const FULL_POWER_TICKS = 30
 
 /**
  * Runs a match from a valid sheet: on each screen frame it steps the engine as many 60 Hz
- * ticks as wall time owes, turning the human's input into commands (arrows to move, fire held
- * then let go to kick, harder the longer it was held), moves the camera after the ball, and
- * draws once. At full time it calls `onFullTime` once with the match report, and keeps drawing.
+ * ticks as wall time owes, turning the human's input into commands for the player they
+ * control (arrows to move, fire held then let go to kick, harder the longer it was held, the
+ * switch key to take the next player when defending), moves the camera after the ball, and
+ * draws once. The engine's AI plays everyone else. At full time it calls `onFullTime` once with the match report, and keeps drawing.
  * The outside world comes in through `deps`, so a test drives it with fakes.
  *
  * @example
@@ -44,12 +48,14 @@ export function createMatchLoop(
   options: { onFullTime?: (report: MatchReport) => void } = {},
 ): MatchLoop {
   const state = createMatch(sheet)
-  const controlled = humanPlayer(state, sheet.humanSide)
   const camera = newCamera(state.ball.x, state.ball.y)
   const previous = { x: new Float64Array(BODIES), y: new Float64Array(BODIES) }
   let carryMs = 0
   let lastMs = 0
   let direction: BinaryAngle | null = null
+  /** The slot the last move went to: when control moves, the held direction goes to the new one. */
+  let movedSlot = state.control.player
+  let switchHeld = false
   let fireTicks = 0
   let commandsSent = 0
   let cancel: (() => void) | null = null
@@ -66,7 +72,7 @@ export function createMatchLoop(
 
   const tick = () => {
     remember()
-    const commands = controlled >= 0 ? humanCommands() : NONE
+    const commands = state.control.player >= 0 ? humanCommands() : NONE
     commandsSent += commands.length
     step(state, commands)
     followTarget(camera, state.ball.x, state.ball.y)
@@ -75,9 +81,11 @@ export function createMatchLoop(
   const humanCommands = (): readonly Command[] => {
     const held = deps.input.read()
     const commands: Command[] = []
+    const controlled = state.control.player
     const wanted = toDirection(held)
-    if (wanted !== direction) {
+    if (wanted !== direction || controlled !== movedSlot) {
       direction = wanted
+      movedSlot = controlled
       commands.push({ type: 'move', player: controlled, direction: wanted })
     }
     if (held.fire) {
@@ -87,6 +95,8 @@ export function createMatchLoop(
       commands.push({ type: 'kick', player: controlled, power })
       fireTicks = 0
     }
+    if (held.switch && !switchHeld) commands.push({ type: 'switch' })
+    switchHeld = held.switch
     return commands
   }
 
@@ -99,13 +109,22 @@ export function createMatchLoop(
       reported = true
       options.onFullTime?.(buildReport(state))
     }
-    deps.renderer.draw({ state, previous, alpha: due.alpha, camera, controlled, sheet })
+    deps.renderer.draw({
+      state,
+      previous,
+      alpha: due.alpha,
+      camera,
+      controlled: state.control.player,
+      sheet,
+    })
   }
 
   remember()
   return {
     state,
-    controlled,
+    get controlled() {
+      return state.control.player
+    },
     get commandsSent() {
       return commandsSent
     },
@@ -119,20 +138,4 @@ export function createMatchLoop(
       cancel = null
     },
   }
-}
-
-/** The human's player at kickoff: the one on their side nearest the ball. */
-function humanPlayer(state: MatchState, side: MatchSheet['humanSide']): number {
-  if (side === 'none') return -1
-  let best = -1
-  let bestDistance = Infinity
-  state.players.forEach((p, i) => {
-    if (p.side !== side) return
-    const d = Math.hypot(p.x - state.ball.x, p.y - state.ball.y)
-    if (d < bestDistance) {
-      best = i
-      bestDistance = d
-    }
-  })
-  return best
 }

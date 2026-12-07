@@ -5,7 +5,7 @@ import { createMatch, step } from '@aftertouch/engine'
 import { NONE, record, replay, SHEET } from './support/recorded-match.ts'
 
 /**
- * P11 (ADR-0014): our code allocates nothing per tick, but V8 boxes every float written to an
+ * P11 (ADR-0015): our code allocates nothing per tick, but V8 boxes every float written to an
  * object field, so a tick leaves a little garbage. This test keeps that garbage bounded, so a
  * change that makes it jump (an object, array or closure per tick) fails here.
  *
@@ -19,14 +19,14 @@ const collectGarbage = vm.runInNewContext('gc') as () => void
 const heapUsed = () => process.memoryUsage().heapUsed
 
 /**
- * A typical tick today leaves about 130 bytes: the boxed floats of the physics (median window,
- * Node 24.16 as pinned in mise.toml). The limit leaves room for noise, not for an object, an
- * array or a for…of iterator per tick, which each add 20 bytes or more. If a change has to
- * raise it, say why in the PR; the way to lower it is #42.
+ * A typical tick today leaves about 590 bytes: the boxed floats of about 20 running players
+ * and the ball (median window, Node 24.16 as pinned in mise.toml). The limit leaves room for
+ * noise, not for an object, array or closure per player per tick, which adds hundreds. If a
+ * change has to raise it, say why in the PR; the way to lower it is #42.
  */
-const TYPICAL_BYTES_PER_TICK = 160
-/** The worst window today is under 150 bytes a tick, around goals and kickoffs included. */
-const WORST_BYTES_PER_TICK = 256
+const TYPICAL_BYTES_PER_TICK = 800
+/** The worst window today is about 650 bytes a tick, around goals and kickoffs included. */
+const WORST_BYTES_PER_TICK = 1024
 /** What a whole match keeps: its event log, a few dozen small events. */
 const RETAINED_BYTES = 64 * 1024
 

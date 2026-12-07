@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest'
+import { aSheet } from '@aftertouch/contract/testing'
+import { createMatch } from '../../model/create-match.ts'
+import type { MatchState } from '../../model/state.ts'
+import { SWITCH_HOLD_TICKS } from '../../model/tuning/ai.ts'
+import { updateControl } from './update-control.ts'
+
+/** A home match with every player far away, so each test places only the ones it needs. */
+const scene = (humanSide: 'home' | 'away' | 'none' = 'home') => {
+  const state = createMatch(aSheet({ humanSide }))
+  state.players.forEach((p, i) => Object.assign(p, { x: -30 + (i % 11) * 2, y: -40 }))
+  Object.assign(state.ball, { x: 0, y: 20, lastTouch: -1 })
+  return state
+}
+const place = (state: MatchState, slot: number, x: number, y: number) =>
+  Object.assign(state.players[slot]!, { x, y })
+
+describe('who the human controls', () => {
+  it('starts on the home outfield player nearest the centre spot', () => {
+    const state = createMatch(aSheet())
+    const p = state.players[state.control.player]!
+    expect(p.side).toBe('home')
+    expect(p.position).not.toBe('GK')
+  })
+
+  it('switches to the outfield player nearest the ball, never the keeper', () => {
+    const state = scene()
+    state.control.player = 5
+    place(state, 0, 0, 19) // the keeper, nearest of all
+    place(state, 9, 0, 15)
+    updateControl(state)
+    expect(state.control.player).toBe(9)
+  })
+
+  it('does not flicker: switches only to a player 3 m nearer the ball', () => {
+    const state = scene()
+    place(state, 5, 0, 10)
+    place(state, 9, 0, 12)
+    state.control.player = 5
+    updateControl(state)
+    expect(state.control.player).toBe(5)
+    place(state, 9, 0, 14)
+    updateControl(state)
+    expect(state.control.player).toBe(9)
+  })
+
+  it('follows the ball to the team-mate who receives it', () => {
+    const state = scene()
+    place(state, 5, 0, 19)
+    place(state, 9, 10, 30)
+    state.control.player = 5
+    state.ball.lastTouch = 9
+    updateControl(state)
+    expect(state.control.player).toBe(9)
+  })
+
+  it('never hands control to the keeper, even when the keeper has the ball', () => {
+    const state = scene()
+    place(state, 5, 0, 19)
+    place(state, 0, 0, 20)
+    state.control.player = 5
+    state.ball.lastTouch = 0
+    updateControl(state)
+    expect(state.control.player).toBe(5)
+  })
+
+  it('switches on request when defending, to the next one nearest the ball, and stays there', () => {
+    const state = scene()
+    place(state, 5, 0, 19)
+    place(state, 9, 0, 10)
+    state.control.player = 5
+    state.ball.lastTouch = 14 // an opponent
+    state.control.switchRequested = true
+    updateControl(state)
+    expect(state.control.player).toBe(9)
+    expect(state.control.switchRequested).toBe(false)
+    state.ball.lastTouch = -1
+    for (let t = 0; t < SWITCH_HOLD_TICKS; t++) updateControl(state)
+    expect(state.control.player).toBe(9)
+    updateControl(state)
+    expect(state.control.player).toBe(5)
+  })
+
+  it('ignores a switch while the human’s side has the ball', () => {
+    const state = scene()
+    place(state, 5, 0, 19)
+    place(state, 9, 0, 10)
+    state.control.player = 5
+    state.ball.lastTouch = 5
+    state.control.switchRequested = true
+    updateControl(state)
+    expect(state.control.player).toBe(5)
+    expect(state.control.switchRequested).toBe(false)
+  })
+
+  it('controls away players when the human plays away, and nobody when there is no human', () => {
+    const away = scene('away')
+    place(away, 15, 0, 15)
+    updateControl(away)
+    expect(away.players[away.control.player]!.side).toBe('away')
+    const none = scene('none')
+    updateControl(none)
+    expect(none.control.player).toBe(-1)
+  })
+})

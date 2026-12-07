@@ -58,13 +58,14 @@ Folders in `packages/engine/src/`: `math/` (layer 0), `model/` (1), `systems/<sy
 | Layer | Module | Owns | Interface |
 |---|---|---|---|
 | 4 | facade | The engine's public API | `createMatch(sheet)`, `step(state, commands)`, `hashState(state)`, `buildReport(state)`, `matchMinute(state)`; later `simulateMatch(sheet)` |
-| 3 | pipeline | The order of systems in one tick: commands → AI → fatigue → physics → referee → clock. Today: commands → players → ball → referee → clock | One function; no logic of its own. It also picks the aftertouch strategy |
+| 3 | pipeline | The order of systems in one tick: commands → control → AI → fatigue (to come) → physics → referee → clock | One function, no logic; picks the aftertouch strategy and the AI |
 | 2 | physics | Integration, contacts, possession, ball height and aftertouch. Each player's params live on their body in the state | `advancePlayers(state)`, `advanceBall(state, aftertouch)` |
 | 2 | referee | The rules as a declarative transition table: in play, throw-in, corner, goal kick, free kick, penalty, half-time, shoot-out; fouls and cards. Today: goals and provisional restarts | `judge(state)` |
 | 2 | clock | Counts the half's time and possession, announces stoppage time, blows for half-time (2 s break, ends changed, kickoff) and full time | `advanceClock(state)` |
-| 2 | ai | Team brain (target positions every ~10 ticks) and scored player roles | `decide(state, side, out)` |
+| 2 | control | Which player the human controls | `updateControl(state)` |
+| 2 | ai | The commands for every player the human does not control | `decide(state, out)` |
 | 2 | fatigue | Stamina drain and its effect on params | `drain(state, params)` |
-| 1 | state | `MatchState`: plain, serialisable, clonable, hashable; pure queries over it | Types and read-only queries |
+| 1 | state | `MatchState`: plain, serialisable, clonable, hashable; pure queries over it (`nearestTo`) | Types and read-only queries |
 | 1 | attributes | The **only** reader of raw attributes: a declarative curve table → `PlayerParams` at kickoff | `toParams(player)` |
 | 1 | events | The event log's types and the one way to append to it, used by every system | `emit(state, event)` |
 | 1 | tuning | Named constants with unit and reason, one file per system (`model/tuning/`) | Constants |
@@ -89,13 +90,14 @@ feel of the ball → physics, how the AI plays → ai, the contract → contract
   curves, the AI roles and every tuning constant are tables.
 - **Imperative in the hot loop:** physics writes into the state in place, with no new
   objects, `map`/`filter` or `for…of` per tick. V8 boxes each float written to an object
-  field, so a tick still leaves about 130 bytes of garbage, capped by a test
-  ([ADR-0014](docs/adr/0014-bounded-garbage-per-tick.md); typed arrays would make it zero, #42).
+  field, so a tick still leaves about 600 bytes of garbage, capped by a test
+  ([ADR-0015](docs/adr/0015-garbage-caps-for-a-full-match.md); typed arrays would make it zero, #42).
 
 There are no ports or adapters inside the engine: it has no outside world.
 
-- **One command type** for both the human and the AI: `Move` and `Kick` today; `Switch`,
-  `ChangeTactic` and `Substitute` to come. The AI can do nothing the human cannot (P3).
+- **One command type** for both the human and the AI: `Move`, `Kick` and the human's
+  `Switch`; `ChangeTactic` and `Substitute` to come. The AI sends only moves and kicks, from a
+  reused buffer (P3, P11).
 - **The ball.** A kick goes the way the kicker faces, with power 0–1 from the command: a
   tap rolls along the ground, a full kick rises. For 20 ticks after it, aftertouch steers the
   ball from the kicker's held direction ([ADR-0012](docs/adr/0012-aftertouch-from-held-direction.md)).
@@ -113,13 +115,12 @@ There are no ports or adapters inside the engine: it has no outside world.
   35 m and its straight line passes within 6 m of the posts; on target between them (curl and
   height are not counted). Possession is the ticks of live play each side was last to touch
   the ball. Assists, penalties, cards, subs, corners and fouls are not in it yet.
-- **The state is mutated inside `step`, but stays plain data.** With 22 players, mutating in
-  place is simpler and faster than building a new state each tick, and plain data can still
-  be cloned for tests and hashed to check determinism.
+- **The state is mutated inside `step`, but stays plain data.** Mutating in place is simpler
+  and faster than a new state each tick, and plain data can still be cloned and hashed.
 - **Attributes are read once.** Only the attributes module imports raw attributes (P4, lint).
-- **The AI has two layers.** The team brain recomputes target positions every ~10 ticks from
-  the formation, where the ball is and the tactic slider. The player brain picks a role (go
-  for the ball, support, mark, keep goal) and turns it into commands.
+- **AI v0**: the player nearest the ball chases it (on the human's side, the human), dribbles
+  at goal and shoots from 25 m; the others hold their kickoff spot, shifted with the ball; the
+  keeper keeps the line and meets shots. A team brain from the tactic comes with #16.
 - **The event log is the source of truth** for the report, the sound and the on-screen
   score; none of them reads the state to guess what happened.
 - **Floats, kept deterministic** ([ADR-0007](docs/adr/0007-deterministic-floats.md),
@@ -141,7 +142,8 @@ There are no ports or adapters inside the engine: it has no outside world.
   smoothing off. Placeholder shapes in kit colours until the pixel art (#31). The camera
   follows the ball; the score on screen is counted from the event log, beside the match minute
   (HT and FT at the breaks, with a banner).
-- **Input → commands per tick.** The arrows send a move when they change; fire sends a kick
+- **Input → commands per tick**, for the player the engine says the human controls. The
+  arrows send a move when they change or control moves; Shift sends a switch; fire sends a kick
   when let go, with power from how long it was held (full at 0.5 s). Aftertouch is the arrow
   direction still held just after the kick.
 - **A recording is the sheet, the seed and the human's commands.** It gives replays, replay
@@ -196,7 +198,8 @@ flowchart LR
 
 Rules in the first release: throw-ins, corners, goal kicks, fouls and free kicks, yellow and
 red cards, penalties and up to five subs. Offside comes later. The controlled player switches
-automatically to the one nearest the ball, with a button to switch by hand when defending.
+automatically to the one nearest the ball or the team-mate who receives it,
+with a button to switch by hand when defending.
 
 ## Build, test, deploy
 
@@ -222,7 +225,7 @@ its facade, on a match a simple bot plays and records (`tests/support/recorded-m
   to how the engine plays changes it on purpose: check the report, then update it.
 - `tests/engine-heap.test.ts` (P11): after two warm-up matches, a third is stepped in windows
   of 1,000 ticks with a full garbage collection before each; a typical tick must leave under
-  160 bytes, no window over 256, and a whole match must keep only its event log.
+  800 bytes, no window over 1,024, and a whole match must keep only its event log.
 
 The plan from here: harness tests that
 simulate many AI-vs-AI matches headless and assert distribution bands (goals per match,

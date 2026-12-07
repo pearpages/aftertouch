@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest'
+import { aSheet } from '@aftertouch/contract/testing'
+import { commandBuffer, type Command } from '../../model/command.ts'
+import { createMatch } from '../../model/create-match.ts'
+import { PITCH_HALF_LENGTH_M } from '../../model/pitch.ts'
+import type { MatchState } from '../../model/state.ts'
+import { decide } from './decide.ts'
+
+/** A match the AI plays on both sides, everyone on their kickoff spot, the ball in play. */
+const aiMatch = () => createMatch(aSheet({ humanSide: 'none' }))
+
+const decisions = (state: MatchState): Command[] => {
+  const out = commandBuffer()
+  decide(state, out)
+  return out.items.slice(0, out.count)
+}
+const forSlot = (state: MatchState, slot: number) =>
+  decisions(state).filter((c) => c.type !== 'switch' && c.player === slot)
+
+describe('AI v0', () => {
+  it('sends the outfield player nearest the ball after it', () => {
+    const state = aiMatch()
+    Object.assign(state.ball, { x: 20, y: 0 })
+    Object.assign(state.players[9]!, { x: 10, y: 0 })
+    expect(forSlot(state, 9)).toEqual([{ type: 'move', player: 9, direction: 0 }])
+  })
+
+  it('dribbles at goal and shoots in range when the ball is at their feet', () => {
+    const state = aiMatch()
+    const goalY = PITCH_HALF_LENGTH_M // home attacks +y in the first half
+    Object.assign(state.players[9]!, { x: 0, y: goalY - 20, facing: 256 })
+    Object.assign(state.ball, { x: 0, y: goalY - 19.5 })
+    expect(forSlot(state, 9)).toEqual([
+      { type: 'move', player: 9, direction: 256 },
+      expect.objectContaining({ type: 'kick', player: 9 }),
+    ])
+    Object.assign(state.players[9]!, { y: -10 })
+    Object.assign(state.ball, { y: -9.5 })
+    expect(forSlot(state, 9).map((c) => c.type)).toEqual(['move'])
+  })
+
+  it('keeps the others in their place in the team, sending nothing once there', () => {
+    const state = aiMatch()
+    const outfield = (c: Command) => c.type === 'move' && state.players[c.player]!.position !== 'GK'
+    // At kickoff only each side's player nearest the ball moves: the chasers.
+    expect(
+      decisions(state)
+        .filter(outfield)
+        .map((c) => c.type !== 'switch' && c.player),
+    ).toEqual([9, 20])
+    // With the ball up the pitch the block follows it by half: the home midfield moves up.
+    Object.assign(state.ball, { y: 30 })
+    expect(forSlot(state, 5)).toEqual([{ type: 'move', player: 5, direction: 256 }])
+  })
+
+  it('keeps the keeper on the line, and sends them across to meet a shot', () => {
+    const state = aiMatch()
+    const keeper = state.players[0]!
+    Object.assign(keeper, { x: 0, y: -PITCH_HALF_LENGTH_M + 1 })
+    expect(forSlot(state, 0)).toEqual([])
+    Object.assign(state.ball, { x: 0, y: -30, vx: 4 / 60, vy: -20 / 60 })
+    expect(forSlot(state, 0)).toEqual([{ type: 'move', player: 0, direction: expect.any(Number) }])
+    const [move] = forSlot(state, 0)
+    // Toward +x along the line: a direction within a quarter turn of 0.
+    const d = (move as { direction: number }).direction
+    expect(d < 256 || d > 768).toBe(true)
+  })
+
+  it('never decides for the player the human controls', () => {
+    const state = createMatch(aSheet({ humanSide: 'home' }))
+    Object.assign(state.ball, { x: 20, y: 0 })
+    expect(forSlot(state, state.control.player)).toEqual([])
+  })
+
+  it('stands everyone still while the ball is dead', () => {
+    const state = aiMatch()
+    state.players[9]!.intent = 0
+    state.restart.inTicks = 30
+    expect(decisions(state)).toEqual([{ type: 'move', player: 9, direction: null }])
+  })
+})
