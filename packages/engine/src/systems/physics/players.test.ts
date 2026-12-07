@@ -122,3 +122,40 @@ describe('sprinting (#56)', () => {
     expect(tired.energy).toBeLessThan(fit.energy)
   })
 })
+
+describe('the runner of a pass into space (#92)', () => {
+  /** Home 5 is the runner of a pass rolling across them, 20 m off; home 6 is not. */
+  const space = () => {
+    const state = scene()
+    Object.assign(state.players[5]!, { intent: null, vx: 0, vy: 0 })
+    Object.assign(state.players[6]!, { intent: null, vx: 0, vy: 0 })
+    Object.assign(state.ball, { x: -10, y: 20, vx: 0, vy: 18 / 60, passTo: 5, passIntoSpace: true })
+    return state
+  }
+  it('runs onto the ball by themselves while holding no direction, ahead of where it is', () => {
+    const state = space()
+    run(state, 120)
+    const p = state.players[5]!
+    // Up the pitch, where the ball is going, more than across to where it is.
+    expect(p.y).toBeGreaterThan(5)
+    expect(p.x).toBeLessThan(-2)
+    expect(p.y).toBeGreaterThan(4 * (-2 - p.x))
+    expect(Math.hypot(p.vx, p.vy)).toBeGreaterThan(0)
+    expect(state.players[6]).toMatchObject({ x: 2, y: 0 })
+  })
+
+  it('goes the way the human steers them instead', () => {
+    const state = space()
+    state.players[5]!.intent = 0
+    run(state, 120)
+    expect(state.players[5]!.y).toBe(0)
+    expect(state.players[5]!.x).toBeGreaterThan(-2)
+  })
+
+  it('does not run for a pass to their feet, which comes to them', () => {
+    const state = space()
+    state.ball.passIntoSpace = false
+    run(state, 120)
+    expect(state.players[5]).toMatchObject({ x: -2, y: 0 })
+  })
+})

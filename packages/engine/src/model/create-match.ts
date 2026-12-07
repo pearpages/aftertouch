@@ -37,6 +37,7 @@ export function createMatch(sheet: MatchSheet): MatchState {
       untouchableTicks: 0,
       carrier: -1,
       passTo: -1,
+      passIntoSpace: false,
       hands: -1,
       handsTicks: 0,
       aftertouch: { by: -1, angle: 0, ticksLeft: 0 },

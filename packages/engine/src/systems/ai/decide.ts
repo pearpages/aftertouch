@@ -92,7 +92,9 @@ export function decide(state: MatchState, out: CommandBuffer): void {
 function decideSide(state: MatchState, side: Side, deadBall: boolean, out: CommandBuffer): void {
   const { ball, control } = state
   const human = control.side === side ? control.player : -1
-  const chaser = human === -1 ? nearestMover(state, side, ball.x, ball.y) : -1
+  // Its own pass into space has a runner, who runs onto it (#92); nobody else chases it.
+  const runner = ball.passIntoSpace && state.players[ball.passTo]?.side === side ? ball.passTo : -1
+  const chaser = human === -1 && runner === -1 ? nearestMover(state, side, ball.x, ball.y) : -1
   const defends = defendedEnd(side, state.clock.half)
   const attacksY = -defends * PITCH_HALF_LENGTH_M
   const mirror = state.clock.half === 1 ? 1 : -1
@@ -103,7 +105,8 @@ function decideSide(state: MatchState, side: Side, deadBall: boolean, out: Comma
   for (let i = 0; i < state.players.length; i++) {
     const p = state.players[i]!
     if (p.side !== side || p.outOfPlay || p.still || i === human) continue
-    if (deadBall) {
+    if (deadBall || i === runner) {
+      // The runner holds no direction, so they run onto the ball (#92).
       stand(state, i, out)
       continue
     }
