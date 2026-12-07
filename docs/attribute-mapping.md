@@ -79,9 +79,9 @@ At a penalty the keeper guesses a side as the kick is taken (#17) and dives that
 In open play (#45) a keeper reads a shot coming at the goal they defend and, after their
 reaction time, dives toward where it will cross the line, the same way as at a penalty. The
 dive is always the AI's, on the human's side too. A ball in their own box that comes within
-their dive reach, diving or standing, and below 2 m, is in their hands: one slower than 15 m/s
+their dive reach, diving or standing, and below 2 m, is in their hands: one slower than 22.5 m/s
 that is not met with a dive is always caught; otherwise it is caught on a roll of the catch
-chance, scaled down as the shot gets harder, to half at 30 m/s; otherwise it is parried out
+chance, scaled down as the shot gets harder, to half at 45 m/s; otherwise it is parried out
 to the side, at half its pace. A caught ball stays in the keeper's hands: no rival can take it
 until they kick or pass it.
 

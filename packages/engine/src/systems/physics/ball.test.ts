@@ -57,19 +57,19 @@ const kickHolding = (power: number, held: number | null, ticks = 90) => {
 const speedOf = (b: { vx: number; vy: number }) => Math.hypot(b.vx, b.vy)
 
 describe('the ball in flight and on the ground', () => {
-  it('rolls, braking steadily, and stops dead: a 20 m/s ball stops after about 30 m and 3 s (#81)', () => {
+  it('rolls, braking steadily, and stops dead: a 30 m/s ball stops after about 30 m and 2 s (#81, #101)', () => {
     const state = emptyPitch()
-    state.ball.vx = 20 / 60
-    run(state, 60)
-    expect(speedOf(state.ball) * 60).toBeCloseTo(13.3, 0)
-    let ticks = 60
+    state.ball.vx = 30 / 60
+    run(state, 40)
+    expect(speedOf(state.ball) * 60).toBeCloseTo(20, 0)
+    let ticks = 40
     while (state.ball.vx !== 0 && ticks < 600) {
       run(state, 1)
       ticks += 1
     }
     expect(state.ball.vy).toBe(0)
-    expect(ticks).toBeGreaterThan(175)
-    expect(ticks).toBeLessThan(185)
+    expect(ticks).toBeGreaterThan(115)
+    expect(ticks).toBeLessThan(125)
     expect(state.ball.x).toBeCloseTo(30, 0)
   })
 
@@ -238,7 +238,7 @@ describe('close control (#68, ADR-0016)', () => {
     expect(state.ball.lastTouch).toBe(14)
   })
 
-  it('controls a pass at once, but a shot faster than 20 m/s bounces off', () => {
+  it('controls a pass at once, but a shot faster than 30 m/s bounces off (#101)', () => {
     const state = emptyPitch()
     const p = state.players[3]!
     Object.assign(p, { x: 0, y: 5 })
@@ -249,7 +249,7 @@ describe('close control (#68, ADR-0016)', () => {
     expect(gap(state, 3)).toBeCloseTo(0.3, 6)
     const shot = emptyPitch()
     Object.assign(shot.players[3]!, { x: 0, y: 5 })
-    shot.ball.vy = 25 / 60
+    shot.ball.vy = 37 / 60
     run(shot, 30)
     expect(gap(shot, 3)).toBeGreaterThan(1)
   })
@@ -267,7 +267,7 @@ describe('close control (#68, ADR-0016)', () => {
     const p = state.players[3]!
     p.x = 0
     p.y = 5
-    state.ball.vy = 10 / 60 // braking, it would roll about 7.5 m
+    state.ball.vy = 15 / 60 // braking, it would roll about 7.5 m
     run(state, 120)
     expect(speedOf(state.ball)).toBe(0)
     expect(state.ball.lastTouch).toBe(3)
@@ -279,8 +279,8 @@ describe('close control (#68, ADR-0016)', () => {
     kicker(state, 256, 0)
     const other = state.players[14]!
     other.x = 0
-    other.y = 1.5
-    run(state, 12)
+    other.y = 3.5 // where the ball is once it may be touched (#101)
+    run(state, 14)
     expect(state.ball.lastTouch).toBe(14)
     expect(state.ball.aftertouch.ticksLeft).toBe(0)
   })
@@ -436,7 +436,7 @@ describe('a pass (#69)', () => {
     }
   })
 
-  it('gets there fast and is controlled: 20 m in about a second, arriving at 18 m/s (#79)', () => {
+  it('gets there fast and is controlled: 20 m in about 2/3 s, arriving at 27 m/s (#79, #101)', () => {
     const state = emptyPitch()
     passer(state, 0)
     place(state, 5, 0, 20)
@@ -448,9 +448,9 @@ describe('a pass (#69)', () => {
       ticks += 1
     }
     expect(state.ball.carrier).toBe(5)
-    expect(ticks).toBeLessThan(66)
-    expect(arriving).toBeGreaterThan(17.5)
-    expect(arriving).toBeLessThan(19.5)
+    expect(ticks).toBeLessThan(44)
+    expect(arriving).toBeGreaterThan(26)
+    expect(arriving).toBeLessThan(29)
   })
 
   it('stops about 25 m past a team-mate who misses it (#81)', () => {
@@ -466,13 +466,14 @@ describe('a pass (#69)', () => {
     expect(state.ball.y).toBeLessThan(47)
   })
 
-  it('leaves at 22 m/s or more, far faster than a sprinting player (#79)', () => {
+  it('leaves at 33 m/s or more, far faster than a sprinting player (#79, #101)', () => {
     for (const d of [3, 10]) {
       const state = emptyPitch()
       passer(state, 0)
       place(state, 5, 0, d)
       run(state, 1)
-      expect(speedOf(state.ball) * 60).toBeGreaterThan(21.8)
+      // 33 m/s, less a hair for the binary angle's rounding.
+      expect(speedOf(state.ball) * 60).toBeGreaterThan(32.5)
     }
   })
 
@@ -536,11 +537,11 @@ describe('a pass (#69)', () => {
       run(lofted, 1)
       top = Math.max(top, lofted.ball.z)
     }
-    expect(top).toBeGreaterThan(2)
+    expect(top).toBeGreaterThan(1.1) // over the knee, where players touch it (#101)
     expect(reached(lofted)).toBe(6)
   })
 
-  it('lofts a long pass on a low, fast path: it lands after about 1.2 s (#79)', () => {
+  it('lofts a long pass on a low, fast path: it lands after about 1 s (#79, #101)', () => {
     const state = emptyPitch()
     passer(state, 0)
     place(state, 6, 0, 30)
@@ -550,8 +551,8 @@ describe('a pass (#69)', () => {
       run(state, 1)
       ticks += 1
     }
-    expect(ticks).toBeGreaterThan(66)
-    expect(ticks).toBeLessThan(78)
+    expect(ticks).toBeGreaterThan(54)
+    expect(ticks).toBeLessThan(66)
   })
 
   it('goes into space the way the passer faces when held past 0.5, further the longer (#70, #100)', () => {
@@ -570,9 +571,9 @@ describe('a pass (#69)', () => {
     ] as const) {
       const at = atSpot(power, spotM)
       expect(at.x).toBeCloseTo(0, 6)
-      // At least 18 m/s at the spot; faster for a short one, which leaves at the 22 m/s floor.
-      expect(at.speedMps).toBeGreaterThan(17.5)
-      expect(at.speedMps).toBeLessThan(20)
+      // At least 27 m/s at the spot; faster for a short one, which leaves at the 33 m/s floor.
+      expect(at.speedMps).toBeGreaterThan(26)
+      expect(at.speedMps).toBeLessThan(30)
     }
     const state = emptyPitch()
     passer(state, 0.45)
@@ -594,7 +595,9 @@ describe('a pass (#69)', () => {
       if (top > 1 && state.ball.z <= 0.05) landedY = state.ball.y
     }
     expect(top).toBeGreaterThan(2)
-    expect(landedY + 40).toBeCloseTo(55, -0.3)
+    // Within a tick's travel (0.75 m at 45 m/s, #101) of 55 m.
+    expect(landedY + 40).toBeGreaterThan(54)
+    expect(landedY + 40).toBeLessThan(56.5)
   })
 
   it('picks a runner for a pass into space: the team-mate who gets to the spot first, never the keeper (#92)', () => {
@@ -637,7 +640,7 @@ describe('a pass (#69)', () => {
     for (let i = 1; i < 11; i++) state.players[i]!.outOfPlay = true
     for (let t = 0; t < 600 && state.ball.y < 10; t++) run(state, 1)
     expect(state.ball.x).toBeCloseTo(0, 6)
-    expect(Math.hypot(state.ball.vx, state.ball.vy) * 60).toBeGreaterThan(17.5)
+    expect(Math.hypot(state.ball.vx, state.ball.vy) * 60).toBeGreaterThan(26)
   })
 
   it('is not a shot, even toward goal', () => {
