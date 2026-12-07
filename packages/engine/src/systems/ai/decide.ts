@@ -25,6 +25,7 @@ import {
   KEEPER_READS_SPEED_M_PER_TICK,
   SHOOTING_RANGE_M,
   SHOT_POWER,
+  SPRINT_FROM_M,
   TACKLE_FROM_M,
 } from '../../model/tuning/ai.ts'
 import { KICK_HEIGHT_M, STAND_TACKLE_BELOW_M_PER_TICK } from '../../model/tuning/physics.ts'
@@ -40,6 +41,7 @@ import { KICK_HEIGHT_M, STAND_TACKLE_BELOW_M_PER_TICK } from '../../model/tuning
  *   it (#57), and otherwise tackle an opponent who has it within 2 m (once booked, only
  *   standing); with the ball at their feet they dribble at goal and shoot from 25 m. On
  *   the human's side the human is that player.
+ * - The chaser sprints to a ball more than 5 m away, while their energy lasts (#56).
  * - The others hold their kickoff spot, with the block shifted up and down with the ball, but
  *   never deeper than the goal-area line: the keeper is always the last man.
  * - While the ball is dead (a restart pending, half-time) everyone stands. An AI taker
@@ -85,6 +87,9 @@ function decideSide(state: MatchState, side: Side, deadBall: boolean, out: Comma
       continue
     }
     const atFeet = distanceTo(state, i, ball.x, ball.y) < AT_FEET_M && ball.z < KICK_HEIGHT_M
+    // The chaser sprints to a ball more than 5 m away (#56); nobody else does.
+    const sprint = i === chaser && !atFeet && distanceTo(state, i, ball.x, ball.y) > SPRINT_FROM_M
+    if (p.sprinting !== sprint) pushCommand(out, sprintCommand(i, sprint))
     if (p.position === 'GK') {
       keeper(state, i, defends, atFeet, attacksY, out)
     } else if (i === chaser) {
@@ -203,6 +208,20 @@ const TACKLES: PooledTackle[] = []
 function tackle(i: number, out: CommandBuffer): void {
   while (TACKLES.length <= i) TACKLES.push({ type: 'tackle', player: TACKLES.length })
   pushCommand(out, TACKLES[i]!)
+}
+
+interface PooledSprint {
+  readonly type: 'sprint'
+  readonly player: number
+  on: boolean
+}
+const SPRINTS: PooledSprint[] = []
+
+function sprintCommand(i: number, on: boolean): Command {
+  while (SPRINTS.length <= i) SPRINTS.push({ type: 'sprint', player: SPRINTS.length, on: false })
+  const command = SPRINTS[i]!
+  command.on = on
+  return command
 }
 
 interface PooledSteal {

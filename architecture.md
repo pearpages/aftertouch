@@ -77,8 +77,8 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
 
 - **Functional at the edge:** `step` is deterministic, `simulateMatch` is a pure function of
   the sheet, and the report is a fold over the event log.
-- **Decide, then apply:** the logic that thinks (AI scoring, is this tackle a foul) is pure
-  functions tested without a match; each system has one function that writes state.
+- **Decide, then apply:** the thinking (is this tackle a foul) is pure functions; each
+  system has one function that writes state.
 - **Declarative where it is data:** formations, the referee's transitions, the attribute
   curves, the AI roles and every tuning constant are tables.
 - **Imperative in the hot loop:** systems write the state in place, with no new objects or
@@ -87,14 +87,15 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
 
 There are no ports or adapters inside the engine: it has no outside world.
 
-- **One command type** for both the human and the AI: `Move`, `Kick`, `Pass`, `Tackle`, `Steal` and the
+- **One command type** for both the human and the AI: `Move`, `Sprint`, `Kick`, `Pass`, `Tackle`, `Steal` and the
   human's `Switch`; `ChangeTactic` and `Substitute` to come. The AI never switches (P3).
 - **The ball.** A kick goes the way the kicker faces, with power 0–1 from the command: a
   tap rolls along the ground, a full kick rises. For 20 ticks after it, aftertouch steers the
   ball from the kicker's held direction ([ADR-0012](docs/adr/0012-aftertouch-from-held-direction.md)).
   A pass picks the team-mate within 45° whose distance best fits the power (8–45 m), paced to
   reach them, lofted from 0.75, straying by the `passing` error.
-  Running onto the ball pushes it ahead by the player's dribble push; standing traps it. The
+  A sprint runs 25% over top speed while energy lasts (4–8 s by `stamina`); it refills
+  otherwise. Running onto the ball pushes it ahead by the player's dribble push; standing traps it. The
   last player to touch it is on the ball, for the scorer. Posts and bar bounce it; the net
   absorbs it.
 - **Restarts.** The referee sets the ball down and teleports the taker beside it, opponents
@@ -121,7 +122,7 @@ There are no ports or adapters inside the engine: it has no outside world.
   35 m and its straight line passes within 6 m of the posts; on target between them. Possession is the ticks of live play each side was last to touch
   the ball. Corners and fouls are counted; cards and penalty goals reported; assists and subs not yet.
 - **The state is mutated inside `step`, but stays plain data**, so it can be cloned and hashed.
-- **AI v0**: the player nearest the ball chases it (on the human's side, the human), steals
+- **AI v0**: the player nearest the ball chases it, sprinting from 5 m (on the human's side, the human), steals
   when locked, else tackles a carrier within 2 m (once booked, only standing), dribbles and shoots from 25 m; the others hold their kickoff spot, shifted with the ball but no deeper than the goal area; the
   keeper keeps the line and meets shots. The tactic comes with #19.
 - **The event log is the source of truth** for the report, the sound and the score on screen.
@@ -223,6 +224,5 @@ its facade, on a match a simple bot plays and records (`tests/support/recorded-m
   of 1,000 ticks with a full garbage collection before each; a typical tick must leave under
   800 bytes, no window over 1,024, and a whole match must keep only its event log.
 
-Later: harness tests that simulate many AI-vs-AI matches and assert distribution bands
-(goals per match, the stronger side's win rate) against the manager's model. One command, run once:
+Later: AI-vs-AI harness tests asserting distribution bands against the manager's model. One command, run once:
 `pnpm test -- --run`, never watch mode.

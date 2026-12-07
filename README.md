@@ -25,7 +25,7 @@ mise trust && mise install && pnpm install
 ## Usage
 
 ```sh
-pnpm dev               # the demo: I J K L run, F shoot, D pass, S switch, Space pause
+pnpm dev               # the demo: I J K L run, F shoot, D pass, E sprint, S switch, Space pause
 pnpm test -- --run     # every test, once
 pnpm build             # the demo into packages/demo/dist
 ```
@@ -48,7 +48,8 @@ off. Kickoffs, penalties,
 throw-ins, corners and goal kicks wait for you when they are yours: aim with I J K L and
 kick with F; your kickoff starts facing the team-mate beside you. A match is two
 halves of 3 minutes; the ends change at half-time, and the report shows at full time. Space
-pauses and resumes. E (sprint) is reserved for what comes next.
+pauses and resumes. Hold E to sprint, 25% faster, while the energy bar over your player
+lasts; it refills when you stop sprinting, faster standing still.
 
 ## Documentation
 

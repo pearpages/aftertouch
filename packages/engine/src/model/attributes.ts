@@ -25,6 +25,8 @@ export interface PlayerParams {
   readonly stealSkill: number
   /** Taken off the chance of a steal tried against this player, 0–0.3 (`stealChance`). */
   readonly holdSkill: number
+  /** Energy a sprint uses each tick (#56): a full bar lasts 4 s at stamina 1 to 8 s at 99. */
+  readonly sprintDrainPerTick: number
 }
 
 /** Where an attribute sits between 1 and 99, as 0–1. */
@@ -48,6 +50,8 @@ const PASS_ERROR_DEG = { at1: 6, at99: 1 }
 /** Steal and hold skill: 0 at 1 to 0.3 at 99, from tackling and dribbling. */
 const STEAL_SKILL = { at1: 0, at99: 0.3 }
 const HOLD_SKILL = { at1: 0, at99: 0.3 }
+/** Seconds a full energy bar lasts sprinting: 4 at stamina 1 to 8 at stamina 99. */
+const SPRINT_SECONDS = { at1: 4, at99: 8 }
 /** Binary angle units in a degree. */
 const ANGLE_PER_DEG = 1024 / 360
 
@@ -60,7 +64,7 @@ const along = (curve: { at1: number; at99: number }, a: number): number =>
  * @example toParams(sheet.home.starters[0]).topSpeedMPerTick // 0.13… at pace 62
  */
 export function toParams(player: PlayerSheet): PlayerParams {
-  const { pace, dribbling, tackling, keeping, passing } = player.attributes
+  const { pace, dribbling, tackling, keeping, passing, stamina } = player.attributes
   const topSpeedMPerTick = along(TOP_SPEED_MPS, pace) / TICKS_PER_SECOND
   const ticksToTop = along(TIME_TO_TOP_SPEED_S, pace) * TICKS_PER_SECOND
   return {
@@ -73,5 +77,6 @@ export function toParams(player: PlayerSheet): PlayerParams {
     passErrorAngle: along(PASS_ERROR_DEG, passing) * ANGLE_PER_DEG,
     stealSkill: along(STEAL_SKILL, tackling),
     holdSkill: along(HOLD_SKILL, dribbling),
+    sprintDrainPerTick: 1 / (along(SPRINT_SECONDS, stamina) * TICKS_PER_SECOND),
   }
 }

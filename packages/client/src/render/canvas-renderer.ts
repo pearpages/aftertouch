@@ -182,6 +182,13 @@ function drawPlayers(ctx: CanvasRenderingContext2D, frame: Frame): void {
       ctx.fillStyle = MARKER
       ctx.fillRect(sx - 2, sy - 11, 4, 1)
       ctx.fillRect(sx - 1, sy - 10, 2, 1)
+      if (p.energy < 1) {
+        // The sprint energy left (#56), shown only once some is spent.
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.6)'
+        ctx.fillRect(sx - 4, sy - 14, 8, 2)
+        ctx.fillStyle = MARKER
+        ctx.fillRect(sx - 4, sy - 14, Math.round(8 * p.energy), 2)
+      }
     }
   })
 }

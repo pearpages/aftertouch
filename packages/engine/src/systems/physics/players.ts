@@ -1,11 +1,14 @@
 import { cosOf, sinOf } from '../../math/angle.ts'
 import { PITCH_HALF_LENGTH_M, PITCH_HALF_WIDTH_M, PLAYABLE_MARGIN_M } from '../../model/pitch.ts'
-import type { MatchState } from '../../model/state.ts'
+import type { MatchState, PlayerBody } from '../../model/state.ts'
 import { defendedEnd } from '../../model/ends.ts'
 import {
+  ENERGY_REFILL_PER_TICK,
   LOCK_CLOSE_PER_TICK,
   LOCK_GOAL_SIDE_M,
   SLIDE_DOWN_TICKS,
+  SPRINT_BOOST,
+  SPRINT_RESUME_ENERGY,
 } from '../../model/tuning/physics.ts'
 
 const LIMIT_X = PITCH_HALF_WIDTH_M + PLAYABLE_MARGIN_M
@@ -21,7 +24,8 @@ const SLIDE_KEEP = 0.955
 /**
  * Moves every player one tick: velocity turns toward the player's intent (top speed that way,
  * or standing still) by at most their acceleration, then position follows, inside the playable
- * area. A player locked on the carrier and holding no direction shadows them, goal-side (#57).
+ * area. A player sprinting with energy left runs 25% faster, spending it; otherwise it
+ * refills (#56). A player locked on the carrier and holding no direction shadows them, goal-side (#57).
  * A restart's taker, while it waits, only turns; a sliding player or a diving keeper goes
  * straight on, slowing, and then stays down for a moment. A sent-off player stays where they
  * were parked. Allocates nothing (P11).
@@ -57,7 +61,7 @@ export function advancePlayers(state: MatchState): void {
       }
       continue
     }
-    const top = p.params.topSpeedMPerTick
+    const top = p.params.topSpeedMPerTick * spend(p)
     let targetVx = p.intent === null ? 0 : cosOf(p.intent) * top
     let targetVy = p.intent === null ? 0 : sinOf(p.intent) * top
     const carrier = state.players[p.lockedOn]
@@ -87,4 +91,22 @@ export function advancePlayers(state: MatchState): void {
     p.y = Math.min(LIMIT_Y, Math.max(-LIMIT_Y, p.y + p.vy))
     if (p.intent !== null) p.facing = p.intent
   }
+}
+
+/**
+ * Spends or refills a player's sprint energy for this tick (#56), and returns their top-speed
+ * factor: `SPRINT_BOOST` while sprinting on the move with energy (once empty, only from
+ * `SPRINT_RESUME_ENERGY`), else 1.
+ */
+function spend(p: PlayerBody): number {
+  const wants = p.sprinting && p.intent !== null
+  const can = p.energy > 0 && (p.boosting || p.energy >= SPRINT_RESUME_ENERGY)
+  p.boosting = wants && can
+  if (p.boosting) {
+    p.energy = Math.max(0, p.energy - p.params.sprintDrainPerTick)
+    return SPRINT_BOOST
+  }
+  const refill = p.intent === null ? ENERGY_REFILL_PER_TICK.standing : ENERGY_REFILL_PER_TICK.moving
+  if (p.energy < 1) p.energy = Math.min(1, p.energy + refill)
+  return 1
 }

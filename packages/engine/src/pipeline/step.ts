@@ -73,6 +73,10 @@ function applyCommand(state: MatchState, command: Command): void {
     player.stealAsked = true
     return
   }
+  if (command.type === 'sprint') {
+    player.sprinting = command.on
+    return
+  }
   if (command.type === 'move') {
     player.intent = command.direction === null ? null : toAngle(command.direction)
     return

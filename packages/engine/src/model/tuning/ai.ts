@@ -20,6 +20,8 @@ export const BLOCK_FOLLOW = 0.5
  * the goal-area line, well ahead of the keeper (#58). Only the chaser goes deeper.
  */
 export const DEEPEST_FROM_GOAL_LINE_M = 5.5
+/** The chaser sprints to a ball further than this (#56). */
+export const SPRINT_FROM_M = 5
 /** A player within this distance of their spot in the block stands still. */
 export const IN_POSITION_M = 1.5
 /** The keeper stands this far off the goal line, and follows the ball across by this share. */

@@ -220,7 +220,8 @@ describe('the AI and the human, together', () => {
       }
     }
     while (state.clock.phase !== 'fullTime') stepWithAi(state, NONE, watched)
-    expect(['kick', 'move', 'tackle']).toEqual(expect.arrayContaining([...types]))
+    const human = ['kick', 'move', 'pass', 'tackle', 'steal', 'sprint']
+    expect(human).toEqual(expect.arrayContaining([...types]))
     expect(types.has('move') && types.has('kick')).toBe(true)
     expect(forHuman).toBe(0)
   })
