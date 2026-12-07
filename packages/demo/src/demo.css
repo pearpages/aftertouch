@@ -11,7 +11,13 @@ body {
   height: 100%;
 }
 
-.demo__pitch {
+.aftertouch-screen {
+  display: block;
   image-rendering: pixelated;
-  background: #2e7d32;
+}
+
+.demo__errors {
+  color: #ff8a80;
+  font: 14px/1.4 monospace;
+  padding: 1rem;
 }

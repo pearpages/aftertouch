@@ -109,8 +109,17 @@ There are no ports or adapters inside the engine: it has no outside world.
 
 ### Inside the client
 
-- **A fixed-step loop with an accumulator:** the engine steps at 60 Hz and the renderer
-  interpolates between the last two states, so a 120 Hz screen does not speed the game up.
+- **A fixed-step loop with an accumulator** (`loop/`): the engine steps at 60 Hz and the
+  renderer interpolates between the last two states, so a 120 Hz screen does not speed the
+  game up. A frame runs at most 5 steps, so a stalled tab slows the match instead of
+  spiralling.
+- **Folders:** `loop/` (fixed step, match loop), `input/` (keyboard, arrows to binary
+  angles), `camera/` (view size, lagged follow clamped to the pitch), `render/` (integer
+  scale, canvas renderer), `ports.ts` (the interfaces) and `index.ts` (`startMatch`).
+- **Pixels:** everything is drawn on a 384 × 216 canvas at 5 px per metre (a 76.8 × 43.2 m
+  view), then copied onto the visible canvas at the largest whole-number scale that fits,
+  smoothing off. Placeholder shapes in kit colours until the pixel art (#31). The camera
+  follows the controlled player until the ball moves (#12).
 - **Input → commands per tick.** Aftertouch is the stick or arrow direction held while the
   ball is in the air just after a kick.
 - **A recording is the sheet, the seed and the human's commands.** It gives replays, replay
@@ -118,8 +127,8 @@ There are no ports or adapters inside the engine: it has no outside world.
 - **Menus (pause, tactic, subs) are drawn on the canvas in pixel art**, with no React or HTML
   overlay ([ADR-0009](docs/adr/0009-canvas-menus.md)). Focus and keyboard/gamepad navigation
   are ours to write.
-- **The outside world sits behind small interfaces:** `Renderer`, `InputSource`, `AudioOut`
-  and `WallClock`. The client's own logic (the loop, menus, player switching) is tested with
+- **The outside world sits behind small interfaces** (`ports.ts`): `Renderer`, `InputSource`
+  and `WallClock` today, `AudioOut` with sound. The client's own logic (the loop, menus, player switching) is tested with
   fakes, without a browser.
 - **The API Futbol Manager uses:**
 

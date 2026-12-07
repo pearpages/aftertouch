@@ -1,0 +1,65 @@
+/**
+ * The client's only interfaces: the outside world (ADR-0010). The loop, camera and input
+ * mapping are plain functions over these, so tests pass fakes and need no browser.
+ */
+import type { MatchSheet } from '@aftertouch/contract'
+import type { MatchState } from '@aftertouch/engine'
+
+/** The wall clock and the screen's frames. */
+export interface WallClock {
+  /** Milliseconds, monotonic. */
+  now(): number
+  /** Calls `callback` with the time on every screen frame; returns a function that stops it. */
+  onFrame(callback: (nowMs: number) => void): () => void
+}
+
+/** What the player is holding down right now. */
+export interface InputState {
+  readonly up: boolean
+  readonly down: boolean
+  readonly left: boolean
+  readonly right: boolean
+  readonly fire: boolean
+  readonly switch: boolean
+}
+
+export const NO_INPUT: InputState = {
+  up: false,
+  down: false,
+  left: false,
+  right: false,
+  fire: false,
+  switch: false,
+}
+
+/** A keyboard, a gamepad (#23) or a test. */
+export interface InputSource {
+  read(): InputState
+  /** Stops listening to the device. */
+  dispose(): void
+}
+
+/** Where the camera is looking, in pitch metres. */
+export interface Camera {
+  x: number
+  y: number
+}
+
+/**
+ * Everything one drawn frame needs. `previous` holds each body's position one tick earlier
+ * (22 players, then the ball), so the renderer can interpolate by `alpha`.
+ */
+export interface Frame {
+  readonly state: MatchState
+  readonly previous: { readonly x: Float64Array; readonly y: Float64Array }
+  /** How far between the previous tick and this one the screen is, 0–1. */
+  readonly alpha: number
+  readonly camera: Camera
+  /** The slot of the player the human controls, or −1 when nobody does. */
+  readonly controlled: number
+  readonly sheet: MatchSheet
+}
+
+export interface Renderer {
+  draw(frame: Frame): void
+}

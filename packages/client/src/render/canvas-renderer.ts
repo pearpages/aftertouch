@@ -1,0 +1,197 @@
+import { PITCH_HALF_LENGTH_M, PITCH_HALF_WIDTH_M } from '@aftertouch/engine'
+import { PIXELS_PER_METRE, VIEW_HEIGHT_PX, VIEW_WIDTH_PX } from '../camera/camera.ts'
+import type { Camera, Frame, Renderer } from '../ports.ts'
+import { integerScale } from './scale.ts'
+
+/*
+ * Placeholder art: shapes in kit colours. The pixel art is #31. Everything is drawn on a
+ * 384 × 216 canvas, then copied onto the visible one at a whole-number scale with smoothing
+ * off, so pixels stay square without any CSS.
+ */
+
+const GRASS = ['#2e7d32', '#338a37']
+const LINE = '#e8f5e9'
+const SKIN = '#e0ac69'
+const MARKER = '#ffeb3b'
+const STRIPE_M = 5.25
+
+/** Pitch markings, in metres (Laws of the Game). */
+const PENALTY_AREA = { halfWidth: 20.16, depth: 16.5 }
+const GOAL_AREA = { halfWidth: 9.16, depth: 5.5 }
+const CENTRE_CIRCLE_R = 9.15
+const PENALTY_SPOT = 11
+const GOAL = { halfWidth: 3.66, depth: 2 }
+
+const MINIMAP_PX_PER_M = 0.5
+
+/**
+ * A Renderer that draws into a canvas it adds to `host`, rescaling with the window.
+ * Returns it with `dispose`, which removes the canvas and stops listening.
+ */
+export function canvasRenderer(host: HTMLElement): Renderer & { dispose(): void } {
+  const screen = document.createElement('canvas')
+  screen.className = 'aftertouch-screen'
+  host.append(screen)
+  const screenCtx = context(screen)
+
+  const view = document.createElement('canvas')
+  view.width = VIEW_WIDTH_PX
+  view.height = VIEW_HEIGHT_PX
+  const ctx = context(view)
+
+  const resize = () => {
+    const scale = integerScale(host.clientWidth || innerWidth, host.clientHeight || innerHeight)
+    screen.width = VIEW_WIDTH_PX * scale
+    screen.height = VIEW_HEIGHT_PX * scale
+    screenCtx.imageSmoothingEnabled = false
+  }
+  resize()
+  addEventListener('resize', resize)
+
+  return {
+    draw(frame) {
+      drawPitch(ctx, frame.camera)
+      drawPlayers(ctx, frame)
+      drawBall(ctx, frame)
+      drawMinimap(ctx, frame)
+      screenCtx.drawImage(view, 0, 0, screen.width, screen.height)
+    },
+    dispose() {
+      removeEventListener('resize', resize)
+      screen.remove()
+    },
+  }
+}
+
+function context(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
+  const ctx = canvas.getContext('2d')
+  if (ctx === null) throw new Error('canvasRenderer: this browser gives no 2D canvas context')
+  ctx.imageSmoothingEnabled = false
+  return ctx
+}
+
+/** Pitch metres to view pixels. Up the screen is +y. */
+const toScreen = (camera: Camera, x: number, y: number): [number, number] => [
+  Math.round((x - camera.x) * PIXELS_PER_METRE + VIEW_WIDTH_PX / 2),
+  Math.round(VIEW_HEIGHT_PX / 2 - (y - camera.y) * PIXELS_PER_METRE),
+]
+
+function drawPitch(ctx: CanvasRenderingContext2D, camera: Camera): void {
+  ctx.fillStyle = GRASS[0] as string
+  ctx.fillRect(0, 0, VIEW_WIDTH_PX, VIEW_HEIGHT_PX)
+  const L = PITCH_HALF_LENGTH_M
+  const W = PITCH_HALF_WIDTH_M
+  for (let y = -L - 2 * STRIPE_M, i = 0; y < L + 2 * STRIPE_M; y += STRIPE_M, i++) {
+    if (i % 2 === 0) continue
+    const [, top] = toScreen(camera, 0, y + STRIPE_M)
+    const [, bottom] = toScreen(camera, 0, y)
+    ctx.fillStyle = GRASS[1] as string
+    ctx.fillRect(0, top, VIEW_WIDTH_PX, bottom - top)
+  }
+
+  ctx.strokeStyle = LINE
+  ctx.lineWidth = 1
+  const rect = (x0: number, y0: number, x1: number, y1: number) => {
+    const [ax, ay] = toScreen(camera, x0, y1)
+    const [bx, by] = toScreen(camera, x1, y0)
+    ctx.strokeRect(ax + 0.5, ay + 0.5, bx - ax, by - ay)
+  }
+  rect(-W, -L, W, L)
+  const [hx0, hy] = toScreen(camera, -W, 0)
+  const [hx1] = toScreen(camera, W, 0)
+  ctx.beginPath()
+  ctx.moveTo(hx0, hy + 0.5)
+  ctx.lineTo(hx1, hy + 0.5)
+  ctx.stroke()
+  const [cx, cy] = toScreen(camera, 0, 0)
+  ctx.beginPath()
+  ctx.arc(cx + 0.5, cy + 0.5, CENTRE_CIRCLE_R * PIXELS_PER_METRE, 0, 2 * Math.PI)
+  ctx.stroke()
+
+  for (const end of [-1, 1]) {
+    const line = end * L
+    const inward = -end
+    rect(
+      -PENALTY_AREA.halfWidth,
+      Math.min(line, line + inward * PENALTY_AREA.depth),
+      PENALTY_AREA.halfWidth,
+      Math.max(line, line + inward * PENALTY_AREA.depth),
+    )
+    rect(
+      -GOAL_AREA.halfWidth,
+      Math.min(line, line + inward * GOAL_AREA.depth),
+      GOAL_AREA.halfWidth,
+      Math.max(line, line + inward * GOAL_AREA.depth),
+    )
+    rect(
+      -GOAL.halfWidth,
+      Math.min(line, line + end * GOAL.depth),
+      GOAL.halfWidth,
+      Math.max(line, line + end * GOAL.depth),
+    )
+    const [sx, sy] = toScreen(camera, 0, line + inward * PENALTY_SPOT)
+    ctx.fillStyle = LINE
+    ctx.fillRect(sx, sy, 1, 1)
+  }
+}
+
+const lerp = (a: number, b: number, t: number): number => a + (b - a) * t
+
+function drawPlayers(ctx: CanvasRenderingContext2D, frame: Frame): void {
+  const { state, previous, alpha, camera, sheet } = frame
+  state.players.forEach((p, i) => {
+    const kit = (p.side === 'home' ? sheet.home : sheet.away).kit
+    const x = lerp(previous.x[i] ?? p.x, p.x, alpha)
+    const y = lerp(previous.y[i] ?? p.y, p.y, alpha)
+    const [sx, sy] = toScreen(camera, x, y)
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.3)'
+    ctx.fillRect(sx - 2, sy, 5, 1)
+    ctx.fillStyle = kit.shorts
+    ctx.fillRect(sx - 2, sy - 2, 4, 2)
+    ctx.fillStyle = kit.shirt
+    ctx.fillRect(sx - 2, sy - 6, 4, 4)
+    ctx.fillStyle = SKIN
+    ctx.fillRect(sx - 1, sy - 8, 2, 2)
+    if (i === frame.controlled) {
+      ctx.fillStyle = MARKER
+      ctx.fillRect(sx - 2, sy - 11, 4, 1)
+      ctx.fillRect(sx - 1, sy - 10, 2, 1)
+    }
+  })
+}
+
+function drawBall(ctx: CanvasRenderingContext2D, frame: Frame): void {
+  const { ball } = frame.state
+  const last = frame.previous.x.length - 1
+  const x = lerp(frame.previous.x[last] ?? ball.x, ball.x, frame.alpha)
+  const y = lerp(frame.previous.y[last] ?? ball.y, ball.y, frame.alpha)
+  const [sx, sy] = toScreen(frame.camera, x, y)
+  const lift = Math.round(ball.z * PIXELS_PER_METRE)
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.35)'
+  ctx.fillRect(sx - 1, sy, 2, 1)
+  ctx.fillStyle = '#ffffff'
+  ctx.fillRect(sx - 1, sy - 2 - lift, 2, 2)
+}
+
+function drawMinimap(ctx: CanvasRenderingContext2D, frame: Frame): void {
+  const w = Math.round(PITCH_HALF_WIDTH_M * 2 * MINIMAP_PX_PER_M)
+  const h = Math.round(PITCH_HALF_LENGTH_M * 2 * MINIMAP_PX_PER_M)
+  const left = VIEW_WIDTH_PX - w - 4
+  const top = VIEW_HEIGHT_PX - h - 4
+  const at = (x: number, y: number): [number, number] => [
+    Math.round(left + w / 2 + x * MINIMAP_PX_PER_M),
+    Math.round(top + h / 2 - y * MINIMAP_PX_PER_M),
+  ]
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.45)'
+  ctx.fillRect(left, top, w, h)
+  ctx.strokeStyle = 'rgba(232, 245, 233, 0.6)'
+  ctx.strokeRect(left + 0.5, top + 0.5, w - 1, h - 1)
+  for (const p of frame.state.players) {
+    const [x, y] = at(p.x, p.y)
+    ctx.fillStyle = (p.side === 'home' ? frame.sheet.home : frame.sheet.away).kit.shirt
+    ctx.fillRect(x, y, 1, 1)
+  }
+  const [bx, by] = at(frame.state.ball.x, frame.state.ball.y)
+  ctx.fillStyle = '#ffffff'
+  ctx.fillRect(bx, by, 1, 1)
+}
