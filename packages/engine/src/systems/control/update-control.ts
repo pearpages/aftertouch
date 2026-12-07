@@ -9,7 +9,10 @@ import { SWITCH_HOLD_TICKS, SWITCH_MARGIN_M } from '../../model/tuning/ai.ts'
  * does not flicker; while the side has the ball, control stays put until a team-mate receives
  * it. A switch command moves it to the next one nearest the ball, and control stays there for
  * a second; when attacking too (#55), but never off the player with the ball at their feet. When the human's
- * side has a restart, the human takes it (a goal kick is the keeper's, so the AI's). A player
+ * side has a restart, the human takes it, a goal kick with the keeper. The keeper is the
+ * human's too once they win the ball (#59), to play it out like anyone, and the AI's again
+ * the moment the other side has it (a save at a penalty stays the AI's: the keeper is not the
+ * taker). A player
  * sent off hands control to the team-mate nearest the ball. A match with no human changes
  * nothing.
  */
@@ -24,23 +27,24 @@ export function updateControl(state: MatchState): void {
     control.player = nearestTo(state, control.side, ball.x, ball.y, -1, false)
     control.heldTicks = 0
   }
-  // The human's side has a restart: they take it, unless the taker is the keeper.
+  // The human's side has a restart: they take it, a goal kick with the keeper (#59).
   const taker = state.players[restart.taker]
-  if (
-    restart.waiting &&
-    taker !== undefined &&
-    taker.side === control.side &&
-    taker.position !== 'GK'
-  ) {
+  if (restart.waiting && taker !== undefined && taker.side === control.side) {
     control.player = restart.taker
     control.heldTicks = 0
     return
   }
   const toucher = state.players[ball.lastTouch]
   const ours = toucher !== undefined && toucher.side === control.side
-  // The keeper is always the AI's: a save of theirs keeps control where it was.
-  const receivedBy = ours && toucher.position !== 'GK' ? ball.lastTouch : -1
+  // A team-mate's touch takes control, the keeper's too (#59).
+  const receivedBy = ours ? ball.lastTouch : -1
   if (!ours) control.received = -1
+  if (!ours && state.players[control.player]?.position === 'GK') {
+    // The side lost the ball: the keeper goes back to the AI, to guard the goal (#59).
+    const outfield = nearestTo(state, control.side, ball.x, ball.y, -1, false)
+    if (outfield !== -1) control.player = outfield
+    control.heldTicks = 0
+  }
   // A switch, defending or attacking (#55); never off the player with the ball at their feet.
   if (requested && !(ours && hasBall(state, control.player))) {
     const next = nearestTo(state, control.side, ball.x, ball.y, control.player, false)

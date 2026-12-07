@@ -95,13 +95,12 @@ There are no ports or adapters inside the engine: it has no outside world.
   A pass picks the team-mate within 45° whose distance best fits the power (8–45 m), paced to
   reach them, lofted from 0.75, straying by the `passing` error.
   A sprint runs 25% over top speed while energy lasts (4–8 s by `stamina`); it refills
-  otherwise. Running onto the ball pushes it ahead by the player's dribble push; standing traps it. The
-  last player to touch it is on the ball, for the scorer. Posts and bar bounce it; the net
+  otherwise. Running onto the ball pushes it ahead; standing traps it. Posts and bar bounce it; the net
   absorbs it.
 - **Restarts.** The referee sets the ball down and teleports the taker beside it, opponents
   9.15 m away (2 m at a throw-in). At the kickoff the taker faces a partner, so an unaimed
   kick is a pass. Until the kick only the taker plays the ball, turning on the spot: the human
-  aims with I J K L (a goal kick is the AI keeper's); the AI kicks after 0.75 s. A throw-in
+  aims with I J K L (a goal kick with the keeper); the AI kicks after 0.75 s. A throw-in
   is a softer, lofted throw; a free kick within 30 m of goal faces a wall of three.
 - **Tackles**, only with an opponent within 4 m: running, a slide (then down); standing, a
   poke. Within 1.5 m of the carrier a defender locks on (shadowing them when idle) and may
@@ -124,7 +123,8 @@ There are no ports or adapters inside the engine: it has no outside world.
 - **The state is mutated inside `step`, but stays plain data**, so it can be cloned and hashed.
 - **AI v0**: the player nearest the ball chases it, sprinting from 5 m (on the human's side, the human), steals
   when locked, else tackles a carrier within 2 m (once booked, only standing), dribbles and shoots from 25 m; the others hold their kickoff spot, shifted with the ball but no deeper than the goal area; the
-  keeper keeps the line and meets shots. The tactic comes with #19.
+  keeper keeps the line and meets shots; with the ball, passes to the nearest team-mate 8–45 m
+  off and 8 m clear, else clears long. The tactic comes with #19.
 - **The event log is the source of truth** for the report, the sound and the score on screen.
 - **Floats, kept deterministic** ([ADR-0007](docs/adr/0007-deterministic-floats.md),
   [ADR-0011](docs/adr/0011-exact-math-helpers.md)): `+ − × ÷` and the exact `Math` helpers
@@ -141,8 +141,7 @@ There are no ports or adapters inside the engine: it has no outside world.
   scale, canvas renderer), `ports.ts` (the interfaces) and `index.ts` (`startMatch`).
 - **Pixels:** everything is drawn on a 384 × 216 canvas at 5 px per metre (a 76.8 × 43.2 m
   view), then copied onto the visible canvas at the largest whole-number scale that fits,
-  smoothing off. Placeholder shapes in kit colours until the pixel art (#31). The camera
-  follows the ball; the score on screen is counted from the event log, beside the match minute
+  smoothing off. The camera follows the ball; the score on screen is counted from the event log, beside the match minute
   (HT and FT, with a banner).
 - **Input → commands per tick**, for the player the engine says the human controls. I J K
   L send a move when they change or control moves; S sends a switch; F a kick and D a pass
@@ -196,7 +195,8 @@ flowchart LR
 
 Rules in the first release: throw-ins, corners, goal kicks, fouls and free kicks, yellow and
 red cards, penalties and up to five subs. Offside comes later. The controlled player switches
-to the one nearest the ball or the team-mate who receives it; S switches by hand.
+to the one nearest the ball or the team-mate who receives it, the keeper too until the other
+side wins it; S switches by hand.
 
 ## Build, test, deploy
 
