@@ -19,7 +19,8 @@ export interface MatchLoop {
   readonly controlled: number
   /**
    * Commands sent so far: a move each time the arrows change or control passes to another
-   * player, a kick each time shoot is let go, a switch each time the switch key goes down.
+   * player, a kick each time shoot is let go, a pass each time pass is let go, a switch each
+   * time the switch key goes down.
    */
   readonly commandsSent: number
   start(): void
@@ -28,14 +29,18 @@ export interface MatchLoop {
 
 const NONE: readonly Command[] = []
 const BODIES = 23 // 22 players and the ball
-/** Ticks shoot must be held for a full-power kick (0.5 s); a one-tick tap is power 0. */
+/**
+ * Ticks shoot or pass must be held for full power (0.5 s): the hardest shot, or the longest
+ * pass; a one-tick tap is power 0.
+ */
 export const FULL_POWER_TICKS = 30
 
 /**
  * Runs a match from a valid sheet: on each screen frame it steps the engine as many 60 Hz
  * ticks as wall time owes, turning the human's input into commands for the player they
  * control (I J K L to move, shoot held then let go to kick, harder the longer it was held, shoot
- * pressed without the ball to tackle, switch to take the next player when defending), moves the
+ * pressed without the ball to tackle, pass held then let go to pass, further the longer it was
+ * held, switch to take the next player when defending), moves the
  * camera after the ball, and draws once. Pause stops and resumes the match on each press; the
  * engine knows nothing of it, since no tick runs while paused. The engine's AI plays everyone else. At full time it calls `onFullTime` once with the match report, and keeps drawing.
  * The outside world comes in through `deps`, so a test drives it with fakes.
@@ -63,6 +68,9 @@ export function createMatchLoop(
   let shootTicks = 0
   /** Shoot went down without the ball: it was a tackle, so letting go kicks nothing. */
   let shootTackled = false
+  let passTicks = 0
+  /** Pass went down without the ball: it does nothing until let go (stealing is #57). */
+  let passIdle = false
   let commandsSent = 0
   let cancel: (() => void) | null = null
   let reported = false
@@ -105,6 +113,17 @@ export function createMatchLoop(
       const power = Math.min(1, (shootTicks - 1) / FULL_POWER_TICKS)
       commands.push({ type: 'kick', player: controlled, power })
       shootTicks = 0
+    }
+    if (held.pass && passTicks === 0 && !passIdle && !hasBall(state, controlled)) {
+      passIdle = true
+    } else if (held.pass && !passIdle) {
+      passTicks += 1
+    } else if (!held.pass && passIdle) {
+      passIdle = false
+    } else if (!held.pass && passTicks > 0) {
+      const power = Math.min(1, (passTicks - 1) / FULL_POWER_TICKS)
+      commands.push({ type: 'pass', player: controlled, power })
+      passTicks = 0
     }
     if (held.switch && !switchHeld) commands.push({ type: 'switch' })
     switchHeld = held.switch

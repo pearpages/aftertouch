@@ -352,3 +352,99 @@ describe('a penalty kick (#17)', () => {
     expect(state.ball.y).toBeLessThan(-PITCH_HALF_LENGTH_M)
   })
 })
+
+describe('a pass (#54)', () => {
+  /**
+   * Slot 0 on the centre spot facing up the pitch, asking to pass with `power`; a perfect
+   * passer unless the test says otherwise.
+   */
+  const passer = (state: MatchState, power: number) => {
+    Object.assign(state.ball, { x: 0, y: 0 })
+    const p = kicker(state, 256, power)
+    p.kickIsPass = true
+    Object.assign(p, { params: { ...p.params, passErrorAngle: 0 } })
+    return p
+  }
+  const place = (state: MatchState, slot: number, x: number, y: number) =>
+    Object.assign(state.players[slot]!, { x, y })
+  /** The first player after the passer to touch the ball, within `ticks`. */
+  const reached = (state: MatchState, ticks = 300) => {
+    if (state.ball.lastTouch === -1) run(state, 1)
+    for (let t = 0; t < ticks && state.ball.lastTouch === 0; t++) run(state, 1)
+    return state.ball.lastTouch
+  }
+
+  it('goes to the team-mate in front whose distance matches the hold', () => {
+    const near = emptyPitch()
+    passer(near, 0)
+    place(near, 5, 1, 9)
+    place(near, 6, -2, 30)
+    expect(reached(near)).toBe(5)
+    const far = emptyPitch()
+    passer(far, 0.55)
+    place(far, 5, 1, 9)
+    place(far, 6, -2, 30)
+    expect(reached(far)).toBe(6)
+  })
+
+  it('reaches a team-mate off to one side, within 45° of the facing', () => {
+    const state = emptyPitch()
+    passer(state, 0.2)
+    place(state, 5, 10, 12)
+    expect(reached(state)).toBe(5)
+  })
+
+  it('ignores opponents and team-mates behind, and then goes the way the player faces', () => {
+    const state = emptyPitch()
+    passer(state, 0.2)
+    place(state, 5, 0, -10) // a team-mate behind
+    place(state, 15, 12, 4) // an opponent, out of the way
+    run(state, 1)
+    expect(state.ball.vx).toBeCloseTo(0, 1)
+    expect(state.ball.vy).toBeGreaterThan(0)
+  })
+
+  it('rolls along the ground when short, and is lofted from 0.75 up', () => {
+    const ground = emptyPitch()
+    passer(ground, 0.5)
+    run(ground, 1)
+    expect(ground.ball.vz).toBe(0)
+    const lofted = emptyPitch()
+    passer(lofted, 0.8)
+    place(lofted, 6, 0, 40)
+    let top = 0
+    for (let t = 0; t < 60; t++) {
+      run(lofted, 1)
+      top = Math.max(top, lofted.ball.z)
+    }
+    expect(top).toBeGreaterThan(3)
+    expect(reached(lofted)).toBe(6)
+  })
+
+  it('is not a shot, even toward goal', () => {
+    const state = emptyPitch()
+    Object.assign(state.ball, { x: 0, y: PITCH_HALF_LENGTH_M - 15 })
+    const p = kicker(state, 256, 0.3)
+    p.kickIsPass = true
+    run(state, 1)
+    expect(state.events.some((e) => e.type === 'shot')).toBe(false)
+  })
+
+  it('strays by up to the pass error, less for a better passer, from the seeded PRNG', () => {
+    const spread = (passing: number) => {
+      let widest = 0
+      for (let seed = 1; seed <= 40; seed++) {
+        const state = createMatch(aSheet({ seed }))
+        state.players.forEach((p, i) => Object.assign(p, { x: -36, y: -50 + i * 4 }))
+        const p = passer(state, 0.3)
+        Object.assign(p, { params: { ...p.params, passErrorAngle: (passing * 1024) / 360 } })
+        run(state, 1)
+        widest = Math.max(widest, Math.abs(angleOf(state.ball.vx, state.ball.vy) - 256))
+      }
+      return widest
+    }
+    expect(spread(1)).toBeLessThanOrEqual(3)
+    expect(spread(6)).toBeGreaterThan(spread(1))
+    expect(spread(6)).toBeLessThanOrEqual(18)
+  })
+})

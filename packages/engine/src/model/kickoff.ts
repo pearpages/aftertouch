@@ -29,6 +29,7 @@ export function kickOff(state: MatchState): void {
     p.vy = 0
     p.facing = defendedEnd(p.side, state.clock.half) === -1 ? 256 : 768
     p.kickPower = -1
+    p.kickIsPass = false
   }
   const { ball, restart } = state
   ball.x = 0

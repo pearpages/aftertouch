@@ -81,6 +81,21 @@ describe('step', () => {
     expect(() => step(state, [kick(9, Number.NaN)])).toThrow(/kick power must be a number/)
   })
 
+  it('passes to a team-mate on a pass command, and refuses a pass whose power is not a number (#54)', () => {
+    const state = createMatch(aSheet())
+    state.players.forEach((p, i) => Object.assign(p, { x: -36, y: -50 + i * 4 }))
+    Object.assign(state.players[9]!, { x: 0, y: -0.5, facing: 256 })
+    Object.assign(state.players[7]!, { x: 7, y: 10 })
+    Object.assign(state.ball, { x: 0, y: 0 })
+    step(state, [{ type: 'pass', player: 9, power: 0.1 }])
+    // Toward the team-mate up and to the right, not straight up the way the passer faces.
+    expect(state.ball.vx).toBeGreaterThan(0.5 * state.ball.vy)
+    expect(state.events.some((e) => e.type === 'shot')).toBe(false)
+    expect(() => step(state, [{ type: 'pass', player: 9, power: Number.NaN }])).toThrow(
+      /pass power must be a number/,
+    )
+  })
+
   it('scores when a player shoots past the keeper: the goal is in the event log', () => {
     const state = createMatch(aSheet())
     state.players.forEach((p, i) => {

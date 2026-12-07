@@ -196,6 +196,7 @@ function sendOff(p: PlayerBody): void {
   p.vy = 0
   p.intent = null
   p.kickPower = -1
+  p.kickIsPass = false
   p.tackleTicks = 0
   p.sliding = false
   p.downTicks = 0

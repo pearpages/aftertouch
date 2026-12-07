@@ -26,6 +26,17 @@ export type Command =
     }
   | {
       /**
+       * A pass (#54): to the team-mate in front of the player (within 45° of their facing)
+       * whose distance best matches `power`, from 8 m at 0 to 45 m at 1, along the ground and
+       * just fast enough to reach them; from 0.75 up it is a lofted long ball. With nobody in
+       * front it goes the way the player faces. Wasted if the ball is not at their feet.
+       */
+      readonly type: 'pass'
+      readonly player: number
+      readonly power: number
+    }
+  | {
+      /**
        * A tackle: a slide the way the player runs if they are running, a standing tackle if
        * not. It takes the ball, or fouls the player in the way. Ignored while the player is
        * already tackling or down after a slide, and while the ball is dead.

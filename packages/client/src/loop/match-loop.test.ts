@@ -171,6 +171,38 @@ describe('tackling', () => {
   })
 })
 
+describe('passing (#54)', () => {
+  it('passes when pass is let go, further the longer it was held', () => {
+    const passAfterHolding = (ticks: number) => {
+      const { clock, input, loop } = setup()
+      const slot = loop.controlled
+      const p = loop.state.players[slot]!
+      Object.assign(p, { x: 0, y: -0.5, facing: 256 })
+      Object.assign(loop.state.ball, { x: 0, y: 0 })
+      loop.start()
+      input.hold({ pass: true })
+      for (let i = 0; i < ticks; i++) clock.frame(STEP_MS)
+      input.hold({})
+      clock.frame(STEP_MS)
+      expect(loop.commandsSent).toBe(1)
+      return Math.hypot(loop.state.ball.vx, loop.state.ball.vy)
+    }
+    expect(passAfterHolding(1)).toBeGreaterThan(0)
+    expect(passAfterHolding(FULL_POWER_TICKS / 2)).toBeGreaterThan(passAfterHolding(1))
+  })
+
+  it('does nothing when pass is pressed without the ball', () => {
+    const { clock, input, loop } = setup()
+    loop.start()
+    Object.assign(loop.state.ball, { x: 20, y: 20 })
+    input.hold({ pass: true })
+    for (let i = 0; i < 10; i++) clock.frame(STEP_MS)
+    input.hold({})
+    clock.frame(STEP_MS)
+    expect(loop.commandsSent).toBe(0)
+  })
+})
+
 describe('switching player', () => {
   it('sends a switch when the switch key goes down, once per press', () => {
     const { clock, input, loop } = setup()

@@ -120,8 +120,10 @@ export interface PlayerBody {
   facing: BinaryAngle
   /** Where the player is trying to run, or null to stand. Set by move commands. */
   intent: BinaryAngle | null
-  /** The power of a kick asked for this tick, 0–1, or −1 for none. Set by kick commands. */
+  /** The power of a kick asked for this tick, 0–1, or −1 for none. Set by kick and pass commands. */
   kickPower: number
+  /** The kick asked for this tick is a pass to a team-mate (#54). */
+  kickIsPass: boolean
   /** A tackle asked for this tick. Set by tackle commands. */
   tackleAsked: boolean
   /** Ticks left of a tackle under way: it can take the ball, or foul, while > 0. */

@@ -1,4 +1,4 @@
-import { cosOf, sinOf, toAngle } from '../../math/angle.ts'
+import { angleOf, cosOf, sinOf, toAngle, type BinaryAngle } from '../../math/angle.ts'
 import { matchMinute } from '../../model/clock.ts'
 import { defendedEnd } from '../../model/ends.ts'
 import { emit } from '../../model/events.ts'
@@ -32,6 +32,11 @@ import {
   THROW_LIFT_M_PER_TICK,
   THROW_SPEED_M_PER_TICK,
   NET_KEEP,
+  PASS_CONE_ANGLE,
+  PASS_LOFT_FROM,
+  PASS_LOFT_LIFT_M_PER_TICK,
+  PASS_RANGE_M,
+  PASS_ROLL_PAST_M,
   ROLLING_KEEP,
   SHOT_RANGE_M,
   SHOT_WIDE_M,
@@ -58,7 +63,10 @@ export function advanceBall(state: MatchState, aftertouch: AftertouchStrategy): 
   const { ball } = state
   const live = state.restart.inTicks === 0 && state.clock.phase === 'play'
   if (live && ball.untouchableTicks === 0) kick(state)
-  for (let i = 0; i < state.players.length; i++) state.players[i]!.kickPower = -1
+  for (let i = 0; i < state.players.length; i++) {
+    state.players[i]!.kickPower = -1
+    state.players[i]!.kickIsPass = false
+  }
   steer(state, aftertouch)
   fly(ball)
   const diver = diving(state)
@@ -92,29 +100,105 @@ function kick(state: MatchState): void {
     const power = p.kickPower
     ball.lastTouch = i
     ball.untouchableTicks = KICK_CLEAR_TICKS
+    let angle = p.facing
+    let passM = PASS_RANGE_M.min + (PASS_RANGE_M.max - PASS_RANGE_M.min) * power
+    if (p.kickIsPass) {
+      const mate = passTarget(state, i, passM)
+      if (mate !== -1) {
+        const dx = state.players[mate]!.x - p.x
+        const dy = state.players[mate]!.y - p.y
+        angle = angleOf(dx, dy)
+        passM = Math.sqrt(dx * dx + dy * dy)
+      }
+      // It strays by up to the passer's pass error, either side (`passing`).
+      const error = (nextFloat(state.rng) * 2 - 1) * p.params.passErrorAngle
+      angle = toAngle(angle + Math.floor(error + 0.5))
+    }
     if (state.restart.waiting && state.restart.kind === 'throwIn') {
       // A throw, by hand: softer, a little lofted, never steered.
       const speed =
         THROW_SPEED_M_PER_TICK.min +
         (THROW_SPEED_M_PER_TICK.max - THROW_SPEED_M_PER_TICK.min) * power
-      ball.vx = cosOf(p.facing) * speed
-      ball.vy = sinOf(p.facing) * speed
+      ball.vx = cosOf(angle) * speed
+      ball.vy = sinOf(angle) * speed
       ball.vz = THROW_LIFT_M_PER_TICK
       ball.aftertouch.ticksLeft = 0
       return
     }
-    const speed =
-      KICK_SPEED_M_PER_TICK.min + (KICK_SPEED_M_PER_TICK.max - KICK_SPEED_M_PER_TICK.min) * power
-    ball.vx = cosOf(p.facing) * speed
-    ball.vy = sinOf(p.facing) * speed
-    ball.vz = KICK_LIFT_M_PER_TICK * power * power
+    if (p.kickIsPass) pace(ball, angle, power, passM)
+    else {
+      const speed =
+        KICK_SPEED_M_PER_TICK.min + (KICK_SPEED_M_PER_TICK.max - KICK_SPEED_M_PER_TICK.min) * power
+      ball.vx = cosOf(angle) * speed
+      ball.vy = sinOf(angle) * speed
+      ball.vz = KICK_LIFT_M_PER_TICK * power * power
+    }
     ball.aftertouch.by = i
-    ball.aftertouch.angle = p.facing
+    ball.aftertouch.angle = angle
     ball.aftertouch.ticksLeft = AFTERTOUCH_TICKS
-    judgeShot(state, i)
+    if (!p.kickIsPass) judgeShot(state, i)
     if (state.restart.waiting && state.restart.kind === 'penalty') dive(state, p)
     return
   }
+}
+
+/**
+ * Who a pass goes to (#54): the team-mate within 45° of the passer's facing whose distance is
+ * nearest `wantedM`, or −1 when nobody is in front.
+ */
+function passTarget(state: MatchState, passer: number, wantedM: number): number {
+  const p = state.players[passer]!
+  let target = -1
+  let best = Infinity
+  for (let i = 0; i < state.players.length; i++) {
+    const mate = state.players[i]!
+    if (i === passer || mate.side !== p.side || mate.sentOff) continue
+    const dx = mate.x - p.x
+    const dy = mate.y - p.y
+    let off = toAngle(angleOf(dx, dy) - p.facing)
+    if (off > 512) off = 1024 - off
+    if (off > PASS_CONE_ANGLE) continue
+    const miss = Math.abs(Math.sqrt(dx * dx + dy * dy) - wantedM)
+    if (miss >= best) continue
+    best = miss
+    target = i
+  }
+  return target
+}
+
+/**
+ * How far a lofted pass carries per unit of speed. Gravity comes off before each move, so it
+ * lands after 2 × lift / g − 1 ticks; the air keeps AIR_KEEP of its speed each tick, so it
+ * carries speed × Σ k^n over them.
+ */
+const LOFT_CARRY = ((): number => {
+  const flightTicks = Math.floor((2 * PASS_LOFT_LIFT_M_PER_TICK) / GRAVITY_M_PER_TICK2) - 1
+  let carry = 0
+  let keep = 1
+  for (let t = 0; t < flightTicks; t++) {
+    keep *= AIR_KEEP
+    carry += keep
+  }
+  return carry
+})()
+
+/**
+ * Gives a pass just the pace to reach `distanceM`: along the ground, enough to roll a little
+ * past; lofted from `PASS_LOFT_FROM` up, dropping at the team-mate's feet, low enough to take.
+ */
+function pace(ball: Ball, angle: BinaryAngle, power: number, distanceM: number): void {
+  let speed: number
+  if (power >= PASS_LOFT_FROM) {
+    ball.vz = PASS_LOFT_LIFT_M_PER_TICK
+    speed = distanceM / LOFT_CARRY
+  } else {
+    ball.vz = 0
+    // Rolling keeps ROLLING_KEEP of its speed each tick, so it rolls speed × k / (1 − k).
+    speed = ((distanceM + PASS_ROLL_PAST_M) * (1 - ROLLING_KEEP)) / ROLLING_KEEP
+  }
+  speed = Math.min(KICK_SPEED_M_PER_TICK.max, speed)
+  ball.vx = cosOf(angle) * speed
+  ball.vy = sinOf(angle) * speed
 }
 
 /**
