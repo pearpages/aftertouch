@@ -33,7 +33,7 @@ Provisional and linear until #5 tunes them. `a` is the attribute, 1–99.
 | Dive reach: how far from a keeper's body their hands reach the ball, diving or standing (keeping) | 0.7 + 0.7 × (a − 1) / 98 m | 0.7 | 1.14 | 1.4 |
 | Reaction: how long a keeper takes to dive at a shot coming at goal (keeping) | 0.35 − 0.25 × (a − 1) / 98 s | 0.35 | 0.19 | 0.10 |
 | Catch chance: a shot in the hands is caught, not parried (keeping; less for a harder shot) | 0.2 + 0.5 × (a − 1) / 98 | 0.20 | 0.51 | 0.70 |
-| Pass error: the most a pass into space at power 0.75 misses by (passing; a pass to a team-mate is exact, one at full power misses by up to twice it) | 4 − 3.5 × (a − 1) / 98 m | 4.0 | 1.82 | 0.5 |
+| Pass error: half the most a 55 m pass into space misses by (passing; a pass to a team-mate, or into space up to 32.5 m, is exact) | 4 − 3.5 × (a − 1) / 98 m | 4.0 | 1.82 | 0.5 |
 | Steal skill: added to a steal's chance (tackling) | 0.3 × (a − 1) / 98 | 0 | 0.19 | 0.3 |
 | Hold skill: taken off a steal's chance against this carrier (dribbling) | 0.3 × (a − 1) / 98 | 0 | 0.19 | 0.3 |
 | Sprint: how long a full energy bar lasts sprinting (stamina) | 4 + 4 × (a − 1) / 98 s | 4.0 | 6.5 | 8.0 |
@@ -55,11 +55,11 @@ nearest of all when nobody is there, with just the pace to get there: along the 
 `passing`, and takes no aftertouch, so a direction still held does not bend it away.
 
 A pass held past power 0.5 (D held over about 0.25 s) goes into space instead (#70): the way
-the passer faces, through a spot 10 m away at 0.5 rising to 55 m at full power. The harder
-it is, the less precise (#100): it aims at a spot up to `pass error × 2 × into` from there,
-in any direction, rolled on the match's seeded PRNG, where `into` goes from 0 at power 0.5
-to 1 at full power. So a pass just into space is still exact, one at three-quarter power
-misses by up to the pass error, and one at full power by up to twice it.
+the passer faces, through a spot 10 m away at 0.5 rising to 55 m at full power. Up to
+32.5 m (power 0.75) it is exact; beyond, the further, the less precise (#100): it aims at a
+spot up to `pass error × 2 × (d − 32.5) / 22.5` from there, `d` being the spot's distance in
+metres, in any direction, rolled on the match's seeded PRNG. So at 43.75 m it misses by up to
+the pass error, and at 55 m by up to twice it.
 
 A tackle that reaches the ball but not the player is clean, and one that reaches the player but
 not the ball is a foul, whatever the attribute; tackling makes the reach longer, and when the

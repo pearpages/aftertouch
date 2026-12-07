@@ -707,15 +707,17 @@ describe('a pass (#69)', () => {
     }
   })
 
-  it('into space, misses more the harder it is, by up to the pass error at 0.75 and twice it at full (#100)', () => {
-    // The spot it aims at: 10 m up at 0.5, 32.5 m at 0.75, 55 m at full power.
-    expect(Math.max(...misses(0.5, 4, 0, 10))).toBeLessThan(0.05)
-    const threeQuarter = misses(0.75, 4, 0, 32.5)
+  it('into space, is exact up to 32.5 m, then misses more the further, up to twice the pass error at 55 m (#100)', () => {
+    // The spot it aims at: 10 m up at 0.5, 32.5 m at 0.75, 43.75 m at 0.875, 55 m at full power.
+    expect(Math.max(...misses(0.5, 4, 0, 10))).toBeLessThan(ROUNDING_M)
+    expect(Math.max(...misses(0.6, 4, 0, 19))).toBeLessThan(ROUNDING_M)
+    expect(Math.max(...misses(0.75, 4, 0, 32.5))).toBeLessThan(ROUNDING_M)
+    const further = misses(0.875, 4, 0, 43.75)
     const full = misses(1, 4, 0, 55)
-    expect(Math.max(...threeQuarter)).toBeLessThanOrEqual(4 + ROUNDING_M)
+    expect(Math.max(...further)).toBeLessThanOrEqual(4 + ROUNDING_M)
     expect(Math.max(...full)).toBeLessThanOrEqual(8 + ROUNDING_M)
-    expect(mean(full)).toBeGreaterThan(1.5 * mean(threeQuarter))
-    expect(mean(threeQuarter)).toBeGreaterThan(0.5)
+    expect(mean(further)).toBeGreaterThan(0.5)
+    expect(mean(full)).toBeGreaterThan(1.5 * mean(further))
   })
 
   it('into space, misses less for a better passer, from the seeded PRNG', () => {

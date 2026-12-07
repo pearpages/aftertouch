@@ -40,6 +40,7 @@ import {
   PASS_INTO_SPACE_FROM,
   PASS_INTO_SPACE_M,
   PASS_SPACE_ERRORS_AT_FULL,
+  PASS_SPACE_EXACT_UP_TO_M,
   PASS_ARRIVES_M_PER_TICK,
   PASS_LEAVES_MIN_M_PER_TICK,
   ROLLING_BRAKE_M_PER_TICK2,
@@ -131,26 +132,30 @@ function kick(state: MatchState): void {
       const mate = power < PASS_INTO_SPACE_FROM ? passTarget(state, i) : -1
       let aimX: number
       let aimY: number
-      // How far into space, 0 at PASS_INTO_SPACE_FROM to 1 at full power; 0 to a team-mate.
-      let into = 0
+      // How far past the exact range the spot is, 0 up to PASS_SPACE_EXACT_UP_TO_M and 1 at
+      // the longest ball into space; 0 to a team-mate.
+      let beyond = 0
       ball.passTo = mate
       ball.passIntoSpace = mate === -1
       if (mate !== -1) {
         aimX = state.players[mate]!.x
         aimY = state.players[mate]!.y
       } else {
-        into =
+        const into =
           (Math.max(power, PASS_INTO_SPACE_FROM) - PASS_INTO_SPACE_FROM) /
           (1 - PASS_INTO_SPACE_FROM)
         const spaceM =
           PASS_INTO_SPACE_M.min + (PASS_INTO_SPACE_M.max - PASS_INTO_SPACE_M.min) * into
+        beyond =
+          Math.max(0, spaceM - PASS_SPACE_EXACT_UP_TO_M) /
+          (PASS_INTO_SPACE_M.max - PASS_SPACE_EXACT_UP_TO_M)
         aimX = ball.x + cosOf(p.facing) * spaceM
         aimY = ball.y + sinOf(p.facing) * spaceM
       }
-      // To a team-mate it is exact; into space it misses by more the harder it is, up to
-      // PASS_SPACE_ERRORS_AT_FULL pass errors (`passing`) at full power (#100). Both rolls are
-      // made either way, so the PRNG moves on the same for every pass.
-      const missM = nextFloat(state.rng) * p.params.passErrorM * PASS_SPACE_ERRORS_AT_FULL * into
+      // To a team-mate, or into space up to PASS_SPACE_EXACT_UP_TO_M, it is exact; further, it
+      // misses by more, up to PASS_SPACE_ERRORS_AT_FULL pass errors (`passing`) at the longest
+      // (#100). Both rolls are made either way, so the PRNG moves on the same for every pass.
+      const missM = nextFloat(state.rng) * p.params.passErrorM * PASS_SPACE_ERRORS_AT_FULL * beyond
       const missAngle = Math.floor(nextFloat(state.rng) * ANGLES)
       const dx = aimX + cosOf(missAngle) * missM - ball.x
       const dy = aimY + sinOf(missAngle) * missM - ball.y
