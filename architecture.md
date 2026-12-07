@@ -133,7 +133,7 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   renderer interpolates between the last two states. At most 5 steps a frame.
 - **Folders:** `loop/` (fixed step, match), `input/` (keyboard, I J K L to binary
   angles), `camera/` (view size, lagged follow clamped to the pitch), `render/` (integer
-  scale, sprites, ball, moments, canvas renderer), `ports.ts` (interfaces) and `index.ts` (`startMatch`).
+  scale, sprites, ball, moments, depth, canvas renderer), `ports.ts` (interfaces), `index.ts` (`startMatch`).
 - **Pixels:** a 384 × 216 canvas at 5 px per metre, integer-scaled, smoothing off.
   Players: 13 × 22 px, self-outlined, cached per kit; eight directions, a
   bobbing distance-paced run, kicks, celebrations, throw-ins, back numbers; looks by id.

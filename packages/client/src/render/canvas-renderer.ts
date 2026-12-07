@@ -9,6 +9,7 @@ import { PIXELS_PER_METRE, VIEW_HEIGHT_PX, VIEW_WIDTH_PX } from '../camera/camer
 import type { Camera, Frame, Renderer } from '../ports.ts'
 import { integerScale } from './scale.ts'
 import { BALL_FRAMES, BALL_SIZE_PX, ballFrameOf, ballShadowOf, paintBallFrames } from './ball.ts'
+import { BALL, drawOrder } from './depth.ts'
 import { kickWatch, scoredAgoTicks } from './moments.ts'
 import {
   ATLAS,
@@ -76,8 +77,7 @@ export function canvasRenderer(host: HTMLElement): Renderer & { dispose(): void 
   return {
     draw(frame) {
       drawPitch(ctx, frame.camera)
-      drawPlayers(ctx, frame, players)
-      drawBall(ctx, frame, ballSprite)
+      drawBodies(ctx, frame, players, ballSprite)
       drawMinimap(ctx, frame)
       drawScore(ctx, frame)
       screenCtx.drawImage(view, 0, 0, screen.width, screen.height)
@@ -220,10 +220,12 @@ function drawShadow(ctx: CanvasRenderingContext2D, sx: number, sy: number, lying
   ctx.fillRect(sx - half + 3, sy + 1, half * 2 - 3, 1)
 }
 
-function drawPlayers(
+/** The players and the ball, each in its place in depth. */
+function drawBodies(
   ctx: CanvasRenderingContext2D,
   frame: Frame,
   art: ReturnType<typeof playerArt>,
+  ballSprite: ReturnType<typeof ballArt>,
 ): void {
   const { state, previous, alpha, camera, sheet } = frame
   const { restart } = state
@@ -234,10 +236,17 @@ function drawPlayers(
     home: scoredAgoTicks(state.events, 'home', state.tick, CELEBRATE_TICKS),
     away: scoredAgoTicks(state.events, 'away', state.tick, CELEBRATE_TICKS),
   }
-  // Nearest the bottom of the screen drawn last, so they stand in front.
-  const order = state.players.map((_, i) => i)
-  order.sort((a, b) => (state.players[b]?.y ?? 0) - (state.players[a]?.y ?? 0))
+  // Nearest the bottom of the screen drawn last, so they stand in front; the ball among them.
+  const order = drawOrder(
+    state.players.map((p) => p.y),
+    state.ball.y,
+    state.ball.hands,
+  )
   for (const i of order) {
+    if (i === BALL) {
+      drawBall(ctx, frame, ballSprite)
+      continue
+    }
     const p = state.players[i]!
     // Sent off: gone from the pitch. Set aside by a scenario (#85): greyed beside it.
     if (p.outOfPlay && !p.setAside) continue
