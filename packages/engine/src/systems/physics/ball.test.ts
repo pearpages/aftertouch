@@ -398,7 +398,7 @@ describe('a penalty kick (#17)', () => {
   })
 })
 
-describe('a pass (#54)', () => {
+describe('a pass (#69)', () => {
   /**
    * Slot 0 on the centre spot facing up the pitch, asking to pass with `power`; a perfect
    * passer unless the test says otherwise.
@@ -407,7 +407,7 @@ describe('a pass (#54)', () => {
     Object.assign(state.ball, { x: 0, y: 0 })
     const p = kicker(state, 256, power)
     p.kickIsPass = true
-    Object.assign(p, { params: { ...p.params, passErrorAngle: 0 } })
+    Object.assign(p, { params: { ...p.params, passErrorM: 0 } })
     return p
   }
   const place = (state: MatchState, slot: number, x: number, y: number) =>
@@ -419,17 +419,22 @@ describe('a pass (#54)', () => {
     return state.ball.lastTouch
   }
 
-  it('goes to the team-mate in front whose distance matches the hold', () => {
-    const near = emptyPitch()
-    passer(near, 0)
-    place(near, 5, 1, 9)
-    place(near, 6, -2, 30)
-    expect(reached(near)).toBe(5)
-    const far = emptyPitch()
-    passer(far, 0.55)
-    place(far, 5, 1, 9)
-    place(far, 6, -2, 30)
-    expect(reached(far)).toBe(6)
+  it('goes to the nearest team-mate within 45° of the facing, however long D was held', () => {
+    for (const power of [0, 0.55, 1]) {
+      const state = emptyPitch()
+      passer(state, power)
+      place(state, 5, 1, 9)
+      place(state, 6, -2, 30)
+      expect(reached(state)).toBe(5)
+    }
+  })
+
+  it('goes to the nearest one even when they are right beside the passer', () => {
+    const state = emptyPitch()
+    passer(state, 0)
+    place(state, 5, 0.5, 2.5)
+    place(state, 6, 0, 10)
+    expect(reached(state)).toBe(5)
   })
 
   it('reaches a team-mate off to one side, within 45° of the facing', () => {
@@ -439,23 +444,26 @@ describe('a pass (#54)', () => {
     expect(reached(state)).toBe(5)
   })
 
-  it('ignores opponents and team-mates behind, and then goes the way the player faces', () => {
+  it('goes to the nearest team-mate of all when nobody is in front, ignoring opponents', () => {
     const state = emptyPitch()
     passer(state, 0.2)
-    place(state, 5, 0, -10) // a team-mate behind
-    place(state, 15, 12, 4) // an opponent, out of the way
+    place(state, 5, 0, -10) // behind
+    place(state, 6, 25, 2) // off to the side, further
+    place(state, 15, 1, 5) // an opponent in front
     run(state, 1)
-    expect(state.ball.vx).toBeCloseTo(0, 1)
-    expect(state.ball.vy).toBeGreaterThan(0)
+    expect(state.ball.vy).toBeLessThan(0)
+    expect(state.ball.vx).toBeCloseTo(0, 6)
   })
 
-  it('rolls along the ground when short, and is lofted from 0.75 up', () => {
+  it('rolls along the ground up to 25 m, and is lofted to a team-mate further off', () => {
     const ground = emptyPitch()
-    passer(ground, 0.5)
+    passer(ground, 0)
+    place(ground, 5, 0, 24)
     run(ground, 1)
     expect(ground.ball.vz).toBe(0)
+    expect(reached(ground)).toBe(5)
     const lofted = emptyPitch()
-    passer(lofted, 0.8)
+    passer(lofted, 0)
     place(lofted, 6, 0, 40)
     let top = 0
     for (let t = 0; t < 60; t++) {
@@ -475,21 +483,32 @@ describe('a pass (#54)', () => {
     expect(state.events.some((e) => e.type === 'shot')).toBe(false)
   })
 
-  it('strays by up to the pass error, less for a better passer, from the seeded PRNG', () => {
-    const spread = (passing: number) => {
-      let widest = 0
+  it("arrives within the pass error of the team-mate's feet, nearer for a better passer, from the seeded PRNG", () => {
+    /** How near the ball passes the spot where the team-mate stood, over 40 seeds. */
+    const misses = (errorM: number) => {
+      const out: number[] = []
       for (let seed = 1; seed <= 40; seed++) {
         const state = createMatch(aSheet({ seed }))
         state.players.forEach((p, i) => Object.assign(p, { x: -36, y: -50 + i * 4 }))
-        const p = passer(state, 0.3)
-        Object.assign(p, { params: { ...p.params, passErrorAngle: (passing * 1024) / 360 } })
+        const p = passer(state, 0)
+        Object.assign(p, { params: { ...p.params, passErrorM: errorM } })
+        place(state, 5, 0, 15)
         run(state, 1)
-        widest = Math.max(widest, Math.abs(angleOf(state.ball.vx, state.ball.vy) - 256))
+        place(state, 5, -36, -30) // out of the way, so nobody controls it
+        let nearest = Infinity
+        for (let t = 0; t < 240; t++) {
+          run(state, 1)
+          nearest = Math.min(nearest, Math.hypot(state.ball.x, state.ball.y - 15))
+        }
+        out.push(nearest)
       }
-      return widest
+      return out
     }
-    expect(spread(1)).toBeLessThanOrEqual(3)
-    expect(spread(6)).toBeGreaterThan(spread(1))
-    expect(spread(6)).toBeLessThanOrEqual(18)
+    const good = misses(0.5)
+    const poor = misses(4)
+    expect(Math.max(...good)).toBeLessThanOrEqual(0.5 + 1e-6)
+    expect(Math.max(...poor)).toBeLessThanOrEqual(4 + 1e-6)
+    const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length
+    expect(mean(poor)).toBeGreaterThan(4 * mean(good))
   })
 })

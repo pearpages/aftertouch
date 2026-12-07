@@ -55,3 +55,13 @@ describe('toParams: tackling (docs/attribute-mapping.md, provisional linear curv
     expect(withTackling(99).cleanTackleChance).toBeCloseTo(0.9, 10)
   })
 })
+
+const withPassing = (passing: number) =>
+  toParams(aPlayer({ attributes: { ...aPlayer().attributes, passing } }))
+
+describe('toParams: passing (docs/attribute-mapping.md, provisional linear curve)', () => {
+  it('lands a pass up to 4 m from the team-mate at passing 1 and 0.5 m at 99 (#69)', () => {
+    expect(withPassing(1).passErrorM).toBeCloseTo(4, 10)
+    expect(withPassing(99).passErrorM).toBeCloseTo(0.5, 10)
+  })
+})

@@ -1,4 +1,4 @@
-import { angleOf, cosOf, sinOf, toAngle, type BinaryAngle } from '../../math/angle.ts'
+import { ANGLES, angleOf, cosOf, sinOf, toAngle, type BinaryAngle } from '../../math/angle.ts'
 import { matchMinute } from '../../model/clock.ts'
 import { defendedEnd } from '../../model/ends.ts'
 import { emit } from '../../model/events.ts'
@@ -36,7 +36,7 @@ import {
   THROW_SPEED_M_PER_TICK,
   NET_KEEP,
   PASS_CONE_ANGLE,
-  PASS_LOFT_FROM,
+  PASS_LOFT_FROM_M,
   PASS_LOFT_LIFT_M_PER_TICK,
   PASS_RANGE_M,
   PASS_ROLL_PAST_M,
@@ -107,16 +107,16 @@ function kick(state: MatchState): void {
     let angle = p.facing
     let passM = PASS_RANGE_M.min + (PASS_RANGE_M.max - PASS_RANGE_M.min) * power
     if (p.kickIsPass) {
-      const mate = passTarget(state, i, passM)
+      const mate = passTarget(state, i)
       if (mate !== -1) {
-        const dx = state.players[mate]!.x - p.x
-        const dy = state.players[mate]!.y - p.y
+        // It aims at a spot up to the passer's pass error from the team-mate's feet (`passing`).
+        const missM = nextFloat(state.rng) * p.params.passErrorM
+        const missAngle = Math.floor(nextFloat(state.rng) * ANGLES)
+        const dx = state.players[mate]!.x + cosOf(missAngle) * missM - ball.x
+        const dy = state.players[mate]!.y + sinOf(missAngle) * missM - ball.y
         angle = angleOf(dx, dy)
         passM = Math.sqrt(dx * dx + dy * dy)
       }
-      // It strays by up to the passer's pass error, either side (`passing`).
-      const error = (nextFloat(state.rng) * 2 - 1) * p.params.passErrorAngle
-      angle = toAngle(angle + Math.floor(error + 0.5))
     }
     if (state.restart.waiting && state.restart.kind === 'throwIn') {
       // A throw, by hand: softer, a little lofted, never steered.
@@ -129,7 +129,7 @@ function kick(state: MatchState): void {
       ball.aftertouch.ticksLeft = 0
       return
     }
-    if (p.kickIsPass) pace(ball, angle, power, passM)
+    if (p.kickIsPass) pace(ball, angle, passM)
     else {
       const speed =
         KICK_SPEED_M_PER_TICK.min + (KICK_SPEED_M_PER_TICK.max - KICK_SPEED_M_PER_TICK.min) * power
@@ -147,27 +147,33 @@ function kick(state: MatchState): void {
 }
 
 /**
- * Who a pass goes to (#54): the team-mate within 45° of the passer's facing whose distance is
- * nearest `wantedM`, or −1 when nobody is in front.
+ * Who a pass goes to (#69): the nearest team-mate within 45° of the passer's facing, else the
+ * nearest of all; −1 with no team-mate on the pitch.
  */
-function passTarget(state: MatchState, passer: number, wantedM: number): number {
+function passTarget(state: MatchState, passer: number): number {
   const p = state.players[passer]!
-  let target = -1
-  let best = Infinity
+  let inFront = -1
+  let inFrontD2 = Infinity
+  let any = -1
+  let anyD2 = Infinity
   for (let i = 0; i < state.players.length; i++) {
     const mate = state.players[i]!
     if (i === passer || mate.side !== p.side || mate.sentOff) continue
     const dx = mate.x - p.x
     const dy = mate.y - p.y
+    const d2 = dx * dx + dy * dy
+    if (d2 < anyD2) {
+      any = i
+      anyD2 = d2
+    }
     let off = toAngle(angleOf(dx, dy) - p.facing)
     if (off > 512) off = 1024 - off
-    if (off > PASS_CONE_ANGLE) continue
-    const miss = Math.abs(Math.sqrt(dx * dx + dy * dy) - wantedM)
-    if (miss >= best) continue
-    best = miss
-    target = i
+    if (off <= PASS_CONE_ANGLE && d2 < inFrontD2) {
+      inFront = i
+      inFrontD2 = d2
+    }
   }
-  return target
+  return inFront !== -1 ? inFront : any
 }
 
 /**
@@ -188,11 +194,11 @@ const LOFT_CARRY = ((): number => {
 
 /**
  * Gives a pass just the pace to reach `distanceM`: along the ground, enough to roll a little
- * past; lofted from `PASS_LOFT_FROM` up, dropping at the team-mate's feet, low enough to take.
+ * past; lofted beyond `PASS_LOFT_FROM_M`, dropping at the team-mate's feet, low enough to take.
  */
-function pace(ball: Ball, angle: BinaryAngle, power: number, distanceM: number): void {
+function pace(ball: Ball, angle: BinaryAngle, distanceM: number): void {
   let speed: number
-  if (power >= PASS_LOFT_FROM) {
+  if (distanceM > PASS_LOFT_FROM_M) {
     ball.vz = PASS_LOFT_LIFT_M_PER_TICK
     speed = distanceM / LOFT_CARRY
   } else {

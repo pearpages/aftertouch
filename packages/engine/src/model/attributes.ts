@@ -19,8 +19,8 @@ export interface PlayerParams {
   readonly cleanTackleChance: number
   /** How far from a diving keeper's body the ball is parried, in metres. */
   readonly diveReachM: number
-  /** The most a pass strays from its team-mate, either side, in binary angle units. */
-  readonly passErrorAngle: number
+  /** The most a pass lands from its team-mate's feet (#69), in metres. */
+  readonly passErrorM: number
   /** Added to the chance of a steal this player tries, 0–0.3 (`stealChance`). */
   readonly stealSkill: number
   /** Taken off the chance of a steal tried against this player, 0–0.3 (`stealChance`). */
@@ -46,14 +46,12 @@ const CLEAN_TACKLE_CHANCE = { at1: 0.5, at99: 0.9 }
 /** Dive reach: 0.7 m at keeping 1 to 1.4 m at keeping 99. */
 const DIVE_REACH_M = { at1: 0.7, at99: 1.4 }
 /** Pass error: 6° at passing 1 to 1° at passing 99. */
-const PASS_ERROR_DEG = { at1: 6, at99: 1 }
+const PASS_ERROR_M = { at1: 4, at99: 0.5 }
 /** Steal and hold skill: 0 at 1 to 0.3 at 99, from tackling and dribbling. */
 const STEAL_SKILL = { at1: 0, at99: 0.3 }
 const HOLD_SKILL = { at1: 0, at99: 0.3 }
 /** Seconds a full energy bar lasts sprinting: 4 at stamina 1 to 8 at stamina 99. */
 const SPRINT_SECONDS = { at1: 4, at99: 8 }
-/** Binary angle units in a degree. */
-const ANGLE_PER_DEG = 1024 / 360
 
 const along = (curve: { at1: number; at99: number }, a: number): number =>
   curve.at1 + (curve.at99 - curve.at1) * unit(a)
@@ -74,7 +72,7 @@ export function toParams(player: PlayerSheet): PlayerParams {
     tackleReachM: along(TACKLE_REACH_M, tackling),
     cleanTackleChance: along(CLEAN_TACKLE_CHANCE, tackling),
     diveReachM: along(DIVE_REACH_M, keeping),
-    passErrorAngle: along(PASS_ERROR_DEG, passing) * ANGLE_PER_DEG,
+    passErrorM: along(PASS_ERROR_M, passing),
     stealSkill: along(STEAL_SKILL, tackling),
     holdSkill: along(HOLD_SKILL, dribbling),
     sprintDrainPerTick: 1 / (along(SPRINT_SECONDS, stamina) * TICKS_PER_SECOND),
