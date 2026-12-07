@@ -8,16 +8,28 @@ import {
 import { PIXELS_PER_METRE, VIEW_HEIGHT_PX, VIEW_WIDTH_PX } from '../camera/camera.ts'
 import type { Camera, Frame, Renderer } from '../ports.ts'
 import { integerScale } from './scale.ts'
+import {
+  LYING_HEIGHT_PX,
+  LYING_WIDTH_PX,
+  SPRITE_HEIGHT_PX,
+  SPRITE_WIDTH_PX,
+  looksFor,
+  paint,
+  paletteFor,
+  poseOf,
+  runDistances,
+  spriteFor,
+  type Palette,
+} from './sprites.ts'
 
 /*
- * Placeholder art: shapes in kit colours. The pixel art is #31. Everything is drawn on a
- * 384 × 216 canvas, then copied onto the visible one at a whole-number scale with smoothing
+ * The players are pixel-art sprites in kit colours (#95, `sprites.ts`); the pitch, ball and
+ * HUD are still placeholder shapes (#31). Everything is drawn on a 384 × 216 canvas, then copied onto the visible one at a whole-number scale with smoothing
  * off, so pixels stay square without any CSS.
  */
 
 const GRASS = ['#2e7d32', '#338a37']
 const LINE = '#e8f5e9'
-const SKIN = '#e0ac69'
 const MARKER = '#ffeb3b'
 const STRIPE_M = 5.25
 
@@ -45,6 +57,8 @@ export function canvasRenderer(host: HTMLElement): Renderer & { dispose(): void 
   view.height = VIEW_HEIGHT_PX
   const ctx = context(view)
 
+  const players = playerArt()
+
   const resize = () => {
     const scale = integerScale(host.clientWidth || innerWidth, host.clientHeight || innerHeight)
     screen.width = VIEW_WIDTH_PX * scale
@@ -57,7 +71,7 @@ export function canvasRenderer(host: HTMLElement): Renderer & { dispose(): void 
   return {
     draw(frame) {
       drawPitch(ctx, frame.camera)
-      drawPlayers(ctx, frame)
+      drawPlayers(ctx, frame, players)
       drawBall(ctx, frame)
       drawMinimap(ctx, frame)
       drawScore(ctx, frame)
@@ -147,53 +161,77 @@ const ASIDE_KIT = { shirt: '#8a8f8a', shorts: '#6b706b' }
 
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t
 
-function drawPlayers(ctx: CanvasRenderingContext2D, frame: Frame): void {
+/**
+ * What the renderer keeps per player between frames: how far each has run, for the run cycle,
+ * and their palettes, made once per kit and player.
+ */
+function playerArt() {
+  const strides = runDistances()
+  const palettes = new Map<string, Palette>()
+  return {
+    run: strides.advance,
+    palette(id: string, kit: { shirt: string; shorts: string }): Palette {
+      const key = `${id} ${kit.shirt} ${kit.shorts}`
+      let palette = palettes.get(key)
+      if (palette === undefined) {
+        palette = paletteFor(kit, looksFor(id))
+        palettes.set(key, palette)
+      }
+      return palette
+    },
+  }
+}
+
+function drawPlayers(
+  ctx: CanvasRenderingContext2D,
+  frame: Frame,
+  art: ReturnType<typeof playerArt>,
+): void {
   const { state, previous, alpha, camera, sheet } = frame
   // The carrier the human's player is locked on (#57), marked at their feet.
   const locked = state.players[frame.controlled]?.lockedOn ?? -1
-  state.players.forEach((p, i) => {
+  // Nearest the bottom of the screen drawn last, so they stand in front.
+  const order = state.players.map((_, i) => i)
+  order.sort((a, b) => (state.players[b]?.y ?? 0) - (state.players[a]?.y ?? 0))
+  for (const i of order) {
+    const p = state.players[i]!
     // Sent off: gone from the pitch. Set aside by a scenario (#85): greyed beside it.
-    if (p.outOfPlay && !p.setAside) return
+    if (p.outOfPlay && !p.setAside) continue
     const kit = p.setAside ? ASIDE_KIT : (p.side === 'home' ? sheet.home : sheet.away).kit
     const x = lerp(previous.x[i] ?? p.x, p.x, alpha)
     const y = lerp(previous.y[i] ?? p.y, p.y, alpha)
     const [sx, sy] = toScreen(camera, x, y)
+    const runM = art.run(i, Math.hypot(p.vx, p.vy), state.tick + alpha)
+    const { sprite, mirror } = spriteFor(poseOf(p, runM), p.facing)
+    const lying = sprite.height === LYING_HEIGHT_PX
     ctx.fillStyle = 'rgba(0, 0, 0, 0.3)'
-    ctx.fillRect(sx - 2, sy, 5, 1)
+    if (lying) ctx.fillRect(sx - LYING_WIDTH_PX / 2, sy, LYING_WIDTH_PX, 1)
+    else ctx.fillRect(sx - 3, sy, 7, 1)
     if (i === locked) {
       ctx.fillStyle = MARKER
-      ctx.fillRect(sx - 4, sy + 1, 2, 1)
-      ctx.fillRect(sx + 3, sy + 1, 2, 1)
+      ctx.fillRect(sx - 6, sy, 2, 1)
+      ctx.fillRect(sx + 5, sy, 2, 1)
     }
-    if (p.sliding || p.diveTicks > 0 || p.downTicks > 0) {
-      // Sliding, diving or down: drawn lying on the ground.
-      ctx.fillStyle = kit.shorts
-      ctx.fillRect(sx - 4, sy - 2, 3, 2)
-      ctx.fillStyle = kit.shirt
-      ctx.fillRect(sx - 1, sy - 2, 4, 2)
-      ctx.fillStyle = SKIN
-      ctx.fillRect(sx + 3, sy - 2, 2, 2)
-    } else {
-      ctx.fillStyle = kit.shorts
-      ctx.fillRect(sx - 2, sy - 2, 4, 2)
-      ctx.fillStyle = kit.shirt
-      ctx.fillRect(sx - 2, sy - 6, 4, 4)
-      ctx.fillStyle = SKIN
-      ctx.fillRect(sx - 1, sy - 8, 2, 2)
-    }
+    // Centred over the player's spot, the feet (or the body, lying) just above the shadow.
+    const left = sx - Math.floor(sprite.width / 2)
+    const top = sy - sprite.height
+    paint(ctx, sprite, art.palette(p.id, kit), left, top, mirror)
     if (i === frame.controlled) {
+      const head = sy - SPRITE_HEIGHT_PX
       ctx.fillStyle = MARKER
-      ctx.fillRect(sx - 2, sy - 11, 4, 1)
-      ctx.fillRect(sx - 1, sy - 10, 2, 1)
+      ctx.fillRect(sx - 2, head - 3, 5, 1)
+      ctx.fillRect(sx - 1, head - 2, 3, 1)
+      ctx.fillRect(sx, head - 1, 1, 1)
       if (p.energy < 1) {
         // The sprint energy left (#56), shown only once some is spent.
+        const barLeft = sx - Math.floor(SPRITE_WIDTH_PX / 2)
         ctx.fillStyle = 'rgba(0, 0, 0, 0.6)'
-        ctx.fillRect(sx - 4, sy - 14, 8, 2)
+        ctx.fillRect(barLeft, head - 6, SPRITE_WIDTH_PX, 2)
         ctx.fillStyle = MARKER
-        ctx.fillRect(sx - 4, sy - 14, Math.round(8 * p.energy), 2)
+        ctx.fillRect(barLeft, head - 6, Math.round(SPRITE_WIDTH_PX * p.energy), 2)
       }
     }
-  })
+  }
 }
 
 function drawBall(ctx: CanvasRenderingContext2D, frame: Frame): void {
