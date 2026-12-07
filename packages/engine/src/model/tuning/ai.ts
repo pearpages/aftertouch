@@ -15,6 +15,11 @@ export const AT_FEET_M = 0.9
 export const CHASE_LOOKAHEAD_TICKS = 10
 /** The team block follows the ball up and down the pitch by this share of its position. */
 export const BLOCK_FOLLOW = 0.5
+/**
+ * Holding their place, an outfield player never drops nearer their own goal line than this:
+ * the goal-area line, well ahead of the keeper (#58). Only the chaser goes deeper.
+ */
+export const DEEPEST_FROM_GOAL_LINE_M = 5.5
 /** A player within this distance of their spot in the block stands still. */
 export const IN_POSITION_M = 1.5
 /** The keeper stands this far off the goal line, and follows the ball across by this share. */

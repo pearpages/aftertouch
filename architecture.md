@@ -121,8 +121,8 @@ There are no ports or adapters inside the engine: it has no outside world.
 - **The state is mutated inside `step`, but stays plain data.** Mutating in place is simpler
   and faster than a new state each tick, and plain data can still be cloned and hashed.
 - **AI v0**: the player nearest the ball chases it (on the human's side, the human), tackles
-  a carrier within 2 m (once booked, only standing), dribbles at goal and shoots from 25 m; the others hold their kickoff spot, shifted with the ball; the
-  keeper keeps the line and meets shots. A team brain from the tactic comes with #19.
+  a carrier within 2 m (once booked, only standing), dribbles and shoots from 25 m; the others hold their kickoff spot, shifted with the ball but no deeper than the goal area; the
+  keeper keeps the line and meets shots. The tactic comes with #19.
 - **The event log is the source of truth** for the report, the sound and the score on screen.
 - **Floats, kept deterministic** ([ADR-0007](docs/adr/0007-deterministic-floats.md),
   [ADR-0011](docs/adr/0011-exact-math-helpers.md)): `+ − × ÷` and the exact `Math` helpers

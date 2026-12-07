@@ -17,6 +17,7 @@ import {
   CHASE_LOOKAHEAD_TICKS,
   CARRIER_WITHIN_M,
   CLEARANCE_POWER,
+  DEEPEST_FROM_GOAL_LINE_M,
   IN_POSITION_M,
   KEEPER_FOLLOW,
   KEEPER_OFF_LINE_M,
@@ -38,7 +39,8 @@ import { KICK_HEIGHT_M, STAND_TACKLE_BELOW_M_PER_TICK } from '../../model/tuning
  * - The outfield player nearest the ball goes for it, and tackles an opponent who has it
  *   within 2 m (once booked, only standing); with the ball at their feet they dribble at goal and shoot from 25 m. On
  *   the human's side the human is that player.
- * - The others hold their kickoff spot, with the block shifted up and down with the ball.
+ * - The others hold their kickoff spot, with the block shifted up and down with the ball, but
+ *   never deeper than the goal-area line: the keeper is always the last man.
  * - While the ball is dead (a restart pending, half-time) everyone stands. An AI taker
  *   takes the restart after 0.75 s, the way the referee set them facing; at a penalty they
  *   first turn to just inside a post, picked on the seeded PRNG.
@@ -95,11 +97,24 @@ function decideSide(state: MatchState, side: Side, deadBall: boolean, out: Comma
       }
     } else {
       const x = mirror * p.kickoffX
-      const y = clamp(mirror * p.kickoffY + BLOCK_FOLLOW * ball.y, PITCH_HALF_LENGTH_M - 2)
+      const y = blockY(mirror * p.kickoffY + BLOCK_FOLLOW * ball.y, defends)
       if (distanceTo(state, i, x, y) < IN_POSITION_M) stand(state, i, out)
       else runTo(state, i, x, y, out)
     }
   }
+}
+
+/**
+ * A place in the block, kept on the pitch: up to 2 m from the goal line it attacks, and no
+ * deeper than `DEEPEST_FROM_GOAL_LINE_M` from its own, so the back line never drops to the
+ * keeper (#58).
+ */
+function blockY(y: number, defends: number): number {
+  const deepest = defends * (PITCH_HALF_LENGTH_M - DEEPEST_FROM_GOAL_LINE_M)
+  const furthest = -defends * (PITCH_HALF_LENGTH_M - 2)
+  return defends > 0
+    ? Math.max(furthest, Math.min(deepest, y))
+    : Math.max(deepest, Math.min(furthest, y))
 }
 
 /** The taker turns to just inside a post, the side picked on the match's seeded PRNG. */
