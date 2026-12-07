@@ -10,6 +10,7 @@ import {
   AI_PENALTY_INSIDE_POST_M,
   AI_RESTART_DELAY_TICKS,
   AI_RESTART_POWER,
+  DEEPEST_FROM_GOAL_LINE_M,
 } from '../../model/tuning/ai.ts'
 import { decide } from './decide.ts'
 
@@ -63,6 +64,29 @@ describe('AI v0', () => {
     Object.assign(state.ball, { y: 30 })
     expect(forSlot(state, 5)).toEqual([{ type: 'move', player: 5, direction: 256 }])
   })
+
+  it.each([1, 2] as const)(
+    'never lets the back line drop to the keeper, however deep the ball is, in half %i (#58)',
+    (half) => {
+      const state = aiMatch()
+      state.clock.half = half
+      const own = half === 1 ? -1 : 1 // the end home defends
+      const mirror = half === 1 ? 1 : -1
+      // The ball in home's goal area, with a team-mate on it, so the defender below holds.
+      Object.assign(state.ball, { x: 10, y: own * (PITCH_HALF_LENGTH_M - 2) })
+      Object.assign(state.players[3]!, { x: 10, y: own * (PITCH_HALF_LENGTH_M - 3) })
+      const defender = state.players[2]!
+      const holdAt = own * (PITCH_HALF_LENGTH_M - DEEPEST_FROM_GOAL_LINE_M)
+      // At the goal-area line they are in place: no deeper.
+      Object.assign(defender, { x: mirror * defender.kickoffX, y: holdAt, intent: null })
+      expect(forSlot(state, 2)).toEqual([])
+      // On the line beside the keeper, they step back out.
+      defender.y = own * (PITCH_HALF_LENGTH_M - 1)
+      expect(forSlot(state, 2)).toEqual([
+        { type: 'move', player: 2, direction: own < 0 ? 256 : 768 },
+      ])
+    },
+  )
 
   it('keeps the keeper on the line, and sends them across to meet a shot', () => {
     const state = aiMatch()
