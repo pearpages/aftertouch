@@ -34,6 +34,7 @@ import {
   THROW_LIFT_M_PER_TICK,
   THROW_SPEED_M_PER_TICK,
   NET_KEEP,
+  PASS_AIM_ANGLE,
   PASS_CONE_ANGLE,
   PASS_LOFT_FROM_M,
   PASS_LOFT_LIFT_M_PER_TICK,
@@ -217,11 +218,14 @@ function runnerFor(state: MatchState, passer: number, x: number, y: number): num
 }
 
 /**
- * Who a pass goes to (#69): the nearest team-mate within 45° of the passer's facing, else the
- * nearest of all; −1 with no team-mate on the pitch.
+ * Who a pass goes to (#69): the nearest team-mate within 22.5° of the passer's facing, its own
+ * eighth of the turn (#105); else the nearest within 45°; else the nearest of all; −1 with no
+ * team-mate on the pitch.
  */
 function passTarget(state: MatchState, passer: number): number {
   const p = state.players[passer]!
+  let aimed = -1
+  let aimedD2 = Infinity
   let inFront = -1
   let inFrontD2 = Infinity
   let any = -1
@@ -238,12 +242,16 @@ function passTarget(state: MatchState, passer: number): number {
     }
     let off = toAngle(angleOf(dx, dy) - p.facing)
     if (off > 512) off = 1024 - off
+    if (off <= PASS_AIM_ANGLE && d2 < aimedD2) {
+      aimed = i
+      aimedD2 = d2
+    }
     if (off <= PASS_CONE_ANGLE && d2 < inFrontD2) {
       inFront = i
       inFrontD2 = d2
     }
   }
-  return inFront !== -1 ? inFront : any
+  return aimed !== -1 ? aimed : inFront !== -1 ? inFront : any
 }
 
 /**
