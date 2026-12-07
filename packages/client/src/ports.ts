@@ -70,6 +70,15 @@ export interface Frame {
   readonly sheet: MatchSheet
   /** The human paused the match: nothing steps until they resume. */
   readonly paused: boolean
+  /** A shot or pass being held (#98): its power so far, 0–1; null when neither is. */
+  readonly charge: Charge | null
+}
+
+/** Shoot or pass held down with the ball: what letting go now would send. */
+export interface Charge {
+  readonly kind: 'shoot' | 'pass'
+  /** 0–1, the power the kick or pass would have. */
+  readonly power: number
 }
 
 export interface Renderer {

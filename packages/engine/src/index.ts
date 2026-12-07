@@ -16,6 +16,7 @@ export {
   GOAL_DEPTH_M,
 } from './model/pitch.ts'
 export { TICKS_PER_SECOND } from './model/time.ts'
+export { PASS_INTO_SPACE_FROM } from './model/tuning/physics.ts'
 export type { Command } from './model/command.ts'
 export type { MatchState, Ball, PlayerBody, Control } from './model/state.ts'
 export type { PlayerParams } from './model/attributes.ts'

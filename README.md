@@ -44,7 +44,9 @@ and let go to shoot; the longer you
 hold, the harder and higher. D passes to the nearest team-mate you face (the nearest of all when
 nobody is in front), along the ground, or in the air when they are over 25 m away; a better
 passer lands it nearer their feet. Hold D longer than a quarter of a second and the ball goes
-into space the way you face instead: 10 m just past that, up to 55 m at half a second. The
+into space the way you face instead: 10 m just past that, up to 55 m at half a second. While
+you hold F or D, a bar over your player's head fills with the power: orange for a shot, cyan
+for a pass, with a white notch where the pass turns into one into space. The
 team-mate who gets there first sets off after it, and you control them at once: let go of the
 arrows and they run onto it, or steer them. Just after the kick, hold a direction to bend the ball: sideways
 curls it, back lifts it, forward keeps it low. You play against the computer. When you pass, you

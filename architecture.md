@@ -139,9 +139,9 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   bobbing distance-paced run, kicks, celebrations, throw-ins, back numbers; looks by id;
   keepers in a kit apart from both teams.
   Ball: 7 × 7 px, rolling panels; camera on it; score by minute.
-- **Input → commands per tick**, for the player the engine says the human controls. I J K
+- **Input → commands per tick**, for the human's player. I J K
   L send a move when they change or control moves; S sends a switch; F a kick and D a pass
-  when let go, with power from how long it was held (full at 0.5 s); without the ball F
+  when let go, with power from how long it was held (full at 0.5 s; a bar shows it); without the ball F
   tackles and D steals at once. Aftertouch is the
   direction still held just after the kick. Space pauses.
 - **A recording is the sheet, the seed and the human's commands:** replays, replay tests and

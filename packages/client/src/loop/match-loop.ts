@@ -10,7 +10,7 @@ import {
 } from '@aftertouch/engine'
 import { followTarget, newCamera } from '../camera/camera.ts'
 import { toDirection } from '../input/direction.ts'
-import type { InputSource, Renderer, WallClock } from '../ports.ts'
+import type { Charge, InputSource, Renderer, WallClock } from '../ports.ts'
 import { stepsDue } from './fixed-step.ts'
 
 export interface MatchLoop {
@@ -34,6 +34,16 @@ const BODIES = 23 // 22 players and the ball
  * pass; a one-tick tap is power 0.
  */
 export const FULL_POWER_TICKS = 30
+
+/** The power of a shot or pass held for `ticks`: 0 for a one-tick tap, 1 from 0.5 s. */
+export const powerOf = (ticks: number): number => Math.min(1, (ticks - 1) / FULL_POWER_TICKS)
+
+/** What a shot or pass held so far would send if let go now (#98), or null for neither. */
+export function chargeOf(shootTicks: number, passTicks: number): Charge | null {
+  if (shootTicks > 0) return { kind: 'shoot', power: powerOf(shootTicks) }
+  if (passTicks > 0) return { kind: 'pass', power: powerOf(passTicks) }
+  return null
+}
 
 /**
  * Runs a match from a valid sheet: on each screen frame it steps the engine as many 60 Hz
@@ -122,8 +132,7 @@ export function createMatchLoop(
     } else if (!held.shoot && shootTackled) {
       shootTackled = false
     } else if (!held.shoot && shootTicks > 0) {
-      const power = Math.min(1, (shootTicks - 1) / FULL_POWER_TICKS)
-      commands.push({ type: 'kick', player: controlled, power })
+      commands.push({ type: 'kick', player: controlled, power: powerOf(shootTicks) })
       shootTicks = 0
     }
     if (held.pass && passTicks === 0 && !passIdle && !hasBall(state, controlled)) {
@@ -135,8 +144,7 @@ export function createMatchLoop(
     } else if (!held.pass && passIdle) {
       passIdle = false
     } else if (!held.pass && passTicks > 0) {
-      const power = Math.min(1, (passTicks - 1) / FULL_POWER_TICKS)
-      commands.push({ type: 'pass', player: controlled, power })
+      commands.push({ type: 'pass', player: controlled, power: powerOf(passTicks) })
       passTicks = 0
     }
     if (held.switch && !switchHeld) commands.push({ type: 'switch' })
@@ -165,6 +173,7 @@ export function createMatchLoop(
       controlled: state.control.player,
       sheet,
       paused,
+      charge: chargeOf(shootTicks, passTicks),
     })
   }
 
