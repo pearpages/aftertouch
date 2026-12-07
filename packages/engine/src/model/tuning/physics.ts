@@ -1,0 +1,53 @@
+/**
+ * The feel of the ball: every physics constant, with its unit (P9) and reason. Values are a
+ * first guess, tuned by playing (#5).
+ */
+import { TICKS_PER_SECOND } from '../time.ts'
+
+const perTick = (mps: number): number => mps / TICKS_PER_SECOND
+const perTick2 = (mps2: number): number => mps2 / (TICKS_PER_SECOND * TICKS_PER_SECOND)
+
+/** The ball's radius (a size 5 ball). */
+export const BALL_RADIUS_M = 0.11
+export const GRAVITY_M_PER_TICK2 = perTick2(9.81)
+/** Share of speed a rolling ball keeps each tick: a 10 m/s pass rolls about 20 m. */
+export const ROLLING_KEEP = 0.992
+/** Share of speed a ball in the air keeps each tick. */
+export const AIR_KEEP = 0.998
+/** Share of its falling speed a ball keeps when it bounces. */
+export const BOUNCE_KEEP = 0.5
+/** Below this falling speed the ball stops bouncing and rolls. */
+export const BOUNCE_MIN_M_PER_TICK = perTick(1)
+/** Share of speed kept when the ball hits a post or the bar. */
+export const WOODWORK_KEEP = 0.6
+/** Share of its speed along the net a ball keeps when it hits the net; the rest is absorbed. */
+export const NET_KEEP = 0.1
+/** The posts and the bar are 12 cm thick. */
+export const WOODWORK_RADIUS_M = 0.06
+/** Collisions are checked this many times a tick, so a 30 m/s shot cannot pass through a post. */
+export const SUBSTEPS = 4
+
+/** A player touches the ball within this distance of it, when it is no higher than the knee. */
+export const TOUCH_REACH_M = 0.7
+export const TOUCH_HEIGHT_M = 0.6
+/** A player can kick the ball within this distance, when it is no higher than the waist. */
+export const KICK_REACH_M = 1
+export const KICK_HEIGHT_M = 1
+/** Below this speed a player counts as standing, and traps the ball instead of pushing it. */
+export const STANDING_M_PER_TICK = perTick(0.5)
+
+/** Ball speed at power 0 (a pass) and power 1 (a full shot). */
+export const KICK_SPEED_M_PER_TICK = { min: perTick(12), max: perTick(30) }
+/** Upward speed at power 1; it grows with power squared, so a tap stays on the ground. */
+export const KICK_LIFT_M_PER_TICK = perTick(7.5)
+/** Ticks after a kick when no player can touch the ball, so it leaves the kicker's feet. */
+export const KICK_CLEAR_TICKS = 10
+
+/** Ticks after a kick when the held direction steers the ball (ADR-0012). */
+export const AFTERTOUCH_TICKS = 20
+/** Sideways acceleration from aftertouch held at 90° to the kick. */
+export const AFTERTOUCH_CURL_M_PER_TICK2 = perTick2(6)
+/** Upward acceleration from aftertouch held against the kick (downward when held with it). */
+export const AFTERTOUCH_LIFT_M_PER_TICK2 = perTick2(8)
+/** Below this speed a rolling ball stops (6 cm/s), so it comes to rest instead of creeping. */
+export const ROLLING_STOP_M_PER_TICK = perTick(0.06)

@@ -21,8 +21,20 @@ export function createMatch(sheet: MatchSheet): MatchState {
   return {
     tick: 0,
     rng: seedRng(sheet.seed),
-    ball: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 },
+    ball: {
+      x: 0,
+      y: 0,
+      z: 0,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      lastTouch: -1,
+      untouchableTicks: 0,
+      aftertouch: { by: -1, angle: 0, ticksLeft: 0 },
+    },
     players: [...lineUp(sheet.home, 'home'), ...lineUp(sheet.away, 'away')],
+    events: [],
+    restart: { inTicks: 0, x: 0, y: 0 },
   }
 }
 
@@ -45,6 +57,7 @@ function lineUp(team: TeamSheet, side: Side): PlayerBody[] {
       vy: 0,
       facing: side === 'home' ? 256 : 768,
       intent: null,
+      kickPower: -1,
     }
   })
 }

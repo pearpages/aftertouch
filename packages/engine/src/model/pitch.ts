@@ -8,3 +8,11 @@ export const PITCH_HALF_LENGTH_M = PITCH_LENGTH_M / 2
 export const PITCH_HALF_WIDTH_M = PITCH_WIDTH_M / 2
 /** How far past the lines a player may run (a throw-in, a run around the goal). */
 export const PLAYABLE_MARGIN_M = 3
+
+/** The goal, in metres (Laws of the Game): posts 7.32 m apart, the bar 2.44 m up. */
+export const GOAL_HALF_WIDTH_M = 3.66
+export const GOAL_HEIGHT_M = 2.44
+/** How deep the net runs behind the goal line. */
+export const GOAL_DEPTH_M = 2
+/** How far the goal-area line sits from the goal line. */
+export const GOAL_AREA_DEPTH_M = 5.5

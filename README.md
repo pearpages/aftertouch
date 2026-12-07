@@ -25,13 +25,17 @@ mise trust && mise install && pnpm install
 ## Usage
 
 ```sh
-pnpm dev               # the demo on a local dev server (run a player with the arrows; no ball yet)
+pnpm dev               # the demo: arrows to run, hold and let go of Space to kick
 pnpm test -- --run     # every test, once
 pnpm build             # the demo into packages/demo/dist
 ```
 
 The plan: a standalone demo at <https://aftertouch.pearpages.com> for friendlies, keyboard and
 gamepad on the desktop, and a package that Futbol Manager embeds.
+
+Playing now: run onto the ball to dribble it. Hold Space and let go to kick; the longer you
+hold, the harder and higher. Just after the kick, hold a direction to bend the ball: sideways
+curls it, back lifts it, forward keeps it low. You control one player for now.
 
 ## Documentation
 

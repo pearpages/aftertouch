@@ -13,6 +13,8 @@ const move = (player: number, direction: number | null): Command => ({
   direction,
 })
 
+const kick = (player: number, power: number): Command => ({ type: 'kick', player, power })
+
 /** Steps a match for `ticks`, sending `script[tick]` at the ticks it names. */
 const play = (ticks: number, script: Record<number, readonly Command[]> = {}) => {
   const state = createMatch(aSheet())
@@ -66,12 +68,45 @@ describe('step', () => {
     const state = createMatch(aSheet())
     expect(() => step(state, [move(22, 0)])).toThrow(/no player in slot 22/)
   })
+
+  it('refuses a kick whose power is not a number', () => {
+    const state = createMatch(aSheet())
+    expect(() => step(state, [kick(9, Number.NaN)])).toThrow(/kick power must be a number/)
+  })
+
+  it('scores when a player shoots past the keeper: the goal is in the event log', () => {
+    const state = createMatch(aSheet())
+    state.players.forEach((p, i) => {
+      p.x = -36
+      p.y = -50 + i * 4
+    })
+    const striker = state.players[9]!
+    Object.assign(striker, { x: 0, y: 30, facing: 256 })
+    Object.assign(state.ball, { x: 0, y: 30.5 })
+    step(state, [kick(9, 0.4)])
+    for (let t = 0; t < 120; t++) step(state, NONE)
+    expect(state.events).toEqual([
+      expect.objectContaining({ type: 'goal', side: 'home', scorer: 9, ownGoal: false }),
+    ])
+  })
+
+  it('clamps a kick’s power to 0–1', () => {
+    const shoot = (power: number) => {
+      const state = createMatch(aSheet())
+      Object.assign(state.players[9]!, { x: 0, y: -0.5, facing: 256 })
+      step(state, [kick(9, power)])
+      return state.ball.vy
+    }
+    expect(shoot(5)).toBe(shoot(1))
+    expect(shoot(-3)).toBe(shoot(0))
+  })
 })
 
 describe('determinism (P2)', () => {
   const recorded: Record<number, readonly Command[]> = {
     0: [move(5, 100), move(16, 600)],
     40: [move(5, 300), move(9, 0)],
+    60: [kick(9, 0.7)],
     90: [move(5, null)],
     120: [move(16, 1023)],
   }

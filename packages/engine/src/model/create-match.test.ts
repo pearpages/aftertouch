@@ -18,7 +18,14 @@ describe('createMatch', () => {
   it('starts at tick 0 with the ball still on the centre spot', () => {
     const state = createMatch(aSheet())
     expect(state.tick).toBe(0)
-    expect(state.ball).toEqual({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 })
+    expect(state.ball).toMatchObject({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, lastTouch: -1 })
+    expect(state.ball.aftertouch.ticksLeft).toBe(0)
+  })
+
+  it('starts with the ball live and nothing in the event log', () => {
+    const state = createMatch(aSheet())
+    expect(state.restart.inTicks).toBe(0)
+    expect(state.events).toEqual([])
   })
 
   it('lines each side up in its own half, standing, facing the other goal', () => {

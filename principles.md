@@ -59,8 +59,8 @@ it never writes state.
 alone ([ADR-0004](docs/adr/0004-manager-integration-contract.md)).
 *Check:* `pnpm lint` (`no-restricted-imports`) and pnpm's strict `node_modules`.
 
-**P8. Engine systems never import each other.** Physics, referee, clock, ai, fatigue and
-events use only the model and math layers, and talk through the state and the event log.
+**P8. Engine systems never import each other.** Physics, referee, clock, ai and fatigue
+use only the model and math layers, and talk through the state and the event log.
 Imports inside the engine go only downward: math → model → systems → pipeline → facade.
 *Why:* keeps each system deep and changeable on its own
 ([ADR-0010](docs/adr/0010-layered-deep-modules.md)).
@@ -79,10 +79,11 @@ carries its unit wherever it could be misread (`reachM`, `delayTicks`).
 ([ADR-0010](docs/adr/0010-layered-deep-modules.md)).
 *Check:* `pnpm lint` (`no-restricted-syntax`).
 
-**P11. Nothing allocates inside `step`.** No object or array literals, no `map`/`filter`/
-spread in the tick path; write into preallocated buffers.
+**P11. Nothing allocates in the tick path.** No object or array literals, no `map`/`filter`/
+spread in `step`; write into preallocated buffers. The one exception: a rare event (a goal, a
+card) appends one object to the event log.
 *Why:* garbage-collector pauses show as stutter at 60 Hz
-([ADR-0010](docs/adr/0010-layered-deep-modules.md)).
+([ADR-0010](docs/adr/0010-layered-deep-modules.md), [ADR-0013](docs/adr/0013-rare-events-may-allocate.md)).
 *Check:* No script: no code yet; a heap-growth test to come ([#3](https://github.com/pearpages/aftertouch/issues/3)).
 
 ## Process
