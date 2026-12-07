@@ -42,10 +42,9 @@ import {
   PASS_INTO_SPACE_M,
   PASS_ARRIVES_M_PER_TICK,
   PASS_LEAVES_MIN_M_PER_TICK,
-  ROLLING_KEEP,
+  ROLLING_BRAKE_M_PER_TICK2,
   SHOT_RANGE_M,
   SHOT_WIDE_M,
-  ROLLING_STOP_M_PER_TICK,
   STANDING_M_PER_TICK,
   STAND_LEAD_M,
   SUBSTEPS,
@@ -237,11 +236,13 @@ function pace(ball: Ball, angle: BinaryAngle, distanceM: number): void {
     }
   } else {
     ball.vz = 0
-    // Rolling keeps ROLLING_KEEP of its speed each tick, so it slows by (1 − k) / k a metre.
+    // Braking steadily by b a tick, a ball at v rolls v² / 2b before stopping, so it reaches
+    // `distanceM` at the arrival pace when it leaves at √(arrive² + 2b × distance).
     // Never slower than the floor, so even a short pass outruns the players.
+    const arrive = PASS_ARRIVES_M_PER_TICK
     speed = Math.max(
       PASS_LEAVES_MIN_M_PER_TICK,
-      PASS_ARRIVES_M_PER_TICK + (distanceM * (1 - ROLLING_KEEP)) / ROLLING_KEEP,
+      Math.sqrt(arrive * arrive + 2 * ROLLING_BRAKE_M_PER_TICK2 * distanceM),
     )
   }
   speed = Math.min(KICK_SPEED_M_PER_TICK.max, speed)
@@ -302,11 +303,15 @@ function fly(ball: Ball): void {
     return
   }
   ball.vz = 0
-  ball.vx *= ROLLING_KEEP
-  ball.vy *= ROLLING_KEEP
-  if (ball.vx * ball.vx + ball.vy * ball.vy < ROLLING_STOP_M_PER_TICK * ROLLING_STOP_M_PER_TICK) {
+  // Rolling brakes steadily, the same amount each tick, until it stops dead (#81).
+  const speed = Math.sqrt(ball.vx * ball.vx + ball.vy * ball.vy)
+  if (speed <= ROLLING_BRAKE_M_PER_TICK2) {
     ball.vx = 0
     ball.vy = 0
+  } else {
+    const keep = (speed - ROLLING_BRAKE_M_PER_TICK2) / speed
+    ball.vx *= keep
+    ball.vy *= keep
   }
 }
 

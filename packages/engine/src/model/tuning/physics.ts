@@ -10,8 +10,11 @@ const perTick2 = (mps2: number): number => mps2 / (TICKS_PER_SECOND * TICKS_PER_
 /** The ball's radius (a size 5 ball). */
 export const BALL_RADIUS_M = 0.11
 export const GRAVITY_M_PER_TICK2 = perTick2(9.81)
-/** Share of speed a rolling ball keeps each tick: about 78% after a second, so a 10 m/s ball rolls about 40 m (#79). */
-export const ROLLING_KEEP = 0.996
+/**
+ * A rolling ball loses this much speed every tick, steadily, until it stops dead: a 20 m/s ball
+ * rolls about 30 m and stops after about 3 s (#81).
+ */
+export const ROLLING_BRAKE_M_PER_TICK2 = perTick2(6.7)
 /** Share of speed a ball in the air keeps each tick. */
 export const AIR_KEEP = 0.998
 /** Share of its falling speed a ball keeps when it bounces. */
@@ -57,8 +60,6 @@ export const AFTERTOUCH_TICKS = 20
 export const AFTERTOUCH_CURL_M_PER_TICK2 = perTick2(6)
 /** Upward acceleration from aftertouch held against the kick (downward when held with it). */
 export const AFTERTOUCH_LIFT_M_PER_TICK2 = perTick2(8)
-/** Below this speed a rolling ball stops (6 cm/s), so it comes to rest instead of creeping. */
-export const ROLLING_STOP_M_PER_TICK = perTick(0.06)
 
 /** A kick toward goal from within this distance of the goal line can be a shot. */
 export const SHOT_RANGE_M = 35

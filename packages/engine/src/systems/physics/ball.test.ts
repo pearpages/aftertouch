@@ -57,15 +57,20 @@ const kickHolding = (power: number, held: number | null, ticks = 90) => {
 const speedOf = (b: { vx: number; vy: number }) => Math.hypot(b.vx, b.vy)
 
 describe('the ball in flight and on the ground', () => {
-  it('rolls, slows and comes to rest: a 10 m/s ball keeps about 78% of its speed after a second and travels about 40 m (#79)', () => {
+  it('rolls, braking steadily, and stops dead: a 20 m/s ball stops after about 30 m and 3 s (#81)', () => {
     const state = emptyPitch()
-    state.ball.vx = 10 / 60
+    state.ball.vx = 20 / 60
     run(state, 60)
-    expect(speedOf(state.ball) * 60).toBeCloseTo(7.8, 0)
-    run(state, 60 * 30)
-    expect([state.ball.vx, state.ball.vy]).toEqual([0, 0])
-    expect(state.ball.x).toBeGreaterThan(35)
-    expect(state.ball.x).toBeLessThan(45)
+    expect(speedOf(state.ball) * 60).toBeCloseTo(13.3, 0)
+    let ticks = 60
+    while (state.ball.vx !== 0 && ticks < 600) {
+      run(state, 1)
+      ticks += 1
+    }
+    expect(state.ball.vy).toBe(0)
+    expect(ticks).toBeGreaterThan(175)
+    expect(ticks).toBeLessThan(185)
+    expect(state.ball.x).toBeCloseTo(30, 0)
   })
 
   it('bounces lower each time when dropped, then settles on the grass', () => {
@@ -262,7 +267,7 @@ describe('close control (#68, ADR-0016)', () => {
     const p = state.players[3]!
     p.x = 0
     p.y = 5
-    state.ball.vy = 6 / 60
+    state.ball.vy = 10 / 60 // braking, it would roll about 7.5 m
     run(state, 120)
     expect(speedOf(state.ball)).toBe(0)
     expect(state.ball.lastTouch).toBe(3)
@@ -446,6 +451,19 @@ describe('a pass (#69)', () => {
     expect(ticks).toBeLessThan(66)
     expect(arriving).toBeGreaterThan(17.5)
     expect(arriving).toBeLessThan(19.5)
+  })
+
+  it('stops about 25 m past a team-mate who misses it (#81)', () => {
+    const state = emptyPitch()
+    passer(state, 0)
+    place(state, 5, 0, 20)
+    run(state, 2)
+    expect(state.ball.passTo).toBe(5)
+    place(state, 5, 30, 20) // they step out of its way
+    for (let t = 0; t < 600 && state.ball.vy !== 0; t++) run(state, 1)
+    expect(state.ball.vy).toBe(0)
+    expect(state.ball.y).toBeGreaterThan(42)
+    expect(state.ball.y).toBeLessThan(47)
   })
 
   it('leaves at 22 m/s or more, far faster than a sprinting player (#79)', () => {
