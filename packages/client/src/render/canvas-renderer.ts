@@ -8,16 +8,34 @@ import {
 import { PIXELS_PER_METRE, VIEW_HEIGHT_PX, VIEW_WIDTH_PX } from '../camera/camera.ts'
 import type { Camera, Frame, Renderer } from '../ports.ts'
 import { integerScale } from './scale.ts'
+import { BALL_FRAMES, BALL_SIZE_PX, ballFrameOf, ballShadowOf, paintBallFrames } from './ball.ts'
+import { BALL, drawOrder } from './depth.ts'
+import { keeperKits } from './kits.ts'
+import { kickWatch, scoredAgoTicks } from './moments.ts'
+import {
+  ATLAS,
+  CELEBRATE_TICKS,
+  LYING_HEIGHT_PX,
+  LYING_WIDTH_PX,
+  SPRITE_HEIGHT_PX,
+  SPRITE_WIDTH_PX,
+  looksFor,
+  paintAtlas,
+  paletteFor,
+  poseOf,
+  runDistances,
+  spriteFor,
+} from './sprites.ts'
 
 /*
- * Placeholder art: shapes in kit colours. The pixel art is #31. Everything is drawn on a
- * 384 × 216 canvas, then copied onto the visible one at a whole-number scale with smoothing
- * off, so pixels stay square without any CSS.
+ * The players are pixel-art sprites in kit colours (#95, `sprites.ts`); the pitch, ball and
+ * HUD are still placeholder shapes (#31). Everything is drawn on a 384 × 216 canvas, then
+ * copied onto the visible one at a whole-number scale with smoothing off, so pixels stay
+ * square without any CSS.
  */
 
 const GRASS = ['#2e7d32', '#338a37']
 const LINE = '#e8f5e9'
-const SKIN = '#e0ac69'
 const MARKER = '#ffeb3b'
 const STRIPE_M = 5.25
 
@@ -45,6 +63,9 @@ export function canvasRenderer(host: HTMLElement): Renderer & { dispose(): void 
   view.height = VIEW_HEIGHT_PX
   const ctx = context(view)
 
+  const players = playerArt()
+  const ballSprite = ballArt()
+
   const resize = () => {
     const scale = integerScale(host.clientWidth || innerWidth, host.clientHeight || innerHeight)
     screen.width = VIEW_WIDTH_PX * scale
@@ -57,8 +78,7 @@ export function canvasRenderer(host: HTMLElement): Renderer & { dispose(): void 
   return {
     draw(frame) {
       drawPitch(ctx, frame.camera)
-      drawPlayers(ctx, frame)
-      drawBall(ctx, frame)
+      drawBodies(ctx, frame, players, ballSprite)
       drawMinimap(ctx, frame)
       drawScore(ctx, frame)
       screenCtx.drawImage(view, 0, 0, screen.width, screen.height)
@@ -147,66 +167,197 @@ const ASIDE_KIT = { shirt: '#8a8f8a', shorts: '#6b706b' }
 
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t
 
-function drawPlayers(ctx: CanvasRenderingContext2D, frame: Frame): void {
+/**
+ * What the renderer keeps between frames: how far each player has run, when each last kicked,
+ * and an atlas of every sprite per kit and player, painted once and copied from after that.
+ */
+function playerArt() {
+  const strides = runDistances()
+  const kicks = kickWatch()
+  const atlases = new Map<string, HTMLCanvasElement>()
+  return {
+    run: strides.advance,
+    kicks,
+    atlas(id: string, kit: { shirt: string; shorts: string }, number?: number): HTMLCanvasElement {
+      const key = `${id} ${kit.shirt} ${kit.shorts}`
+      let atlas = atlases.get(key)
+      if (atlas === undefined) {
+        atlas = document.createElement('canvas')
+        atlas.width = ATLAS.width
+        atlas.height = ATLAS.height
+        paintAtlas(context(atlas), paletteFor(kit, looksFor(id)), number)
+        atlases.set(key, atlas)
+      }
+      return atlas
+    },
+  }
+}
+
+/** Each player's shirt number by id, read once per sheet. */
+const numbersBySheet = new WeakMap<Frame['sheet'], Map<string, number>>()
+function shirtNumbers(sheet: Frame['sheet']): Map<string, number> {
+  let numbers = numbersBySheet.get(sheet)
+  if (numbers === undefined) {
+    numbers = new Map()
+    for (const team of [sheet.home, sheet.away]) {
+      for (const player of [...team.starters, ...team.bench]) {
+        numbers.set(player.id, player.shirtNumber)
+      }
+    }
+    numbersBySheet.set(sheet, numbers)
+  }
+  return numbers
+}
+
+/** Each side's keeper kit, picked once per sheet. */
+const keepersBySheet = new WeakMap<Frame['sheet'], ReturnType<typeof keeperKits>>()
+function keeperKitsOf(sheet: Frame['sheet']): ReturnType<typeof keeperKits> {
+  let kits = keepersBySheet.get(sheet)
+  if (kits === undefined) {
+    kits = keeperKits(sheet.home.kit, sheet.away.kit)
+    keepersBySheet.set(sheet, kits)
+  }
+  return kits
+}
+
+/**
+ * A soft oval shadow at a player's feet, cast a pixel to the bottom right (the light is top
+ * left); longer under a player lying down.
+ */
+function drawShadow(ctx: CanvasRenderingContext2D, sx: number, sy: number, lying: boolean) {
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.25)'
+  const half = lying ? Math.floor(LYING_WIDTH_PX / 2) : 7
+  ctx.fillRect(sx - half + 3, sy - 1, half * 2 - 3, 1)
+  ctx.fillRect(sx - half + 1, sy, half * 2 + 1, 1)
+  ctx.fillRect(sx - half + 3, sy + 1, half * 2 - 3, 1)
+}
+
+/** The players and the ball, each in its place in depth. */
+function drawBodies(
+  ctx: CanvasRenderingContext2D,
+  frame: Frame,
+  art: ReturnType<typeof playerArt>,
+  ballSprite: ReturnType<typeof ballArt>,
+): void {
   const { state, previous, alpha, camera, sheet } = frame
+  const { restart } = state
   // The carrier the human's player is locked on (#57), marked at their feet.
   const locked = state.players[frame.controlled]?.lockedOn ?? -1
-  state.players.forEach((p, i) => {
+  art.kicks.observe(state.ball, state.tick)
+  const scored = {
+    home: scoredAgoTicks(state.events, 'home', state.tick, CELEBRATE_TICKS),
+    away: scoredAgoTicks(state.events, 'away', state.tick, CELEBRATE_TICKS),
+  }
+  // Nearest the bottom of the screen drawn last, so they stand in front; the ball among them.
+  const order = drawOrder(
+    state.players.map((p) => p.y),
+    state.ball.y,
+    state.ball.hands,
+  )
+  for (const i of order) {
+    if (i === BALL) {
+      drawBall(ctx, frame, ballSprite)
+      continue
+    }
+    const p = state.players[i]!
     // Sent off: gone from the pitch. Set aside by a scenario (#85): greyed beside it.
-    if (p.outOfPlay && !p.setAside) return
-    const kit = p.setAside ? ASIDE_KIT : (p.side === 'home' ? sheet.home : sheet.away).kit
+    if (p.outOfPlay && !p.setAside) continue
+    const kit = p.setAside
+      ? ASIDE_KIT
+      : p.position === 'GK'
+        ? keeperKitsOf(sheet)[p.side]
+        : (p.side === 'home' ? sheet.home : sheet.away).kit
     const x = lerp(previous.x[i] ?? p.x, p.x, alpha)
     const y = lerp(previous.y[i] ?? p.y, p.y, alpha)
     const [sx, sy] = toScreen(camera, x, y)
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.3)'
-    ctx.fillRect(sx - 2, sy, 5, 1)
+    const pose = poseOf(p, {
+      distanceM: art.run(i, Math.hypot(p.vx, p.vy), state.tick + alpha),
+      kickAgoTicks: art.kicks.agoTicks(i, state.tick),
+      scoredAgoTicks: p.setAside ? Infinity : scored[p.side],
+      throwingIn: restart.kind === 'throwIn' && restart.waiting && restart.taker === i,
+    })
+    const { sprite, mirror } = spriteFor(pose, p.facing)
+    const lying = sprite.height === LYING_HEIGHT_PX
+    drawShadow(ctx, sx, sy, lying)
     if (i === locked) {
       ctx.fillStyle = MARKER
-      ctx.fillRect(sx - 4, sy + 1, 2, 1)
-      ctx.fillRect(sx + 3, sy + 1, 2, 1)
+      ctx.fillRect(sx - 9, sy, 2, 1)
+      ctx.fillRect(sx + 8, sy, 2, 1)
     }
-    if (p.sliding || p.diveTicks > 0 || p.downTicks > 0) {
-      // Sliding, diving or down: drawn lying on the ground.
-      ctx.fillStyle = kit.shorts
-      ctx.fillRect(sx - 4, sy - 2, 3, 2)
-      ctx.fillStyle = kit.shirt
-      ctx.fillRect(sx - 1, sy - 2, 4, 2)
-      ctx.fillStyle = SKIN
-      ctx.fillRect(sx + 3, sy - 2, 2, 2)
-    } else {
-      ctx.fillStyle = kit.shorts
-      ctx.fillRect(sx - 2, sy - 2, 4, 2)
-      ctx.fillStyle = kit.shirt
-      ctx.fillRect(sx - 2, sy - 6, 4, 4)
-      ctx.fillStyle = SKIN
-      ctx.fillRect(sx - 1, sy - 8, 2, 2)
-    }
+    // Centred over the player's spot, the feet (or the body, lying) on it.
+    const left = sx - Math.floor(sprite.width / 2)
+    const top = sy - sprite.height + 1
+    ctx.drawImage(
+      art.atlas(p.id, kit, shirtNumbers(sheet).get(p.id)),
+      sprite.atlasX,
+      mirror ? ATLAS.mirrorTop : 0,
+      sprite.width,
+      sprite.height,
+      left,
+      top,
+      sprite.width,
+      sprite.height,
+    )
     if (i === frame.controlled) {
+      const head = sy - SPRITE_HEIGHT_PX + 1
       ctx.fillStyle = MARKER
-      ctx.fillRect(sx - 2, sy - 11, 4, 1)
-      ctx.fillRect(sx - 1, sy - 10, 2, 1)
+      ctx.fillRect(sx - 2, head - 4, 5, 1)
+      ctx.fillRect(sx - 1, head - 3, 3, 1)
+      ctx.fillRect(sx, head - 2, 1, 1)
       if (p.energy < 1) {
         // The sprint energy left (#56), shown only once some is spent.
+        const barLeft = sx - Math.floor(SPRITE_WIDTH_PX / 2)
         ctx.fillStyle = 'rgba(0, 0, 0, 0.6)'
-        ctx.fillRect(sx - 4, sy - 14, 8, 2)
+        ctx.fillRect(barLeft, head - 7, SPRITE_WIDTH_PX, 2)
         ctx.fillStyle = MARKER
-        ctx.fillRect(sx - 4, sy - 14, Math.round(8 * p.energy), 2)
+        ctx.fillRect(barLeft, head - 7, Math.round(SPRITE_WIDTH_PX * p.energy), 2)
       }
     }
-  })
+  }
 }
 
-function drawBall(ctx: CanvasRenderingContext2D, frame: Frame): void {
+/**
+ * The ball's art, painted once (#97), and how far it has rolled, for the turn of its panels.
+ */
+function ballArt() {
+  const frames = document.createElement('canvas')
+  frames.width = BALL_SIZE_PX * BALL_FRAMES.length
+  frames.height = BALL_SIZE_PX
+  paintBallFrames(context(frames))
+  const rolled = runDistances()
+  return { frames, rolled }
+}
+
+function drawBall(ctx: CanvasRenderingContext2D, frame: Frame, art: ReturnType<typeof ballArt>) {
   const { ball } = frame.state
   const last = frame.previous.x.length - 1
   const x = lerp(frame.previous.x[last] ?? ball.x, ball.x, frame.alpha)
   const y = lerp(frame.previous.y[last] ?? ball.y, ball.y, frame.alpha)
   const [sx, sy] = toScreen(frame.camera, x, y)
   const lift = Math.round(ball.z * PIXELS_PER_METRE)
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.35)'
-  ctx.fillRect(sx - 1, sy, 2, 1)
-  ctx.fillStyle = '#ffffff'
-  ctx.fillRect(sx - 1, sy - 2 - lift, 2, 2)
+  // The shadow stays on the grass, a pixel to the bottom right, smaller the higher the ball.
+  const [shadowW, shadowH] = ballShadowOf(ball.z)
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.3)'
+  ctx.fillRect(sx - Math.floor(shadowW / 2) + 1, sy, shadowW, shadowH)
+  // Turning only while it rolls on the grass; in the air or in hands it holds its frame.
+  const rolling = ball.z < 0.05 && ball.hands === -1
+  const distanceM = art.rolled.advance(
+    0,
+    rolling ? Math.hypot(ball.vx, ball.vy) : 0,
+    frame.state.tick + frame.alpha,
+  )
+  const half = Math.floor(BALL_SIZE_PX / 2)
+  ctx.drawImage(
+    art.frames,
+    ballFrameOf(distanceM) * BALL_SIZE_PX,
+    0,
+    BALL_SIZE_PX,
+    BALL_SIZE_PX,
+    sx - half,
+    sy - BALL_SIZE_PX + 1 - lift,
+    BALL_SIZE_PX,
+    BALL_SIZE_PX,
+  )
 }
 
 function drawMinimap(ctx: CanvasRenderingContext2D, frame: Frame): void {

@@ -1,6 +1,6 @@
 /**
- * The scenario runner (#84, #85): `@aftertouch/client/testing`, for the demo's dev-only
- * scenario routes. Not part of what Futbol Manager embeds; the published demo leaves it out.
+ * The scenario runner (#84, #85) and the sprite sheet (#95): `@aftertouch/client/testing`, for
+ * the demo's dev-only routes. Not part of what Futbol Manager embeds; the published demo leaves it out.
  */
 import {
   placeScenario,
@@ -73,3 +73,5 @@ export function startScenario(
 }
 
 export { SCENARIOS, slotOf, type Scenario, type ScenarioEnd } from '@aftertouch/engine/testing'
+
+export { SHEET_FACINGS, SHEET_ROWS, SPRITE_SHEET, spriteSheet } from './render/sprite-sheet.ts'

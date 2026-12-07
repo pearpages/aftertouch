@@ -32,7 +32,7 @@ imports `client` and `contract`.
 | contract | The match sheet and match report types, their version, `validateSheet`, and builders for tests (`@aftertouch/contract/testing`) | No dependencies |
 | engine | Simulation, rules, AI, clock, the event log and the report | Its tsconfig has no DOM lib, so it cannot touch the browser |
 | client | Game loop, renderer, camera, input, menus, sound, i18n | Reads engine state; never writes it |
-| demo | The standalone friendlies site | Mounts the client with two sample sheets and shows the match report at full time. In `pnpm dev`, `window.aftertouch` holds the running match, and `#/scenarios` the scenarios |
+| demo | The standalone friendlies site | Mounts the client with two sample sheets and shows the match report at full time. In `pnpm dev`, `window.aftertouch` holds the running match, `#/scenarios` the scenarios, `#/sprites` the sprite sheet |
 
 ### Inside the engine
 
@@ -130,24 +130,26 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
 ### Inside the client
 
 - **A fixed-step loop with an accumulator** (`loop/`): the engine steps at 60 Hz and the
-  renderer interpolates between the last two states. At most 5 steps a frame.
-- **Folders:** `loop/` (fixed step, match loop), `input/` (keyboard, I J K L to binary
+  renderer interpolates the last two states; at most 5 steps a frame.
+- **Folders:** `loop/` (fixed step, match), `input/` (keyboard, I J K L to binary
   angles), `camera/` (view size, lagged follow clamped to the pitch), `render/` (integer
-  scale, canvas renderer), `ports.ts` (the interfaces) and `index.ts` (`startMatch`).
-- **Pixels:** everything is drawn on a 384 × 216 canvas at 5 px per metre (a 76.8 × 43.2 m
-  view), then copied onto the visible canvas at the largest whole-number scale that fits,
-  smoothing off. The camera follows the ball; the score sits beside the match minute (HT and FT, with a banner).
+  scale, sprites, ball, kits, moments, depth, canvas renderer), `ports.ts` (interfaces), `index.ts` (`startMatch`).
+- **Pixels:** a 384 × 216 canvas at 5 px per metre, integer-scaled, smoothing off.
+  Players: 13 × 22 px, outlined, cached per kit; eight directions, a
+  bobbing distance-paced run, kicks, celebrations, throw-ins, back numbers; looks by id;
+  keepers in a kit apart from both teams.
+  Ball: 7 × 7 px, rolling panels; camera on it; score by minute.
 - **Input → commands per tick**, for the player the engine says the human controls. I J K
   L send a move when they change or control moves; S sends a switch; F a kick and D a pass
   when let go, with power from how long it was held (full at 0.5 s); without the ball F
   tackles and D steals at once. Aftertouch is the
-  direction still held just after the kick. Space pauses: no tick runs.
+  direction still held just after the kick. Space pauses.
 - **A recording is the sheet, the seed and the human's commands:** replays, replay tests and
   reproducible bug reports.
-- **Menus (pause, tactic, subs) are drawn on the canvas in pixel art**, with no HTML overlay
+- **Menus (pause, tactic, subs) are drawn on the canvas in pixel art**, no HTML overlay
   ([ADR-0009](docs/adr/0009-canvas-menus.md)).
 - **The outside world sits behind small interfaces** (`ports.ts`): `Renderer`, `InputSource`,
-  `WallClock`, later `AudioOut`. The client's own logic is tested with fakes, without a browser.
+  `WallClock`, later `AudioOut`. The client's logic is tested with fakes.
 - **Scenarios** (#84), in `pnpm dev` only: the engine's `scenarios/` holds them as data,
   places one (`placeScenario`: unlisted players out of play, `still` ones without AI) and
   says how a run ended (`scenarioEnd`), via `@aftertouch/engine/testing`. Only

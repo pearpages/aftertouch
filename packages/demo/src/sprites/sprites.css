@@ -1,0 +1,19 @@
+/* The legend floats in the top-right corner, so the sheet keeps the whole window. */
+.sprites__legend {
+  position: fixed;
+  top: 0.75rem;
+  right: 0.75rem;
+  z-index: 1;
+  max-width: 24rem;
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid #a5d6a7;
+  background: rgba(27, 31, 27, 0.85);
+  color: #e8f5e9;
+  font: 13px/1.5 monospace;
+  box-sizing: border-box;
+}
+
+.sprites__screen {
+  display: block;
+  margin: 0 auto;
+}
