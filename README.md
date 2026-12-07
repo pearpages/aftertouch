@@ -25,7 +25,7 @@ mise trust && mise install && pnpm install
 ## Usage
 
 ```sh
-pnpm dev               # the demo on a local dev server (an empty pitch for now)
+pnpm dev               # the demo on a local dev server (run a player with the arrows; no ball yet)
 pnpm test -- --run     # every test, once
 pnpm build             # the demo into packages/demo/dist
 ```
