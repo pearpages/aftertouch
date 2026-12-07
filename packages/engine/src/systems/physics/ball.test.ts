@@ -111,6 +111,33 @@ describe('kicking', () => {
   })
 })
 
+describe('shots', () => {
+  /** Slot 0 kicks from (x, y) facing `facing`; returns the shot event, if any. */
+  const shoot = (x: number, y: number, facing: number, half: 1 | 2 = 1) => {
+    const state = emptyPitch()
+    state.clock.half = half
+    Object.assign(state.ball, { x, y })
+    kicker(state, facing, 0.5)
+    run(state, 1)
+    return state.events.find((e) => e.type === 'shot')
+  }
+
+  it('records a kick at goal from within 35 m as a shot, on target between the posts', () => {
+    expect(shoot(0, 30, 256)).toMatchObject({ side: 'home', player: 0, onTarget: true })
+    expect(shoot(8, 30, 256)).toMatchObject({ onTarget: false })
+  })
+
+  it('does not count a kick from too far, too wide or the wrong way', () => {
+    expect(shoot(0, 10, 256)).toBeUndefined()
+    expect(shoot(25, 30, 256)).toBeUndefined()
+    expect(shoot(0, 30, 768)).toBeUndefined()
+  })
+
+  it('counts shots at the other end after half-time', () => {
+    expect(shoot(0, -30, 768, 2)).toMatchObject({ side: 'home', onTarget: true })
+  })
+})
+
 describe('aftertouch (ADR-0012)', () => {
   it('curls the ball toward the direction held sideways after the kick', () => {
     const straight = kickHolding(0.5, null).ball
@@ -171,6 +198,14 @@ describe('dribbling and trapping', () => {
 
   it('keeps the ball closer to a better dribbler', () => {
     expect(dribble(1.5).widest).toBeLessThan(dribble(4).widest)
+  })
+
+  it('lets nobody play the ball once the clock has stopped', () => {
+    const state = emptyPitch()
+    state.clock.phase = 'fullTime'
+    kicker(state, 256, 1)
+    run(state, 1)
+    expect(speedOf(state.ball)).toBe(0)
   })
 
   it('stops the ball at the feet of a standing player', () => {

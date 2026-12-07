@@ -30,7 +30,14 @@ describe('goals', () => {
     state.tick = 300
     judge(state)
     expect(state.events).toEqual([
-      { type: 'goal', tick: 300, side: 'home', scorer: 9, ownGoal: false },
+      {
+        type: 'goal',
+        tick: 300,
+        at: { minute: 1, stoppage: 0 },
+        side: 'home',
+        scorer: 9,
+        ownGoal: false,
+      },
     ])
   })
 
@@ -53,14 +60,31 @@ describe('goals', () => {
     }
   })
 
-  it('counts a goal once, then puts the ball on the centre spot after it rests in the net', () => {
+  it('counts a goal once, then lines both sides up for the kickoff after the ball rests in the net', () => {
     const state = ballAt(0, PAST)
+    const striker = state.players[9]!
+    Object.assign(striker, { x: 5, y: 40, vx: 0.1 })
     judgeFor(state, AFTER_GOAL_TICKS)
     expect(state.events).toHaveLength(1)
     expect(state.ball.y).toBe(PAST)
     judge(state)
     expect(state.ball).toMatchObject({ x: 0, y: 0, z: 0, vx: 0, vy: 0, lastTouch: -1 })
+    expect(striker).toMatchObject({ x: striker.kickoffX, y: striker.kickoffY, vx: 0 })
     expect(state.restart.inTicks).toBe(0)
+  })
+
+  it('changes ends in the second half: the home side scores at the −y end', () => {
+    const state = ballAt(0, -PAST, 0, 9)
+    state.clock.half = 2
+    judge(state)
+    expect(state.events[0]).toMatchObject({ side: 'home', ownGoal: false })
+  })
+
+  it('watches no lines while the clock is stopped', () => {
+    const state = ballAt(0, PAST)
+    state.clock.phase = 'fullTime'
+    judge(state)
+    expect(state.events).toEqual([])
   })
 })
 

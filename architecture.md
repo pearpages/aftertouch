@@ -37,7 +37,7 @@ direction.
 | contract | The match sheet and match report types, their version, `validateSheet`, and builders for tests (`@aftertouch/contract/testing`) | No dependencies |
 | engine | Simulation, rules, AI, clock, the event log and the report | Its tsconfig has no DOM lib, so it cannot touch the browser |
 | client | Game loop, renderer, camera, input, menus, sound, i18n | Reads engine state; never writes it |
-| demo | The standalone friendlies site | Mounts the client with two sample sheets. In `pnpm dev`, `window.aftertouch` holds the running match, for the console |
+| demo | The standalone friendlies site | Mounts the client with two sample sheets and shows the match report at full time. In `pnpm dev`, `window.aftertouch` holds the running match, for the console |
 
 ### Inside the engine
 
@@ -57,11 +57,11 @@ Folders in `packages/engine/src/`: `math/` (layer 0), `model/` (1), `systems/<sy
 
 | Layer | Module | Owns | Interface |
 |---|---|---|---|
-| 4 | facade | The engine's public API | `createMatch(sheet)`, `step(state, commands)`, `hashState(state)`; later `simulateMatch(sheet)`, `buildReport(state)` |
-| 3 | pipeline | The order of systems in one tick: commands → AI → fatigue → physics → referee → clock. Today: commands → players → ball → referee | One function; no logic of its own. It also picks the aftertouch strategy |
+| 4 | facade | The engine's public API | `createMatch(sheet)`, `step(state, commands)`, `hashState(state)`, `buildReport(state)`, `matchMinute(state)`; later `simulateMatch(sheet)` |
+| 3 | pipeline | The order of systems in one tick: commands → AI → fatigue → physics → referee → clock. Today: commands → players → ball → referee → clock | One function; no logic of its own. It also picks the aftertouch strategy |
 | 2 | physics | Integration, contacts, possession, ball height and aftertouch. Each player's params live on their body in the state | `advancePlayers(state)`, `advanceBall(state, aftertouch)` |
 | 2 | referee | The rules as a declarative transition table: in play, throw-in, corner, goal kick, free kick, penalty, half-time, shoot-out; fouls and cards. Today: goals and provisional restarts | `judge(state)` |
-| 2 | clock | Ticks → match minute, stoppage time, end of half | `tick(state, events)` |
+| 2 | clock | Counts the half's time and possession, announces stoppage time, blows for half-time (2 s break, ends changed, kickoff) and full time | `advanceClock(state)` |
 | 2 | ai | Team brain (target positions every ~10 ticks) and scored player roles | `decide(state, side, out)` |
 | 2 | fatigue | Stamina drain and its effect on params | `drain(state, params)` |
 | 1 | state | `MatchState`: plain, serialisable, clonable, hashable; pure queries over it | Types and read-only queries |
@@ -69,7 +69,8 @@ Folders in `packages/engine/src/`: `math/` (layer 0), `model/` (1), `systems/<sy
 | 1 | events | The event log's types and the one way to append to it, used by every system | `emit(state, event)` |
 | 1 | tuning | Named constants with unit and reason, one file per system (`model/tuning/`) | Constants |
 | 1 | formations | Each formation as a table of base positions | Data |
-| 1 | report | Folds the event log into a `MatchReport` | `buildReport(events, state)` |
+| 1 | clock, ends, kickoff | The clock's state and `matchMinute`; which end a side defends in a half; lining up for a kickoff | `matchMinute(state)`, `defendedEnd(side, half)`, `kickOff(state)` |
+| 1 | report | Folds the event log into a `MatchReport` | `buildReport(state)` |
 | 0 | math | Vectors as scalars, binary angles (0–1023), trig tables, sfc32 | Pure functions |
 
 **How the layers stay deep and separate.** Each system hides a lot behind one to three
@@ -99,7 +100,17 @@ There are no ports or adapters inside the engine: it has no outside world.
   Running onto the ball pushes it ahead by the player's dribble push; standing traps it. The
   last player to touch it is on the ball, for the scorer. Posts and bar bounce it; the net
   absorbs it. Until the referee's laws (#15), a goal rests the ball in the net for 1.5 s and
-  restarts on the centre spot, and a ball out comes back after 0.5 s just inside the line.
+  both sides line up for the kickoff, and a ball out comes back after 0.5 s just inside the line.
+- **The clock** ([ADR-0006](docs/adr/0006-match-length-and-first-release-scope.md)). A half of
+  2, 3 or 4 real minutes is 45 match minutes (160, 240 or 320 ticks each). Minutes read as on
+  TV: 1′ to 45′, then 45+1. The time the ball rests in the net after goals becomes stoppage
+  time, rounded up to whole minutes, at most +5; a ball out of play does not count. At
+  half-time the ends change: home defends −y in the first half and +y in the second. Once
+  the clock shows full time, nobody can play the ball.
+- **Report stats.** A kick is a shot when it heads for the goal the kicker attacks from within
+  35 m and its straight line passes within 6 m of the posts; on target between them (curl and
+  height are not counted). Possession is the ticks of live play each side was last to touch
+  the ball. Assists, penalties, cards, subs, corners and fouls are not in it yet.
 - **The state is mutated inside `step`, but stays plain data.** With 22 players, mutating in
   place is simpler and faster than building a new state each tick, and plain data can still
   be cloned for tests and hashed to check determinism.
@@ -126,7 +137,8 @@ There are no ports or adapters inside the engine: it has no outside world.
 - **Pixels:** everything is drawn on a 384 × 216 canvas at 5 px per metre (a 76.8 × 43.2 m
   view), then copied onto the visible canvas at the largest whole-number scale that fits,
   smoothing off. Placeholder shapes in kit colours until the pixel art (#31). The camera
-  follows the ball; the score on screen is counted from the event log.
+  follows the ball; the score on screen is counted from the event log, beside the match minute
+  (HT and FT at the breaks, with a banner).
 - **Input → commands per tick.** The arrows send a move when they change; fire sends a kick
   when let go, with power from how long it was held (full at 0.5 s). Aftertouch is the arrow
   direction still held just after the kick.
@@ -141,7 +153,8 @@ There are no ports or adapters inside the engine: it has no outside world.
 - **The API Futbol Manager uses:**
 
   ```ts
-  playMatch(el: HTMLElement, sheet: MatchSheet, opts): Promise<MatchReport>
+  playMatch(el: HTMLElement, sheet: MatchSheet): Promise<MatchReport> // resolves at full time
+  startMatch(el, sheet, { onFullTime }): { stop(), loop } // the same, with a handle to stop it
   simulateMatch(sheet: MatchSheet): MatchReport // the engine, headless
   ```
 

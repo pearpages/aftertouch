@@ -1,5 +1,6 @@
-import type { MatchSheet } from '@aftertouch/contract'
+import type { MatchReport, MatchSheet } from '@aftertouch/contract'
 import {
+  buildReport,
   createMatch,
   step,
   type BinaryAngle,
@@ -30,7 +31,8 @@ export const FULL_POWER_TICKS = 30
  * Runs a match from a valid sheet: on each screen frame it steps the engine as many 60 Hz
  * ticks as wall time owes, turning the human's input into commands (arrows to move, fire held
  * then let go to kick, harder the longer it was held), moves the camera after the ball, and
- * draws once. The outside world comes in through `deps`, so a test drives it with fakes.
+ * draws once. At full time it calls `onFullTime` once with the match report, and keeps drawing.
+ * The outside world comes in through `deps`, so a test drives it with fakes.
  *
  * @example
  * const loop = createMatchLoop(sheet, { clock, input, renderer })
@@ -39,6 +41,7 @@ export const FULL_POWER_TICKS = 30
 export function createMatchLoop(
   sheet: MatchSheet,
   deps: { clock: WallClock; input: InputSource; renderer: Renderer },
+  options: { onFullTime?: (report: MatchReport) => void } = {},
 ): MatchLoop {
   const state = createMatch(sheet)
   const controlled = humanPlayer(state, sheet.humanSide)
@@ -50,6 +53,7 @@ export function createMatchLoop(
   let fireTicks = 0
   let commandsSent = 0
   let cancel: (() => void) | null = null
+  let reported = false
 
   const remember = () => {
     state.players.forEach((p, i) => {
@@ -91,6 +95,10 @@ export function createMatchLoop(
     lastMs = nowMs
     carryMs = due.carryMs
     for (let i = 0; i < due.steps; i++) tick()
+    if (!reported && state.clock.phase === 'fullTime') {
+      reported = true
+      options.onFullTime?.(buildReport(state))
+    }
     deps.renderer.draw({ state, previous, alpha: due.alpha, camera, controlled, sheet })
   }
 

@@ -1,4 +1,5 @@
 import {
+  matchMinute,
   GOAL_DEPTH_M,
   GOAL_HALF_WIDTH_M,
   PITCH_HALF_LENGTH_M,
@@ -202,20 +203,43 @@ function drawMinimap(ctx: CanvasRenderingContext2D, frame: Frame): void {
   ctx.fillRect(bx, by, 1, 1)
 }
 
-/** The score, counted from the event log: the engine's record of what happened. */
+/** The score, counted from the event log, and the match minute (HT and FT at the breaks). */
 function drawScore(ctx: CanvasRenderingContext2D, frame: Frame): void {
+  const { state, sheet } = frame
   let home = 0
   let away = 0
-  for (const event of frame.state.events) {
+  for (const event of state.events) {
     if (event.type !== 'goal') continue
     if (event.side === 'home') home += 1
     else away += 1
   }
-  const text = `${frame.sheet.home.name} ${home} - ${away} ${frame.sheet.away.name}`
+  const text = `${sheet.home.name} ${home} - ${away} ${sheet.away.name}  ${clockText(frame)}`
   ctx.font = '8px monospace'
   ctx.textBaseline = 'top'
   ctx.fillStyle = 'rgba(0, 0, 0, 0.45)'
   ctx.fillRect(4, 4, ctx.measureText(text).width + 6, 11)
   ctx.fillStyle = LINE
   ctx.fillText(text, 7, 6)
+  if (state.clock.phase !== 'play')
+    banner(ctx, state.clock.phase === 'halfTime' ? 'HALF TIME' : 'FULL TIME')
+}
+
+function clockText(frame: Frame): string {
+  const { phase } = frame.state.clock
+  if (phase === 'halfTime') return 'HT'
+  if (phase === 'fullTime') return 'FT'
+  const { minute, stoppage } = matchMinute(frame.state)
+  return stoppage > 0 ? `${minute}+${stoppage}'` : `${minute}'`
+}
+
+function banner(ctx: CanvasRenderingContext2D, text: string): void {
+  ctx.font = '16px monospace'
+  ctx.textBaseline = 'middle'
+  const width = ctx.measureText(text).width + 16
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.6)'
+  ctx.fillRect((VIEW_WIDTH_PX - width) / 2, VIEW_HEIGHT_PX / 2 - 14, width, 28)
+  ctx.fillStyle = MARKER
+  ctx.textAlign = 'center'
+  ctx.fillText(text, VIEW_WIDTH_PX / 2, VIEW_HEIGHT_PX / 2)
+  ctx.textAlign = 'start'
 }

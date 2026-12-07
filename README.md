@@ -35,7 +35,8 @@ gamepad on the desktop, and a package that Futbol Manager embeds.
 
 Playing now: run onto the ball to dribble it. Hold Space and let go to kick; the longer you
 hold, the harder and higher. Just after the kick, hold a direction to bend the ball: sideways
-curls it, back lifts it, forward keeps it low. You control one player for now.
+curls it, back lifts it, forward keeps it low. You control one player for now. A match is two
+halves of 3 minutes; the ends change at half-time, and the report shows at full time.
 
 ## Documentation
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { aSheet } from '@aftertouch/contract/testing'
 import { createMatch } from '../model/create-match.ts'
 import { hashState } from '../model/hash.ts'
+import { buildReport } from '../model/report.ts'
 import { PITCH_HALF_LENGTH_M, PITCH_HALF_WIDTH_M, PLAYABLE_MARGIN_M } from '../model/pitch.ts'
 import type { Command } from '../model/command.ts'
 import { step } from './step.ts'
@@ -85,7 +86,7 @@ describe('step', () => {
     Object.assign(state.ball, { x: 0, y: 30.5 })
     step(state, [kick(9, 0.4)])
     for (let t = 0; t < 120; t++) step(state, NONE)
-    expect(state.events).toEqual([
+    expect(state.events.filter((e) => e.type === 'goal')).toEqual([
       expect.objectContaining({ type: 'goal', side: 'home', scorer: 9, ownGoal: false }),
     ])
   })
@@ -99,6 +100,53 @@ describe('step', () => {
     }
     expect(shoot(5)).toBe(shoot(1))
     expect(shoot(-3)).toBe(shoot(0))
+  })
+})
+
+describe('a whole match, headless', () => {
+  const BREAK = 120
+
+  it.each([2, 3, 4] as const)('ends at the right tick for halves of %i minutes', (minutes) => {
+    const state = createMatch(aSheet({ halfLengthMinutes: minutes }))
+    const end = 2 * minutes * 60 * 60 + BREAK
+    for (let t = 0; t < end - 1; t++) step(state, NONE)
+    expect(state.clock.phase).toBe('play')
+    step(state, NONE)
+    expect(state.clock.phase).toBe('fullTime')
+    expect(state.events.map((e) => e.type)).toEqual(['halfTime', 'fullTime'])
+  })
+
+  it('reports what happened: a goal with its scorer and minute, the shot, possession', () => {
+    const state = createMatch(aSheet({ halfLengthMinutes: 2 }))
+    state.players.forEach((p, i) => {
+      if (i !== 9) Object.assign(p, { x: -36, y: -50 + i * 4 })
+    })
+    Object.assign(state.players[9]!, { x: 0, y: 30, facing: 256 })
+    Object.assign(state.ball, { x: 0, y: 30.5 })
+    for (let t = 0; t < 1000; t++) step(state, NONE)
+    step(state, [kick(9, 0.4)])
+    while (state.clock.phase !== 'fullTime') step(state, NONE)
+    const report = buildReport(state)
+    expect(report.score).toEqual({ home: 1, away: 0 })
+    expect(report.events).toEqual([
+      expect.objectContaining({
+        type: 'goal',
+        scorer: state.players[9]!.id,
+        at: { minute: 7, stoppage: 0 },
+      }),
+    ])
+    expect(report.stats.home).toMatchObject({ shots: 1, shotsOnTarget: 1, possession: 100 })
+    expect(state.events.find((e) => e.type === 'halfTime')).toMatchObject({
+      at: { minute: 45, stoppage: 1 },
+    })
+  })
+
+  it('lines both sides up for the second half at the other ends', () => {
+    const state = createMatch(aSheet({ halfLengthMinutes: 2 }))
+    const keeper = state.players[0]!
+    while (state.clock.half === 1 || state.clock.phase !== 'play') step(state, NONE)
+    expect(keeper.y).toBe(-keeper.kickoffY)
+    expect(keeper.facing).toBe(768)
   })
 })
 
