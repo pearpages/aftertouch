@@ -118,8 +118,10 @@ export const PARRY_KEEP = 0.35
 
 /** A pass (#54) looks for a team-mate within this angle of the passer's facing (45°). */
 export const PASS_CONE_ANGLE = 128
-/** How far a pass goes with no team-mate on the pitch, from a tap (power 0) to a full hold (power 1); the AI keeper passes no further than its max. */
-export const PASS_RANGE_M = { min: 8, max: 45 }
+/** From this power up (D held about 0.25 s) a pass goes into space, not to a team-mate (#70). */
+export const PASS_INTO_SPACE_FROM = 0.5
+/** How far a ball into space goes, from `PASS_INTO_SPACE_FROM` to full power. */
+export const PASS_INTO_SPACE_M = { min: 10, max: 55 }
 /** A pass to a team-mate further off than this is a lofted long ball (#69). */
 export const PASS_LOFT_FROM_M = 25
 /** The lift of a lofted pass: it flies about 1.8 s before landing at the team-mate. */

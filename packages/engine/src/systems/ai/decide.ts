@@ -24,6 +24,7 @@ import {
   CLEARANCE_POWER,
   FREE_OF_M,
   KEEPER_PASS_FROM_M,
+  KEEPER_PASS_UP_TO_M,
   DEEPEST_FROM_GOAL_LINE_M,
   IN_POSITION_M,
   KEEPER_FOLLOW,
@@ -38,7 +39,6 @@ import {
 import {
   KICK_HEIGHT_M,
   PASS_CONE_ANGLE,
-  PASS_RANGE_M,
   STAND_TACKLE_BELOW_M_PER_TICK,
 } from '../../model/tuning/physics.ts'
 
@@ -247,7 +247,7 @@ function freeMate(state: MatchState, keeper: number): number {
     const m = state.players[j]!
     if (j === keeper || m.side !== k.side || m.sentOff || m.position === 'GK') continue
     const d = distanceTo(state, keeper, m.x, m.y)
-    if (d < KEEPER_PASS_FROM_M || d > PASS_RANGE_M.max || d >= bestD) continue
+    if (d < KEEPER_PASS_FROM_M || d > KEEPER_PASS_UP_TO_M || d >= bestD) continue
     if (markedBy(state, j) !== -1 || nearerInCone(state, keeper, j, d)) continue
     best = j
     bestD = d
