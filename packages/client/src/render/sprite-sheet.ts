@@ -1,3 +1,4 @@
+import { BALL_FRAMES, BALL_SIZE_PX, ballFrameOf, paintBallFrames } from './ball.ts'
 import {
   ATLAS,
   RUN_FRAMES,
@@ -13,7 +14,8 @@ import {
  * Every player sprite on one sheet, for looking at the art (#95): the demo's dev-only
  * `#/sprites` page draws it, scaled up. Two kits side by side; in each, a column per direction
  * and a row per pose, the run and the celebration animated. Lying sprites along the bottom, a row
- * per kit: down, sliding and diving, each facing right then left.
+ * per kit: down, sliding and diving, each facing right then left; beside them the ball's four
+ * frames, then the ball rolling.
  */
 
 /** The facings of the sheet's columns: down, down-right, right, up-right, up, then the left. */
@@ -38,6 +40,9 @@ const LYING_ROW_H = 10
 
 /** Shirt numbers for the sheet's players, one and two digits. */
 const SHEET_NUMBERS = [1, 4, 7, 9, 10, 11, 14, 23, 5, 8]
+
+/** A pass's pace, for the rolling ball, in metres per tick (6 m/s). */
+const BALL_ROLL_M_PER_TICK = 0.1
 
 /** A sprinter's speed, for the animated run, in metres per tick (7.2 m/s). */
 const RUN_M_PER_TICK = 0.12
@@ -95,6 +100,11 @@ export function spriteSheet(
     )
   }
 
+  const ballFrames = createCanvas()
+  ballFrames.width = BALL_SIZE_PX * BALL_FRAMES.length
+  ballFrames.height = BALL_SIZE_PX
+  paintBallFrames(ballFrames.getContext('2d')!)
+
   return (tick) => {
     // The pitch's grass, striped, so the art is seen as it is in a match.
     for (let y = 0, i = 0; y < SPRITE_SHEET.height; y += CELL_H, i++) {
@@ -132,5 +142,22 @@ export function spriteSheet(
         })
       })
     })
+    // The ball (#97): its four frames, then rolling at a pass's pace.
+    const ballLeft = MARGIN + 6 * LYING_CELL_W + GAP
+    const frameOf = (k: number) =>
+      k < BALL_FRAMES.length ? k : ballFrameOf(tick * BALL_ROLL_M_PER_TICK)
+    for (let k = 0; k <= BALL_FRAMES.length; k++) {
+      ctx.drawImage(
+        ballFrames,
+        frameOf(k) * BALL_SIZE_PX,
+        0,
+        BALL_SIZE_PX,
+        BALL_SIZE_PX,
+        ballLeft + k * (BALL_SIZE_PX + 4) + (k === BALL_FRAMES.length ? 4 : 0),
+        lyingTop + 4,
+        BALL_SIZE_PX,
+        BALL_SIZE_PX,
+      )
+    }
   }
 }

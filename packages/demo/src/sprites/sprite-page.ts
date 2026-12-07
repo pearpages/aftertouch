@@ -12,7 +12,7 @@ export function mountSprites(host: HTMLElement): void {
   legend.innerHTML = `<strong>Sprites</strong> · ${sampleSheet.home.name} | ${sampleSheet.away.name}
     <br>Columns: ↓ ↘ → ↗ ↑ ↖ ← ↙
     <br>Rows: ${SHEET_ROWS.join(' · ')}
-    <br>Bottom: down, sliding, diving (→ then ←)`
+    <br>Bottom: down, sliding, diving (→ then ←); the ball's frames, then rolling`
 
   const screen = document.createElement('canvas')
   screen.className = 'sprites__screen'

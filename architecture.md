@@ -131,13 +131,13 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
 
 - **A fixed-step loop with an accumulator** (`loop/`): the engine steps at 60 Hz and the
   renderer interpolates between the last two states. At most 5 steps a frame.
-- **Folders:** `loop/` (fixed step, match loop), `input/` (keyboard, I J K L to binary
+- **Folders:** `loop/` (fixed step, match), `input/` (keyboard, I J K L to binary
   angles), `camera/` (view size, lagged follow clamped to the pitch), `render/` (integer
-  scale, sprites, moments, canvas renderer), `ports.ts` (interfaces) and `index.ts` (`startMatch`).
+  scale, sprites, ball, moments, canvas renderer), `ports.ts` (interfaces) and `index.ts` (`startMatch`).
 - **Pixels:** a 384 × 216 canvas at 5 px per metre, integer-scaled, smoothing off.
-  Players: 13 × 22 px sprites, self-coloured outlines, cached per kit; eight directions, a
-  bobbing distance-paced run, kicks, celebrations, throw-ins, back numbers; skin, hair by id.
-  Camera follows the ball; score by the minute (HT, FT).
+  Players: 13 × 22 px, self-outlined, cached per kit; eight directions, a
+  bobbing distance-paced run, kicks, celebrations, throw-ins, back numbers; looks by id.
+  Ball: 7 × 7 px, rolling panels; camera on it; score by minute.
 - **Input → commands per tick**, for the player the engine says the human controls. I J K
   L send a move when they change or control moves; S sends a switch; F a kick and D a pass
   when let go, with power from how long it was held (full at 0.5 s); without the ball F

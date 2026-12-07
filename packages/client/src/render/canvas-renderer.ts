@@ -8,6 +8,7 @@ import {
 import { PIXELS_PER_METRE, VIEW_HEIGHT_PX, VIEW_WIDTH_PX } from '../camera/camera.ts'
 import type { Camera, Frame, Renderer } from '../ports.ts'
 import { integerScale } from './scale.ts'
+import { BALL_FRAMES, BALL_SIZE_PX, ballFrameOf, ballShadowOf, paintBallFrames } from './ball.ts'
 import { kickWatch, scoredAgoTicks } from './moments.ts'
 import {
   ATLAS,
@@ -61,6 +62,7 @@ export function canvasRenderer(host: HTMLElement): Renderer & { dispose(): void 
   const ctx = context(view)
 
   const players = playerArt()
+  const ballSprite = ballArt()
 
   const resize = () => {
     const scale = integerScale(host.clientWidth || innerWidth, host.clientHeight || innerHeight)
@@ -75,7 +77,7 @@ export function canvasRenderer(host: HTMLElement): Renderer & { dispose(): void 
     draw(frame) {
       drawPitch(ctx, frame.camera)
       drawPlayers(ctx, frame, players)
-      drawBall(ctx, frame)
+      drawBall(ctx, frame, ballSprite)
       drawMinimap(ctx, frame)
       drawScore(ctx, frame)
       screenCtx.drawImage(view, 0, 0, screen.width, screen.height)
@@ -289,17 +291,48 @@ function drawPlayers(
   }
 }
 
-function drawBall(ctx: CanvasRenderingContext2D, frame: Frame): void {
+/**
+ * The ball's art, painted once (#97), and how far it has rolled, for the turn of its panels.
+ */
+function ballArt() {
+  const frames = document.createElement('canvas')
+  frames.width = BALL_SIZE_PX * BALL_FRAMES.length
+  frames.height = BALL_SIZE_PX
+  paintBallFrames(context(frames))
+  const rolled = runDistances()
+  return { frames, rolled }
+}
+
+function drawBall(ctx: CanvasRenderingContext2D, frame: Frame, art: ReturnType<typeof ballArt>) {
   const { ball } = frame.state
   const last = frame.previous.x.length - 1
   const x = lerp(frame.previous.x[last] ?? ball.x, ball.x, frame.alpha)
   const y = lerp(frame.previous.y[last] ?? ball.y, ball.y, frame.alpha)
   const [sx, sy] = toScreen(frame.camera, x, y)
   const lift = Math.round(ball.z * PIXELS_PER_METRE)
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.35)'
-  ctx.fillRect(sx - 1, sy, 2, 1)
-  ctx.fillStyle = '#ffffff'
-  ctx.fillRect(sx - 1, sy - 2 - lift, 2, 2)
+  // The shadow stays on the grass, a pixel to the bottom right, smaller the higher the ball.
+  const [shadowW, shadowH] = ballShadowOf(ball.z)
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.3)'
+  ctx.fillRect(sx - Math.floor(shadowW / 2) + 1, sy, shadowW, shadowH)
+  // Turning only while it rolls on the grass; in the air or in hands it holds its frame.
+  const rolling = ball.z < 0.05 && ball.hands === -1
+  const distanceM = art.rolled.advance(
+    0,
+    rolling ? Math.hypot(ball.vx, ball.vy) : 0,
+    frame.state.tick + frame.alpha,
+  )
+  const half = Math.floor(BALL_SIZE_PX / 2)
+  ctx.drawImage(
+    art.frames,
+    ballFrameOf(distanceM) * BALL_SIZE_PX,
+    0,
+    BALL_SIZE_PX,
+    BALL_SIZE_PX,
+    sx - half,
+    sy - BALL_SIZE_PX + 1 - lift,
+    BALL_SIZE_PX,
+    BALL_SIZE_PX,
+  )
 }
 
 function drawMinimap(ctx: CanvasRenderingContext2D, frame: Frame): void {
