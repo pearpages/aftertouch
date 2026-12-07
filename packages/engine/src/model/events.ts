@@ -59,6 +59,11 @@ export type EngineEvent =
       /** The side that takes it. */
       readonly side: Side
     })
+  | (At & {
+      readonly type: 'stoppageTime'
+      /** Minutes added at the end of regular time, +1 to +5, as the fourth official shows them. */
+      readonly minutes: number
+    })
   | (At & { readonly type: 'halfTime' })
   | (At & { readonly type: 'fullTime' })
 

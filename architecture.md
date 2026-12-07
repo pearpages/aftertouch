@@ -109,8 +109,9 @@ There are no ports or adapters inside the engine: it has no outside world.
   a side as the kick is taken and parries within reach.
 - **The clock** ([ADR-0006](docs/adr/0006-match-length-and-first-release-scope.md)). A half of
   2, 3 or 4 real minutes is 45 match minutes (160, 240 or 320 ticks each). Minutes read as on
-  TV: 1′ to 45′, then 45+1. The time the ball rests in the net after goals becomes stoppage
-  time, rounded up to whole minutes, at most +5; a ball out of play does not count. At
+  TV: 1′ to 45′, then 45+1. Goals, fouls, cards, penalties and restarts waiting
+  over 3 s add match seconds (`STOPPAGE_SECONDS`), announced at 45′ and 90′ rounded up, at
+  most +5. At
   half-time the ends change: home defends −y in the first half and +y in the second. Once
   the clock shows full time, nobody can play the ball.
 - **Report stats.** A kick is a shot when it heads for the goal the kicker attacks from within
