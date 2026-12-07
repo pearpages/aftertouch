@@ -54,9 +54,9 @@ nearest of all when nobody is there, with just the pace to get there: along the 
 25 m, lofted further. It is exact (#100): it arrives at their feet, whatever the passer's
 `passing`, and takes no aftertouch, so a direction still held does not bend it away.
 
-A pass held past power 0.75 (D held about 0.4 s, #100) goes into space instead (#70): the
-way the passer faces, through a spot 10 m away at 0.75 rising to 55 m at full power. Up to
-32.5 m (power 0.875) it is exact; beyond, the further, the less precise (#100): it aims at a
+A pass held past power 0.5, half the pass bar (D held about 0.4 s, as the bar fills in
+0.8 s, #100), goes into space instead (#70): the way the passer faces, through a spot 10 m
+away at 0.5 rising to 55 m at full power. Up to 32.5 m (power 0.75) it is exact; beyond, the further, the less precise (#100): it aims at a
 spot up to `pass error × 2 × (d − 32.5) / 22.5` from there, `d` being the spot's distance in
 metres, in any direction, rolled on the match's seeded PRNG. So at 43.75 m it misses by up to
 the pass error, and at 55 m by up to twice it.

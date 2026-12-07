@@ -43,8 +43,8 @@ Playing now: run with I J K L (up, left, down, right) onto the ball to dribble i
 and let go to shoot; the longer you
 hold, the harder and higher. D passes to the nearest team-mate you face (the nearest of all when
 nobody is in front), along the ground, or in the air when they are over 25 m away, always
-to their feet. Hold D for about 0.4 s or more and the ball goes into
-space the way you face instead: 10 m just past that, up to 55 m at half a second. It
+to their feet. Hold D past half its bar (about 0.4 s) and the ball goes into
+space the way you face instead: 10 m just past that, up to 55 m with the bar full (0.8 s). It
 is exact up to 32.5 m; further, the longer, the less precise, and a better passer misses by
 less. While
 you hold F or D, a bar over your player's head fills with the power: orange for a shot, cyan

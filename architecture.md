@@ -88,14 +88,13 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
 - **One command type** for both the human and the AI: `Move`, `Sprint`, `Kick`, `Pass`, `Tackle`, `Steal` and the
   human's `Switch`; `ChangeTactic` and `Substitute` to come. The AI never switches (P3).
 - **The ball.** A kick goes the way the kicker faces, power 0–1: a
-  tap rolls, braking steadily to a stop (#81), a full kick rises. For 20 ticks, aftertouch steers it
+  tap rolls to a stop (#81), a full kick rises. For 20 ticks, aftertouch steers it
   from the kicker's held direction ([ADR-0012](docs/adr/0012-aftertouch-from-held-direction.md)).
-  A pass goes to the nearest team-mate within 45° (#69), or held past 0.75 into space,
+  A pass goes to the nearest team-mate within 45° (#69), or held past half power into space,
   10–55 m (#70), run onto by the team-mate there first, controlled (#92); it leaves at 22+ m/s,
   arrives at 18, or flies 1.2 s lofted past 25 m (#79).
-  Players stop dead and turn at once (#67).
-  A sprint runs 25% faster while energy lasts. The carrier keeps it at their feet ([ADR-0016](docs/adr/0016-close-control.md)); a kick frees it, a nearer rival takes it. Posts and bar bounce it; the net
-  stops it.
+  Players stop dead, turn at once (#67).
+  Sprinting is 25% faster while energy lasts. The carrier keeps it at their feet ([ADR-0016](docs/adr/0016-close-control.md)); a kick frees it, a nearer rival takes it. Posts and bar bounce it; nets stop it.
 - **Restarts.** The referee sets the ball down and teleports the taker beside it, opponents
   9.15 m away (2 m at a throw-in). At the kickoff the taker faces a partner, so an unaimed
   kick is a pass. Until the kick only the taker plays the ball, turning on the spot: the human
@@ -141,7 +140,7 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   Ball: 7 × 7 px, rolling panels; camera on it; score by minute.
 - **Input → commands per tick**, for the human's player. I J K
   L send a move when they change or control moves; S sends a switch; F a kick and D a pass
-  when let go, with power from how long it was held (full at 0.5 s; a bar shows it); without the ball F
+  when let go, with power from how long it was held (full at 0.5 s, a pass 0.8 s; a bar shows it); without the ball F
   tackles and D steals at once. Aftertouch is the
   direction still held just after a kick, never a pass to a team-mate. Space pauses.
 - **A recording is the sheet, the seed and the human's commands:** replays, tests, bug reports.
