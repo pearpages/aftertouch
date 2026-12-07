@@ -426,7 +426,7 @@ describe('a pass (#69)', () => {
     return state.ball.lastTouch
   }
 
-  it('goes to the nearest team-mate within 45° of the facing, from a tap to just under 0.5', () => {
+  it('goes to the nearest team-mate within 45° of the facing, from a tap to just under 0.5, half the pass bar (#100)', () => {
     for (const power of [0, 0.25, 0.49]) {
       const state = emptyPitch()
       passer(state, power)
@@ -554,7 +554,7 @@ describe('a pass (#69)', () => {
     expect(ticks).toBeLessThan(78)
   })
 
-  it('goes into space the way the passer faces when held past 0.5, further the longer (#70)', () => {
+  it('goes into space the way the passer faces when held past 0.5, further the longer (#70, #100)', () => {
     /** Where the ball is, and how fast, as it reaches `spotM` up the pitch, with a team-mate off to the side in the cone. */
     const atSpot = (power: number, spotM: number) => {
       const state = emptyPitch()
@@ -611,6 +611,17 @@ describe('a pass (#69)', () => {
     expect(state.ball.passIntoSpace).toBe(true)
   })
 
+  it("runs a scenario's still team-mate onto a pass into space when they get there first (#100)", () => {
+    const state = emptyPitch()
+    passer(state, 0.6) // into space, 19 m up the pitch
+    place(state, 9, 4, 12)
+    state.players[9]!.still = true
+    run(state, 1)
+    expect(state.ball.passTo).toBe(9)
+    for (let t = 0; t < 600 && state.ball.lastTouch === 0; t++) run(state, 1)
+    expect(state.ball.lastTouch).toBe(9)
+  })
+
   it('marks a pass to a team-mate as not into space (#92)', () => {
     const state = emptyPitch()
     passer(state, 0.3)
@@ -638,32 +649,93 @@ describe('a pass (#69)', () => {
     expect(state.events.some((e) => e.type === 'shot')).toBe(false)
   })
 
-  it("arrives within the pass error of the team-mate's feet, nearer for a better passer, from the seeded PRNG", () => {
-    /** How near the ball passes the spot where the team-mate stood, over 40 seeds. */
-    const misses = (errorM: number) => {
-      const out: number[] = []
-      for (let seed = 1; seed <= 40; seed++) {
-        const state = createMatch(aSheet({ seed }))
-        state.players.forEach((p, i) => Object.assign(p, { x: -36, y: -50 + i * 4 }))
-        const p = passer(state, 0)
-        Object.assign(p, { params: { ...p.params, passErrorM: errorM } })
-        place(state, 5, 0, 15)
+  /**
+   * How near the ball passes (x, y) after slot 0 passes with `power` and pass error `errorM`,
+   * for each of 40 seeds; everyone else stands far off, so nobody plays it meanwhile.
+   */
+  const misses = (power: number, errorM: number, x: number, y: number) => {
+    const out: number[] = []
+    for (let seed = 1; seed <= 40; seed++) {
+      const state = createMatch(aSheet({ seed }))
+      state.players.forEach((p, i) => Object.assign(p, { x: -36, y: -50 + i * 4 }))
+      const p = passer(state, power)
+      Object.assign(p, { params: { ...p.params, passErrorM: errorM } })
+      if (power < 0.5) place(state, 5, x, y)
+      run(state, 1)
+      if (power < 0.5) place(state, 5, -36, -30) // out of the way, so nobody controls it
+      // The nearest the ball's path comes, between ticks too: it moves about 0.4 m a tick.
+      let nearest = Infinity
+      for (let t = 0; t < 150; t++) {
+        const [ax, ay] = [state.ball.x, state.ball.y]
         run(state, 1)
-        place(state, 5, -36, -30) // out of the way, so nobody controls it
-        let nearest = Infinity
-        for (let t = 0; t < 240; t++) {
-          run(state, 1)
-          nearest = Math.min(nearest, Math.hypot(state.ball.x, state.ball.y - 15))
-        }
-        out.push(nearest)
+        const [bx, by] = [state.ball.x - ax, state.ball.y - ay]
+        const along = bx * bx + by * by
+        const k =
+          along === 0 ? 0 : Math.max(0, Math.min(1, ((x - ax) * bx + (y - ay) * by) / along))
+        nearest = Math.min(nearest, Math.hypot(ax + k * bx - x, ay + k * by - y))
       }
-      return out
+      out.push(nearest)
     }
-    const good = misses(0.5)
-    const poor = misses(4)
-    expect(Math.max(...good)).toBeLessThanOrEqual(0.5 + 1e-6)
-    expect(Math.max(...poor)).toBeLessThanOrEqual(4 + 1e-6)
-    const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length
-    expect(mean(poor)).toBeGreaterThan(4 * mean(good))
+    return out
+  }
+  const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length
+  /** A ball sent 55 m along a binary angle (a step is 0.35°) can be 0.17 m off its spot. */
+  const ROUNDING_M = 0.2
+
+  it('takes no aftertouch to a team-mate: a direction still held does not bend it off their feet (#100)', () => {
+    // The team-mate up and to the right; the passer still holding up the pitch, which would
+    // curl it away (in the short-pass scenario it passed them by 0.75 m, out of their reach).
+    const up: AftertouchStrategy = { name: 'up', steer: () => 256 }
+    const state = emptyPitch()
+    passer(state, 0)
+    place(state, 5, 10, 9)
+    run(state, 1, up)
+    expect(state.ball.passTo).toBe(5)
+    place(state, 5, -36, -30) // out of the way, to see where the ball goes
+    let nearest = Infinity
+    for (let t = 0; t < 120; t++) {
+      run(state, 1, up)
+      nearest = Math.min(nearest, Math.hypot(state.ball.x - 10, state.ball.y - 9))
+    }
+    expect(nearest).toBeLessThan(0.25)
+  })
+
+  it('still takes aftertouch into space', () => {
+    const xAfter = (steer: AftertouchStrategy) => {
+      const state = emptyPitch()
+      passer(state, 0.6)
+      run(state, 40, steer)
+      return state.ball.x
+    }
+    const curled = xAfter({ name: 'right', steer: () => 0 })
+    const straight = xAfter({ name: 'none', steer: () => null })
+    expect(curled - straight).toBeGreaterThan(0.3)
+  })
+
+  it("arrives exactly at the team-mate's feet, however poor the passer (#100)", () => {
+    for (const power of [0, 0.3, 0.49]) {
+      expect(Math.max(...misses(power, 4, 0, 15))).toBeLessThan(0.05)
+    }
+  })
+
+  it('into space, is exact up to 32.5 m, then misses more the further, up to twice the pass error at 55 m (#100)', () => {
+    // The spot it aims at: 10 m up at 0.5, 19 m at 0.6, 32.5 m at 0.75, 43.75 m at 0.875,
+    // 55 m at full power.
+    expect(Math.max(...misses(0.5, 4, 0, 10))).toBeLessThan(ROUNDING_M)
+    expect(Math.max(...misses(0.6, 4, 0, 19))).toBeLessThan(ROUNDING_M)
+    expect(Math.max(...misses(0.75, 4, 0, 32.5))).toBeLessThan(ROUNDING_M)
+    const further = misses(0.875, 4, 0, 43.75)
+    const full = misses(1, 4, 0, 55)
+    expect(Math.max(...further)).toBeLessThanOrEqual(4 + ROUNDING_M)
+    expect(Math.max(...full)).toBeLessThanOrEqual(8 + ROUNDING_M)
+    expect(mean(further)).toBeGreaterThan(0.5)
+    expect(mean(full)).toBeGreaterThan(1.5 * mean(further))
+  })
+
+  it('into space, misses less for a better passer, from the seeded PRNG', () => {
+    const good = misses(1, 0.5, 0, 55)
+    const poor = misses(1, 4, 0, 55)
+    expect(Math.max(...good)).toBeLessThanOrEqual(1 + ROUNDING_M)
+    expect(mean(poor)).toBeGreaterThan(2.5 * mean(good))
   })
 })

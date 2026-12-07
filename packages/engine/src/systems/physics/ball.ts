@@ -39,6 +39,8 @@ import {
   PASS_LOFT_LIFT_M_PER_TICK,
   PASS_INTO_SPACE_FROM,
   PASS_INTO_SPACE_M,
+  PASS_SPACE_ERRORS_AT_FULL,
+  PASS_SPACE_EXACT_UP_TO_M,
   PASS_ARRIVES_M_PER_TICK,
   PASS_LEAVES_MIN_M_PER_TICK,
   ROLLING_BRAKE_M_PER_TICK2,
@@ -130,6 +132,9 @@ function kick(state: MatchState): void {
       const mate = power < PASS_INTO_SPACE_FROM ? passTarget(state, i) : -1
       let aimX: number
       let aimY: number
+      // How far past the exact range the spot is, 0 up to PASS_SPACE_EXACT_UP_TO_M and 1 at
+      // the longest ball into space; 0 to a team-mate.
+      let beyond = 0
       ball.passTo = mate
       ball.passIntoSpace = mate === -1
       if (mate !== -1) {
@@ -141,11 +146,16 @@ function kick(state: MatchState): void {
           (1 - PASS_INTO_SPACE_FROM)
         const spaceM =
           PASS_INTO_SPACE_M.min + (PASS_INTO_SPACE_M.max - PASS_INTO_SPACE_M.min) * into
+        beyond =
+          Math.max(0, spaceM - PASS_SPACE_EXACT_UP_TO_M) /
+          (PASS_INTO_SPACE_M.max - PASS_SPACE_EXACT_UP_TO_M)
         aimX = ball.x + cosOf(p.facing) * spaceM
         aimY = ball.y + sinOf(p.facing) * spaceM
       }
-      // It aims at a spot up to the passer's pass error from there (`passing`).
-      const missM = nextFloat(state.rng) * p.params.passErrorM
+      // To a team-mate, or into space up to PASS_SPACE_EXACT_UP_TO_M, it is exact; further, it
+      // misses by more, up to PASS_SPACE_ERRORS_AT_FULL pass errors (`passing`) at the longest
+      // (#100). Both rolls are made either way, so the PRNG moves on the same for every pass.
+      const missM = nextFloat(state.rng) * p.params.passErrorM * PASS_SPACE_ERRORS_AT_FULL * beyond
       const missAngle = Math.floor(nextFloat(state.rng) * ANGLES)
       const dx = aimX + cosOf(missAngle) * missM - ball.x
       const dy = aimY + sinOf(missAngle) * missM - ball.y
@@ -175,7 +185,8 @@ function kick(state: MatchState): void {
     }
     ball.aftertouch.by = i
     ball.aftertouch.angle = angle
-    ball.aftertouch.ticksLeft = AFTERTOUCH_TICKS
+    // A pass to a team-mate goes to their feet (#100): a direction still held does not bend it.
+    ball.aftertouch.ticksLeft = p.kickIsPass && !ball.passIntoSpace ? 0 : AFTERTOUCH_TICKS
     if (!p.kickIsPass) judgeShot(state, i)
     if (state.restart.waiting && state.restart.kind === 'penalty') dive(state, p)
     return
@@ -184,7 +195,7 @@ function kick(state: MatchState): void {
 
 /**
  * The runner of a pass into space (#92): the team-mate who reaches (x, y) first at top speed,
- * never the keeper, nor a scenario's still player; −1 with nobody to run.
+ * never the keeper; a scenario's still player too, who runs onto it (#100); −1 with nobody.
  */
 function runnerFor(state: MatchState, passer: number, x: number, y: number): number {
   const p = state.players[passer]!
@@ -192,7 +203,7 @@ function runnerFor(state: MatchState, passer: number, x: number, y: number): num
   let bestTicks = Infinity
   for (let i = 0; i < state.players.length; i++) {
     const mate = state.players[i]!
-    if (i === passer || mate.side !== p.side || mate.outOfPlay || mate.still) continue
+    if (i === passer || mate.side !== p.side || mate.outOfPlay) continue
     if (mate.position === 'GK') continue
     const dx = x - mate.x
     const dy = y - mate.y

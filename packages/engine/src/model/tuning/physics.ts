@@ -136,10 +136,20 @@ export const HANDS_RELEASE_POWER = 1
 
 /** A pass (#54) looks for a team-mate within this angle of the passer's facing (45°). */
 export const PASS_CONE_ANGLE = 128
-/** From this power up (D held about 0.25 s) a pass goes into space, not to a team-mate (#70). */
+/**
+ * From this power up, half the pass bar (D held about 0.4 s, #100), a pass goes into space, not
+ * to a team-mate (#70).
+ */
 export const PASS_INTO_SPACE_FROM = 0.5
 /** How far a ball into space goes, from `PASS_INTO_SPACE_FROM` to full power. */
 export const PASS_INTO_SPACE_M = { min: 10, max: 55 }
+/** A pass into space to a spot up to this far off is exact (#100), as is one to a team-mate. */
+export const PASS_SPACE_EXACT_UP_TO_M = 32.5
+/**
+ * How many pass errors a full-power ball into space can miss by (#100): the miss grows from 0
+ * at `PASS_SPACE_EXACT_UP_TO_M` to this many at `PASS_INTO_SPACE_M.max`.
+ */
+export const PASS_SPACE_ERRORS_AT_FULL = 2
 /** A pass to a team-mate further off than this is a lofted long ball (#69). */
 export const PASS_LOFT_FROM_M = 25
 /** The lift of a lofted pass: a low, fast path, about 1.2 s before landing at the team-mate (#79). */

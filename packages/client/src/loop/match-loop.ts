@@ -29,19 +29,22 @@ export interface MatchLoop {
 
 const NONE: readonly Command[] = []
 const BODIES = 23 // 22 players and the ball
-/**
- * Ticks shoot or pass must be held for full power (0.5 s): the hardest shot, or the longest
- * pass; a one-tick tap is power 0.
- */
+/** Ticks shoot must be held for full power (0.5 s), the hardest shot; a one-tick tap is power 0. */
 export const FULL_POWER_TICKS = 30
+/**
+ * Ticks pass must be held for full power (0.8 s), the longest ball into space. Slower than a
+ * shot, so half the bar, where a pass stops going to a team-mate, is about 0.4 s (#100).
+ */
+export const FULL_PASS_POWER_TICKS = 48
 
-/** The power of a shot or pass held for `ticks`: 0 for a one-tick tap, 1 from 0.5 s. */
-export const powerOf = (ticks: number): number => Math.min(1, (ticks - 1) / FULL_POWER_TICKS)
+/** The power of a key held for `ticks`: 0 for a one-tick tap, 1 from `fullTicks`. */
+export const powerOf = (ticks: number, fullTicks: number): number =>
+  Math.min(1, (ticks - 1) / fullTicks)
 
 /** What a shot or pass held so far would send if let go now (#98), or null for neither. */
 export function chargeOf(shootTicks: number, passTicks: number): Charge | null {
-  if (shootTicks > 0) return { kind: 'shoot', power: powerOf(shootTicks) }
-  if (passTicks > 0) return { kind: 'pass', power: powerOf(passTicks) }
+  if (shootTicks > 0) return { kind: 'shoot', power: powerOf(shootTicks, FULL_POWER_TICKS) }
+  if (passTicks > 0) return { kind: 'pass', power: powerOf(passTicks, FULL_PASS_POWER_TICKS) }
   return null
 }
 
@@ -132,7 +135,11 @@ export function createMatchLoop(
     } else if (!held.shoot && shootTackled) {
       shootTackled = false
     } else if (!held.shoot && shootTicks > 0) {
-      commands.push({ type: 'kick', player: controlled, power: powerOf(shootTicks) })
+      commands.push({
+        type: 'kick',
+        player: controlled,
+        power: powerOf(shootTicks, FULL_POWER_TICKS),
+      })
       shootTicks = 0
     }
     if (held.pass && passTicks === 0 && !passIdle && !hasBall(state, controlled)) {
@@ -144,7 +151,11 @@ export function createMatchLoop(
     } else if (!held.pass && passIdle) {
       passIdle = false
     } else if (!held.pass && passTicks > 0) {
-      commands.push({ type: 'pass', player: controlled, power: powerOf(passTicks) })
+      commands.push({
+        type: 'pass',
+        player: controlled,
+        power: powerOf(passTicks, FULL_PASS_POWER_TICKS),
+      })
       passTicks = 0
     }
     if (held.switch && !switchHeld) commands.push({ type: 'switch' })

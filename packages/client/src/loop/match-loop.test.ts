@@ -10,7 +10,7 @@ import {
   type WallClock,
 } from '../ports.ts'
 import { STEP_MS } from './fixed-step.ts'
-import { chargeOf, createMatchLoop, FULL_POWER_TICKS } from './match-loop.ts'
+import { chargeOf, createMatchLoop, FULL_PASS_POWER_TICKS, FULL_POWER_TICKS } from './match-loop.ts'
 
 /** A wall clock the test drives: `frame(ms)` advances time and runs the frame callback. */
 const fakeClock = () => {
@@ -180,7 +180,7 @@ describe('the power bar (#98)', () => {
       Object.assign(loop.state.ball, ballAtFeet ? { x: 0, y: 0 } : { x: 20, y: 20 })
       loop.start()
       input.hold({ [key]: true })
-      for (let i = 0; i < FULL_POWER_TICKS + 5; i++) clock.frame(STEP_MS)
+      for (let i = 0; i < FULL_PASS_POWER_TICKS + 5; i++) clock.frame(STEP_MS)
       input.hold({})
       clock.frame(STEP_MS)
       return render.frames.map((f) => f.charge)
@@ -190,7 +190,11 @@ describe('the power bar (#98)', () => {
     expect(shot[FULL_POWER_TICKS / 2]!.power).toBeCloseTo(0.5, 1)
     expect(shot.at(-2)).toEqual({ kind: 'shoot', power: 1 })
     expect(shot.at(-1)).toBeNull()
-    expect(charges('pass', true).at(-2)).toEqual({ kind: 'pass', power: 1 })
+    const pass = charges('pass', true)
+    // The pass bar fills slower (#100): halfway, where a pass turns into one into space, at 0.4 s.
+    expect(pass[FULL_POWER_TICKS]!.power).toBeCloseTo(0.6, 1)
+    expect(pass[24]!.power).toBeCloseTo(0.5, 1)
+    expect(pass.at(-2)).toEqual({ kind: 'pass', power: 1 })
     expect(charges('shoot', false).every((c) => c === null)).toBe(true)
     expect(charges('pass', false).every((c) => c === null)).toBe(true)
   })
@@ -198,12 +202,14 @@ describe('the power bar (#98)', () => {
   it('is the same power the kick or pass is sent with', () => {
     expect(chargeOf(0, 0)).toBeNull()
     expect(chargeOf(1, 0)).toEqual({ kind: 'shoot', power: 0 })
-    expect(chargeOf(0, FULL_POWER_TICKS + 1)).toEqual({ kind: 'pass', power: 1 })
+    expect(chargeOf(FULL_POWER_TICKS + 1, 0)).toEqual({ kind: 'shoot', power: 1 })
+    expect(chargeOf(0, FULL_POWER_TICKS + 1)).toEqual({ kind: 'pass', power: 0.625 })
+    expect(chargeOf(0, FULL_PASS_POWER_TICKS + 1)).toEqual({ kind: 'pass', power: 1 })
   })
 })
 
 describe('passing (#54)', () => {
-  it('passes when pass is let go: to the nearest team-mate up to about 0.25 s, into space after (#69, #70)', () => {
+  it('passes when pass is let go: to the nearest team-mate up to about 0.4 s, into space after (#69, #70, #100)', () => {
     const passAfterHolding = (ticks: number) => {
       const { clock, input, loop } = setup()
       const slot = loop.controlled
@@ -221,10 +227,12 @@ describe('passing (#54)', () => {
     const tap = passAfterHolding(1)
     expect(Math.hypot(tap.vx, tap.vy)).toBeGreaterThan(0)
     // The same pass to the same team-mate, who has moved a little with the block meanwhile.
-    const half = passAfterHolding(FULL_POWER_TICKS / 2)
-    expect(half.vx).toBeCloseTo(tap.vx, 1)
-    expect(half.vy).toBeCloseTo(tap.vy, 1)
-    const full = passAfterHolding(FULL_POWER_TICKS)
+    for (const ticks of [FULL_POWER_TICKS / 2, 23]) {
+      const held = passAfterHolding(ticks)
+      expect(held.vx).toBeCloseTo(tap.vx, 1)
+      expect(held.vy).toBeCloseTo(tap.vy, 1)
+    }
+    const full = passAfterHolding(FULL_PASS_POWER_TICKS)
     expect(full).not.toEqual(tap)
     expect(full.vy).toBeGreaterThan(0) // the way the player faces
   })

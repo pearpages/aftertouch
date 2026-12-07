@@ -88,14 +88,13 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
 - **One command type** for both the human and the AI: `Move`, `Sprint`, `Kick`, `Pass`, `Tackle`, `Steal` and the
   human's `Switch`; `ChangeTactic` and `Substitute` to come. The AI never switches (P3).
 - **The ball.** A kick goes the way the kicker faces, power 0–1: a
-  tap rolls, braking steadily to a stop (#81), a full kick rises. For 20 ticks, aftertouch steers it
+  tap rolls to a stop (#81), a full kick rises. For 20 ticks, aftertouch steers it
   from the kicker's held direction ([ADR-0012](docs/adr/0012-aftertouch-from-held-direction.md)).
-  A pass goes to the nearest team-mate within 45° (#69), or held past 0.5 into space,
+  A pass goes to the nearest team-mate within 45° (#69), or held past half power into space,
   10–55 m (#70), run onto by the team-mate there first, controlled (#92); it leaves at 22+ m/s,
   arrives at 18, or flies 1.2 s lofted past 25 m (#79).
-  Players stop dead and turn at once (#67).
-  A sprint runs 25% faster while energy lasts. The carrier keeps it at their feet ([ADR-0016](docs/adr/0016-close-control.md)); a kick frees it, a nearer rival takes it. Posts and bar bounce it; the net
-  stops it.
+  Players stop dead, turn at once (#67).
+  Sprinting is 25% faster while energy lasts. The carrier keeps it at their feet ([ADR-0016](docs/adr/0016-close-control.md)); a kick frees it, a nearer rival takes it. Posts and bar bounce it; nets stop it.
 - **Restarts.** The referee sets the ball down and teleports the taker beside it, opponents
   9.15 m away (2 m at a throw-in). At the kickoff the taker faces a partner, so an unaimed
   kick is a pass. Until the kick only the taker plays the ball, turning on the spot: the human
@@ -130,7 +129,7 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
 ### Inside the client
 
 - **A fixed-step loop with an accumulator** (`loop/`): the engine steps at 60 Hz and the
-  renderer interpolates the last two states; at most 5 steps a frame.
+  renderer interpolates the last two states, at most 5 steps a frame.
 - **Folders:** `loop/` (fixed step, match), `input/` (keyboard, I J K L to binary
   angles), `camera/` (view size, lagged follow clamped to the pitch), `render/` (integer
   scale, sprites, ball, kits, moments, depth, canvas renderer), `ports.ts` (interfaces), `index.ts` (`startMatch`).
@@ -141,11 +140,10 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   Ball: 7 × 7 px, rolling panels; camera on it; score by minute.
 - **Input → commands per tick**, for the human's player. I J K
   L send a move when they change or control moves; S sends a switch; F a kick and D a pass
-  when let go, with power from how long it was held (full at 0.5 s; a bar shows it); without the ball F
+  when let go, with power from how long it was held (full at 0.5 s, a pass 0.8 s; a bar shows it); without the ball F
   tackles and D steals at once. Aftertouch is the
-  direction still held just after the kick. Space pauses.
-- **A recording is the sheet, the seed and the human's commands:** replays, replay tests and
-  reproducible bug reports.
+  direction still held just after a kick, never a pass to a team-mate. Space pauses.
+- **A recording is the sheet, the seed and the human's commands:** replays, tests, bug reports.
 - **Menus (pause, tactic, subs) are drawn on the canvas in pixel art**, no HTML overlay
   ([ADR-0009](docs/adr/0009-canvas-menus.md)).
 - **The outside world sits behind small interfaces** (`ports.ts`): `Renderer`, `InputSource`,
@@ -154,7 +152,7 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   places one (`placeScenario`: unlisted players out of play, `still` ones without AI) and
   says how a run ended (`scenarioEnd`), via `@aftertouch/engine/testing`. Only
   `@aftertouch/client/testing` (`startScenario`, which freezes at the end) may import it. The
-  demo loads its routes on demand, so `pnpm build` leaves them out.
+  demo loads them on demand; `pnpm build` leaves them out.
 - **The API Futbol Manager uses:**
 
   ```ts
