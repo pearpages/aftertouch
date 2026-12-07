@@ -21,6 +21,9 @@ import {
   AFTERTOUCH_TICKS,
   AIR_KEEP,
   BALL_RADIUS_M,
+  BLOCK_KEEP,
+  CONTROL_BELOW_M_PER_TICK,
+  CONTROL_CATCH_M_PER_TICK,
   BOUNCE_KEEP,
   BOUNCE_MIN_M_PER_TICK,
   GRAVITY_M_PER_TICK2,
@@ -42,6 +45,7 @@ import {
   SHOT_WIDE_M,
   ROLLING_STOP_M_PER_TICK,
   STANDING_M_PER_TICK,
+  STAND_LEAD_M,
   SUBSTEPS,
   TOUCH_HEIGHT_M,
   TOUCH_REACH_M,
@@ -52,8 +56,8 @@ import type { AftertouchStrategy } from './aftertouch.ts'
 
 /**
  * Moves the ball one tick: the kicks asked for this tick, aftertouch from `aftertouch`,
- * gravity, bounces and friction, the posts, the bar and the net, then a touch by the nearest
- * player (a dribble push, or a trap when they stand). A kick toward goal emits a `shot` event.
+ * gravity, bounces and friction, the posts, the bar and the net, then close control by the
+ * carrier, or a block (#68). A kick toward goal emits a `shot` event.
  * While the ball is dead, or the clock is stopped, it still moves (it settles in the net) but
  * nobody can play it; while a restart waits, only its taker can (a throw-in is a softer,
  * lofted throw, never steered). A penalty kick makes the keeper dive; a diving keeper parries
@@ -367,9 +371,13 @@ function catchInNet(ball: Ball): void {
 }
 
 /**
- * The nearest player within reach plays the ball (the lower slot on a tie). Running, they push
- * it ahead the way they face, faster than they run by their dribble push; standing, they trap
- * it. Another player's touch ends the kicker's aftertouch.
+ * Close control (#68, ADR-0016). The carrier, the last to touch the ball while it is within
+ * kicking reach, keeps it at their feet: each tick it moves toward a spot just ahead of them,
+ * their dribble lead running and `STAND_LEAD_M` standing, catching up by at most
+ * `CONTROL_CATCH_M_PER_TICK`, so a turn or a stop never leaves it behind. A rival within touching
+ * reach and nearer the ball than the carrier takes it; a team-mate does not. A ball arriving
+ * faster than `CONTROL_BELOW_M_PER_TICK` (a shot) bounces back off the player instead. Players
+ * sliding, down or diving play no part. Another player's touch ends the kicker's aftertouch.
  */
 function touch(state: MatchState): void {
   const { ball } = state
@@ -378,7 +386,7 @@ function touch(state: MatchState): void {
   let best = TOUCH_REACH_M * TOUCH_REACH_M
   for (let i = 0; i < state.players.length; i++) {
     const p = state.players[i]!
-    if (p.sentOff) continue
+    if (!canPlay(p)) continue
     const dx = ball.x - p.x
     const dy = ball.y - p.y
     const d2 = dx * dx + dy * dy
@@ -387,17 +395,57 @@ function touch(state: MatchState): void {
       best = d2
     }
   }
-  if (nearest === -1) return
-  const p = state.players[nearest]!
-  const speed = Math.sqrt(p.vx * p.vx + p.vy * p.vy)
-  if (speed < STANDING_M_PER_TICK) {
-    ball.vx = p.vx
-    ball.vy = p.vy
-  } else {
-    const push = speed + p.params.dribblePushMPerTick
-    ball.vx = cosOf(p.facing) * push
-    ball.vy = sinOf(p.facing) * push
+  let owner = carrier(state)
+  if (
+    nearest !== -1 &&
+    (owner === -1 || state.players[nearest]!.side !== state.players[owner]!.side)
+  ) {
+    owner = nearest
   }
-  ball.lastTouch = nearest
-  if (ball.aftertouch.by !== nearest) ball.aftertouch.ticksLeft = 0
+  if (owner === -1) return
+  const p = state.players[owner]!
+  if (
+    owner !== ball.lastTouch &&
+    ball.vx * ball.vx + ball.vy * ball.vy > CONTROL_BELOW_M_PER_TICK * CONTROL_BELOW_M_PER_TICK
+  ) {
+    // Too fast to control: it bounces back off them, a block.
+    ball.vx = -ball.vx * BLOCK_KEEP
+    ball.vy = -ball.vy * BLOCK_KEEP
+    ball.lastTouch = owner
+    ball.untouchableTicks = KICK_CLEAR_TICKS
+    ball.aftertouch.ticksLeft = 0
+    return
+  }
+  const running = p.vx * p.vx + p.vy * p.vy >= STANDING_M_PER_TICK * STANDING_M_PER_TICK
+  const lead = running ? p.params.dribbleLeadM : STAND_LEAD_M
+  let dx = p.x + cosOf(p.facing) * lead - ball.x
+  let dy = p.y + sinOf(p.facing) * lead - ball.y
+  const d = Math.sqrt(dx * dx + dy * dy)
+  if (d > CONTROL_CATCH_M_PER_TICK) {
+    dx = (dx / d) * CONTROL_CATCH_M_PER_TICK
+    dy = (dy / d) * CONTROL_CATCH_M_PER_TICK
+  }
+  ball.x += dx
+  ball.y += dy
+  ball.z = 0
+  ball.vx = p.vx
+  ball.vy = p.vy
+  ball.vz = 0
+  if (ball.aftertouch.by !== owner) ball.aftertouch.ticksLeft = 0
+  ball.lastTouch = owner
+}
+
+/** The last player to touch the ball, while it is within their kicking reach and they can play it; else −1. */
+function carrier(state: MatchState): number {
+  const { ball } = state
+  const p = state.players[ball.lastTouch]
+  if (p === undefined || !canPlay(p)) return -1
+  const dx = ball.x - p.x
+  const dy = ball.y - p.y
+  return dx * dx + dy * dy <= KICK_REACH_M * KICK_REACH_M ? ball.lastTouch : -1
+}
+
+/** On their feet: not sent off, sliding, down or diving. */
+function canPlay(p: PlayerBody): boolean {
+  return !p.sentOff && !p.sliding && p.downTicks === 0 && p.diveTicks === 0
 }

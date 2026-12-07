@@ -33,7 +33,7 @@ pnpm build             # the demo into packages/demo/dist
 The plan: a standalone demo at <https://aftertouch.pearpages.com> for friendlies, keyboard and
 gamepad on the desktop, and a package that Futbol Manager embeds.
 
-Playing now: run with I J K L (up, left, down, right) onto the ball to dribble it. Hold F
+Playing now: run with I J K L (up, left, down, right) onto the ball to dribble it; it stays at your feet when you turn or stop. Hold F
 and let go to shoot; the longer you
 hold, the harder and higher. D passes to the team-mate you face: a tap finds one nearby, a
 longer hold one further away, and a full hold is a long ball in the air. Just after the kick, hold a direction to bend the ball: sideways

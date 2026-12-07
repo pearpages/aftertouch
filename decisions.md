@@ -12,7 +12,7 @@ accepted.
 | # | Decision | Status | Date |
 |---|---|---|---|
 | [0001](docs/adr/0001-project-knowledge-files.md) | Project knowledge lives in principles, architecture, decisions and security; work in GitHub Issues | Accepted | 2026-12-06 |
-| [0002](docs/adr/0002-original-game-genre-mechanics.md) | An original game with the genre's mechanics, not a copy of Goal! | Accepted | 2026-12-06 |
+| [0002](docs/adr/0002-original-game-genre-mechanics.md) | An original game with the genre's mechanics, not a copy of Goal! | Accepted; loose ball superseded by 0016 | 2026-12-06 |
 | [0003](docs/adr/0003-stack-canvas-deterministic-engine.md) | TypeScript, Canvas 2D, no engine; a pure deterministic engine at 60 Hz | Accepted | 2026-12-06 |
 | [0004](docs/adr/0004-manager-integration-contract.md) | Own repo; Futbol Manager embeds a package through a versioned match sheet and report | Accepted | 2026-12-06 |
 | [0005](docs/adr/0005-attributes-and-tactics-drive-play.md) | Attributes and tactics drive play; no difficulty selector | Accepted | 2026-12-06 |
@@ -26,6 +26,7 @@ accepted.
 | [0013](docs/adr/0013-rare-events-may-allocate.md) | A rare event may allocate inside step | Accepted | 2026-12-07 |
 | [0014](docs/adr/0014-bounded-garbage-per-tick.md) | A tick may leave a small, capped amount of garbage | Superseded by 0015 | 2026-12-07 |
 | [0015](docs/adr/0015-garbage-caps-for-a-full-match.md) | Garbage caps measured for a match the AI plays | Accepted | 2026-12-07 |
+| [0016](docs/adr/0016-close-control.md) | Close control: the ball stays at the carrier's feet | Accepted | 2026-12-07 |
 
 ## Format
 

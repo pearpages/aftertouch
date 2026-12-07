@@ -174,32 +174,77 @@ describe('aftertouch (ADR-0012)', () => {
   })
 })
 
-describe('dribbling and trapping', () => {
-  /** Slot 0 runs up the pitch onto a still ball; returns the largest gap between them. */
-  const dribble = (pushMps: number) => {
+describe('close control (#68, ADR-0016)', () => {
+  const gap = (state: MatchState, i: number) =>
+    Math.hypot(state.ball.x - state.players[i]!.x, state.ball.y - state.players[i]!.y)
+  /** Slot 0 runs up the pitch onto a still ball, with the given dribble lead. */
+  const dribble = (leadM: number, ticks: number) => {
     const state = emptyPitch()
     const p = state.players[0]!
-    Object.assign(p, { params: { ...p.params, dribblePushMPerTick: pushMps / 60 } })
-    p.x = 0
-    p.y = -1
-    p.intent = 256
-    let widest = 0
-    for (let t = 0; t < 180; t++) {
-      run(state, 1)
-      widest = Math.max(widest, state.ball.y - p.y)
-    }
-    return { state, widest }
+    Object.assign(p, { params: { ...p.params, dribbleLeadM: leadM }, x: 0, y: -1, intent: 256 })
+    run(state, ticks)
+    return state
   }
 
-  it('pushes the ball ahead of a running player, who keeps catching up with it', () => {
-    const { state, widest } = dribble(2.5)
+  it('keeps the ball just ahead of a running carrier, at their dribble lead', () => {
+    const state = dribble(0.5, 180)
+    const p = state.players[0]!
     expect(state.ball.lastTouch).toBe(0)
-    expect(state.ball.y).toBeGreaterThan(10)
-    expect(widest).toBeLessThan(4)
+    expect(p.y).toBeGreaterThan(10)
+    expect(state.ball.y).toBeGreaterThan(p.y)
+    expect(gap(state, 0)).toBeCloseTo(0.5, 1)
   })
 
   it('keeps the ball closer to a better dribbler', () => {
-    expect(dribble(1.5).widest).toBeLessThan(dribble(4).widest)
+    expect(gap(dribble(0.3, 180), 0)).toBeLessThan(gap(dribble(0.7, 180), 0))
+  })
+
+  it('never leaves the ball behind on a turn or a stop', () => {
+    const state = dribble(0.7, 90)
+    const p = state.players[0]!
+    p.intent = 768 // right round
+    for (let t = 0; t < 30; t++) {
+      run(state, 1)
+      expect(gap(state, 0)).toBeLessThanOrEqual(1)
+    }
+    expect(state.ball.lastTouch).toBe(0)
+    expect(state.ball.y).toBeLessThan(p.y)
+    p.intent = null
+    for (let t = 0; t < 30; t++) {
+      run(state, 1)
+      expect(gap(state, 0)).toBeLessThanOrEqual(1)
+    }
+    expect(speedOf(state.ball)).toBe(0)
+    expect(gap(state, 0)).toBeCloseTo(0.3, 6)
+  })
+
+  it('loses the ball to a rival who gets nearer to it, never to a team-mate', () => {
+    const state = dribble(0.7, 90)
+    const mate = state.players[1]!
+    Object.assign(mate, { x: state.ball.x + 0.1, y: state.ball.y + 0.4, intent: null })
+    run(state, 1)
+    expect(state.ball.lastTouch).toBe(0)
+    Object.assign(mate, { x: -36 })
+    const rival = state.players[14]!
+    Object.assign(rival, { x: state.ball.x + 0.1, y: state.ball.y + 0.4, intent: null })
+    run(state, 1)
+    expect(state.ball.lastTouch).toBe(14)
+  })
+
+  it('controls a pass at once, but a shot faster than 20 m/s bounces off', () => {
+    const state = emptyPitch()
+    const p = state.players[3]!
+    Object.assign(p, { x: 0, y: 5 })
+    state.ball.vy = 12 / 60
+    run(state, 60)
+    expect(state.ball.lastTouch).toBe(3)
+    expect(speedOf(state.ball)).toBe(0)
+    expect(gap(state, 3)).toBeCloseTo(0.3, 6)
+    const shot = emptyPitch()
+    Object.assign(shot.players[3]!, { x: 0, y: 5 })
+    shot.ball.vy = 25 / 60
+    run(shot, 30)
+    expect(gap(shot, 3)).toBeGreaterThan(1)
   })
 
   it('lets nobody play the ball once the clock has stopped', () => {

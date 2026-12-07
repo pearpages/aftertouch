@@ -1,7 +1,7 @@
 # 0002. An original game with the genre's mechanics, not a copy of Goal!
 
 - **Date:** 2026-12-06
-- **Status:** Accepted
+- **Status:** Accepted; its loose ball superseded by [ADR-0016](0016-close-control.md)
 
 ## Context
 
