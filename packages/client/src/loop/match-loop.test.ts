@@ -203,7 +203,7 @@ describe('the power bar (#98)', () => {
 })
 
 describe('passing (#54)', () => {
-  it('passes when pass is let go: to the nearest team-mate up to about 0.25 s, into space after (#69, #70)', () => {
+  it('passes when pass is let go: to the nearest team-mate up to about 0.4 s, into space after (#69, #70, #100)', () => {
     const passAfterHolding = (ticks: number) => {
       const { clock, input, loop } = setup()
       const slot = loop.controlled

@@ -24,7 +24,10 @@ export interface ScenarioPlayer extends PlayerRef {
   readonly y: number
   /** Where they face; by default the end they attack (256 for home, 768 for away). */
   readonly facing?: BinaryAngle
-  /** `ai` (the default) plays them as in a match; `still` stands them like a cone. */
+  /**
+   * `ai` (the default) plays them as in a match; `still` stands them like a cone, though a
+   * team-mate still runs onto a pass into space when they are the one to get there first (#100).
+   */
   readonly does?: 'ai' | 'still'
   /** What to change in the average player's attribute values; they reach the game through the mapping (P4). */
   readonly overrides?: AttributeOverrides

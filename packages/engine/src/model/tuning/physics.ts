@@ -136,8 +136,11 @@ export const HANDS_RELEASE_POWER = 1
 
 /** A pass (#54) looks for a team-mate within this angle of the passer's facing (45°). */
 export const PASS_CONE_ANGLE = 128
-/** From this power up (D held about 0.25 s) a pass goes into space, not to a team-mate (#70). */
-export const PASS_INTO_SPACE_FROM = 0.5
+/**
+ * From this power up (D held about 0.4 s) a pass goes into space, not to a team-mate (#70).
+ * High enough that a normal press stays a pass to a team-mate (#100).
+ */
+export const PASS_INTO_SPACE_FROM = 0.75
 /** How far a ball into space goes, from `PASS_INTO_SPACE_FROM` to full power. */
 export const PASS_INTO_SPACE_M = { min: 10, max: 55 }
 /** A pass into space to a spot up to this far off is exact (#100), as is one to a team-mate. */

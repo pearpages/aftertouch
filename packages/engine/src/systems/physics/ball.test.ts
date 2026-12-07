@@ -426,8 +426,8 @@ describe('a pass (#69)', () => {
     return state.ball.lastTouch
   }
 
-  it('goes to the nearest team-mate within 45° of the facing, from a tap to just under 0.5', () => {
-    for (const power of [0, 0.25, 0.49]) {
+  it('goes to the nearest team-mate within 45° of the facing, from a tap to just under 0.75 (#100)', () => {
+    for (const power of [0, 0.4, 0.74]) {
       const state = emptyPitch()
       passer(state, power)
       place(state, 5, 1, 9)
@@ -554,7 +554,7 @@ describe('a pass (#69)', () => {
     expect(ticks).toBeLessThan(78)
   })
 
-  it('goes into space the way the passer faces when held past 0.5, further the longer (#70)', () => {
+  it('goes into space the way the passer faces when held past 0.75, further the longer (#70, #100)', () => {
     /** Where the ball is, and how fast, as it reaches `spotM` up the pitch, with a team-mate off to the side in the cone. */
     const atSpot = (power: number, spotM: number) => {
       const state = emptyPitch()
@@ -565,8 +565,8 @@ describe('a pass (#69)', () => {
       return { x: state.ball.x, speedMps: Math.hypot(state.ball.vx, state.ball.vy) * 60 }
     }
     for (const [power, spotM] of [
-      [0.5, 10],
-      [0.6, 19],
+      [0.75, 10],
+      [0.8, 19],
     ] as const) {
       const at = atSpot(power, spotM)
       expect(at.x).toBeCloseTo(0, 6)
@@ -599,7 +599,7 @@ describe('a pass (#69)', () => {
 
   it('picks a runner for a pass into space: the team-mate who gets to the spot first, never the keeper (#92)', () => {
     const state = emptyPitch()
-    passer(state, 0.6) // into space, 19 m up the pitch
+    passer(state, 0.8) // into space, 19 m up the pitch
     place(state, 1, 2, 17) // a defender 2 m from the spot, but slow
     Object.assign(state.players[1]!, {
       params: { ...state.players[1]!.params, topSpeedMPerTick: 1 / 60 },
@@ -609,6 +609,17 @@ describe('a pass (#69)', () => {
     run(state, 1)
     expect(state.ball.passTo).toBe(9)
     expect(state.ball.passIntoSpace).toBe(true)
+  })
+
+  it("runs a scenario's still team-mate onto a pass into space when they get there first (#100)", () => {
+    const state = emptyPitch()
+    passer(state, 0.8) // into space, 19 m up the pitch
+    place(state, 9, 4, 12)
+    state.players[9]!.still = true
+    run(state, 1)
+    expect(state.ball.passTo).toBe(9)
+    for (let t = 0; t < 600 && state.ball.lastTouch === 0; t++) run(state, 1)
+    expect(state.ball.lastTouch).toBe(9)
   })
 
   it('marks a pass to a team-mate as not into space (#92)', () => {
@@ -649,9 +660,9 @@ describe('a pass (#69)', () => {
       state.players.forEach((p, i) => Object.assign(p, { x: -36, y: -50 + i * 4 }))
       const p = passer(state, power)
       Object.assign(p, { params: { ...p.params, passErrorM: errorM } })
-      if (power < 0.5) place(state, 5, x, y)
+      if (power < 0.75) place(state, 5, x, y)
       run(state, 1)
-      if (power < 0.5) place(state, 5, -36, -30) // out of the way, so nobody controls it
+      if (power < 0.75) place(state, 5, -36, -30) // out of the way, so nobody controls it
       // The nearest the ball's path comes, between ticks too: it moves about 0.4 m a tick.
       let nearest = Infinity
       for (let t = 0; t < 150; t++) {
@@ -692,7 +703,7 @@ describe('a pass (#69)', () => {
   it('still takes aftertouch into space', () => {
     const xAfter = (steer: AftertouchStrategy) => {
       const state = emptyPitch()
-      passer(state, 0.6)
+      passer(state, 0.8)
       run(state, 40, steer)
       return state.ball.x
     }
@@ -702,17 +713,18 @@ describe('a pass (#69)', () => {
   })
 
   it("arrives exactly at the team-mate's feet, however poor the passer (#100)", () => {
-    for (const power of [0, 0.3, 0.49]) {
+    for (const power of [0, 0.4, 0.74]) {
       expect(Math.max(...misses(power, 4, 0, 15))).toBeLessThan(0.05)
     }
   })
 
   it('into space, is exact up to 32.5 m, then misses more the further, up to twice the pass error at 55 m (#100)', () => {
-    // The spot it aims at: 10 m up at 0.5, 32.5 m at 0.75, 43.75 m at 0.875, 55 m at full power.
-    expect(Math.max(...misses(0.5, 4, 0, 10))).toBeLessThan(ROUNDING_M)
-    expect(Math.max(...misses(0.6, 4, 0, 19))).toBeLessThan(ROUNDING_M)
-    expect(Math.max(...misses(0.75, 4, 0, 32.5))).toBeLessThan(ROUNDING_M)
-    const further = misses(0.875, 4, 0, 43.75)
+    // The spot it aims at: 10 m up at 0.75, 19 m at 0.8, 32.5 m at 0.875, 43.75 m at 0.9375,
+    // 55 m at full power.
+    expect(Math.max(...misses(0.75, 4, 0, 10))).toBeLessThan(ROUNDING_M)
+    expect(Math.max(...misses(0.8, 4, 0, 19))).toBeLessThan(ROUNDING_M)
+    expect(Math.max(...misses(0.875, 4, 0, 32.5))).toBeLessThan(ROUNDING_M)
+    const further = misses(0.9375, 4, 0, 43.75)
     const full = misses(1, 4, 0, 55)
     expect(Math.max(...further)).toBeLessThanOrEqual(4 + ROUNDING_M)
     expect(Math.max(...full)).toBeLessThanOrEqual(8 + ROUNDING_M)

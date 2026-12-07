@@ -195,7 +195,7 @@ function kick(state: MatchState): void {
 
 /**
  * The runner of a pass into space (#92): the team-mate who reaches (x, y) first at top speed,
- * never the keeper, nor a scenario's still player; −1 with nobody to run.
+ * never the keeper; a scenario's still player too, who runs onto it (#100); −1 with nobody.
  */
 function runnerFor(state: MatchState, passer: number, x: number, y: number): number {
   const p = state.players[passer]!
@@ -203,7 +203,7 @@ function runnerFor(state: MatchState, passer: number, x: number, y: number): num
   let bestTicks = Infinity
   for (let i = 0; i < state.players.length; i++) {
     const mate = state.players[i]!
-    if (i === passer || mate.side !== p.side || mate.outOfPlay || mate.still) continue
+    if (i === passer || mate.side !== p.side || mate.outOfPlay) continue
     if (mate.position === 'GK') continue
     const dx = x - mate.x
     const dy = y - mate.y
