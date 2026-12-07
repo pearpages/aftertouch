@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { aSheet } from '@aftertouch/contract/testing'
 import { matchInPlay as createMatch } from '../../testing.ts'
-import { GOAL_HALF_WIDTH_M, PITCH_HALF_LENGTH_M, PITCH_HALF_WIDTH_M } from '../../model/pitch.ts'
+import {
+  GOAL_HALF_WIDTH_M,
+  GOAL_HEIGHT_M,
+  PITCH_HALF_LENGTH_M,
+  PITCH_HALF_WIDTH_M,
+} from '../../model/pitch.ts'
 import {
   AFTER_FOUL_TICKS,
   AFTER_GOAL_TICKS,
@@ -61,7 +66,10 @@ describe('goals', () => {
   })
 
   it('gives no goal over the bar or wide of a post', () => {
-    for (const state of [ballAt(0, PAST, 2.6), ballAt(GOAL_HALF_WIDTH_M + 0.5, PAST)]) {
+    for (const state of [
+      ballAt(0, PAST, GOAL_HEIGHT_M + 0.2),
+      ballAt(GOAL_HALF_WIDTH_M + 0.5, PAST),
+    ]) {
       judge(state)
       expect(state.events).toEqual([])
     }

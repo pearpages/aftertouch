@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { aSheet } from '@aftertouch/contract/testing'
 import { matchInPlay as createMatch } from '../../testing.ts'
 import type { MatchState, PlayerBody } from '../../model/state.ts'
-import { GOAL_DEPTH_M, GOAL_HALF_WIDTH_M, PITCH_HALF_LENGTH_M } from '../../model/pitch.ts'
+import {
+  GOAL_DEPTH_M,
+  GOAL_HALF_WIDTH_M,
+  GOAL_HEIGHT_M,
+  PITCH_HALF_LENGTH_M,
+} from '../../model/pitch.ts'
 import { AFTERTOUCH_TICKS, DIVE_GUESS, DIVE_TICKS } from '../../model/tuning/physics.ts'
 import { angleOf } from '../../math/angle.ts'
 import { nextFloat } from '../../math/rng.ts'
@@ -300,7 +305,7 @@ describe('the goal frame', () => {
   it('bounces the ball back off the bar', () => {
     const state = emptyPitch()
     state.ball.y = PITCH_HALF_LENGTH_M - 0.3
-    state.ball.z = 2.44
+    state.ball.z = GOAL_HEIGHT_M
     state.ball.vy = 15 / 60
     run(state, 3)
     expect(state.ball.vy).toBeLessThan(0)

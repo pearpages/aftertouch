@@ -14,6 +14,8 @@ export {
   GOAL_HALF_WIDTH_M,
   GOAL_HEIGHT_M,
   GOAL_DEPTH_M,
+  GOAL_AREA_HALF_WIDTH_M,
+  PENALTY_AREA_HALF_WIDTH_M,
 } from './model/pitch.ts'
 export { TICKS_PER_SECOND } from './model/time.ts'
 export { PASS_INTO_SPACE_FROM } from './model/tuning/physics.ts'

@@ -10,8 +10,11 @@ export const VIEW_HEIGHT_M = VIEW_HEIGHT_PX / PIXELS_PER_METRE
 
 /** The share of the gap to its target the camera closes each tick: the lag. */
 export const CAMERA_LAG = 0.08
-/** How much grass the camera may show past the goal lines (room for the nets). */
-const BEYOND_GOAL_LINE_M = 6
+/**
+ * How much the camera may show past the goal lines: room for the nets, the top one's 45 px
+ * standing up the screen above its line (#109).
+ */
+const BEYOND_GOAL_LINE_M = 10
 /** And past the touchlines. */
 const BEYOND_TOUCHLINE_M = 4
 

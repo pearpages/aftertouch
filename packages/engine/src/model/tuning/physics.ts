@@ -109,13 +109,14 @@ export const TACKLE_KNOCK_M_PER_TICK = perTick(9)
 export const FROM_BEHIND_COS = 0.5
 
 /**
- * A keeper's dive: sideways at 9 m/s, slowing over 0.5 s (about 2.6 m), then down 0.6 s; as
- * fast as the ball is (#101), so they still reach the shots they did.
+ * A keeper's dive: sideways at 18 m/s, slowing over 0.5 s (about 5.2 m), then down 0.6 s; as
+ * fast as the ball is (#101) and as far as the goal is wide (#109), so they still reach the
+ * shots they did.
  */
-export const DIVE_SPEED_M_PER_TICK = perTick(9)
+export const DIVE_SPEED_M_PER_TICK = perTick(18)
 export const DIVE_TICKS = 30
-/** A keeper's hands reach a ball below this height. */
-export const DIVE_HEIGHT_M = 2
+/** A keeper's hands reach a ball below this height, the goal's 1.5 times too (#109). */
+export const DIVE_HEIGHT_M = 3
 /** At a penalty, the keeper's guess as the kick is taken: their left, their right, or stay. */
 export const DIVE_GUESS = { left: 0.4, right: 0.4 }
 /** A parry (#45) sends the ball out to the side, away from goal, with this share of its speed. */
