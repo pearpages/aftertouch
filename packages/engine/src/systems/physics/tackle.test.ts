@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { aSheet } from '@aftertouch/contract/testing'
 import { matchInPlay } from '../../testing.ts'
 import type { MatchState } from '../../model/state.ts'
-import { SLIDE_DOWN_TICKS, SLIDE_TICKS, STAND_TACKLE_TICKS } from '../../model/tuning/physics.ts'
+import {
+  SLIDE_DOWN_TICKS,
+  SLIDE_TICKS,
+  STAND_TACKLE_TICKS,
+  STEAL_COOLDOWN_TICKS,
+} from '../../model/tuning/physics.ts'
+import { advanceLocks } from './lock.ts'
 import { advancePlayers } from './players.ts'
 import { advanceTackles } from './tackle.ts'
 
@@ -14,6 +20,11 @@ const scene = (bx: number, by: number, x: number, y: number, vx = 0) => {
   Object.assign(state.players[5]!, { x, y, vx, vy: 0, facing: 0, intent: vx > 0 ? 0 : null })
   return state
 }
+/** An away player 3 m to the side: near enough to tackle at all (#57), out of reach. */
+const opponentNear = (state: MatchState) => {
+  Object.assign(state.players[14]!, { x: 0, y: 3 })
+  return state
+}
 const run = (state: MatchState, ticks: number) => {
   for (let t = 0; t < ticks; t++) {
     advancePlayers(state)
@@ -23,7 +34,7 @@ const run = (state: MatchState, ticks: number) => {
 
 describe('tackles', () => {
   it('slides when running: the player shoots forward, then is down', () => {
-    const state = scene(30, 30, 0, 0, 0.08) // jogging, slower than a slide
+    const state = opponentNear(scene(30, 30, 0, 0, 0.08)) // jogging, slower than a slide
     state.players[5]!.tackleAsked = true
     advanceTackles(state)
     const p = state.players[5]!
@@ -40,14 +51,14 @@ describe('tackles', () => {
   })
 
   it('tackles standing when still: a short poke, no slide', () => {
-    const state = scene(30, 30, 0, 0)
+    const state = opponentNear(scene(30, 30, 0, 0))
     state.players[5]!.tackleAsked = true
     advanceTackles(state)
     expect(state.players[5]).toMatchObject({ sliding: false, tackleTicks: STAND_TACKLE_TICKS - 1 })
   })
 
   it('takes the ball cleanly when only the ball is in reach, knocking it on', () => {
-    const state = scene(1, 0, 0, 0)
+    const state = opponentNear(scene(1, 0, 0, 0))
     state.players[5]!.tackleAsked = true
     advanceTackles(state)
     expect(state.ball.lastTouch).toBe(5)
@@ -125,5 +136,118 @@ describe('tackles', () => {
     advanceTackles(state)
     expect(state.players[5]!.tackleTicks).toBe(0)
     expect(state.players[5]!.tackleAsked).toBe(false)
+  })
+})
+
+describe('lock, steal and reach (#57)', () => {
+  /** Away 14 carries the ball at the centre, running up; home 5 is `d` m goal-side of them. */
+  const duel = (d: number) => {
+    const state = scene(0, 0.5, 0, -d)
+    Object.assign(state.players[14]!, { x: 0, y: 0, vx: 0, vy: 0, facing: 256 })
+    state.ball.lastTouch = 14
+    return state
+  }
+  const tick = (state: MatchState, ticks = 1) => {
+    for (let t = 0; t < ticks; t++) {
+      advanceLocks(state)
+      advancePlayers(state)
+      advanceTackles(state)
+    }
+  }
+  const sure = (state: MatchState, slot: number, skill: number) => {
+    const p = state.players[slot]!
+    Object.assign(p, { params: { ...p.params, stealSkill: skill } })
+  }
+
+  it('does nothing on a tackle with no opponent within 4 m: nobody goes to ground', () => {
+    const state = scene(30, 30, 0, 0, 0.12)
+    state.players[5]!.tackleAsked = true
+    tick(state, 40)
+    expect(state.players[5]).toMatchObject({ sliding: false, downTicks: 0, tackleTicks: 0 })
+  })
+
+  it('locks on a carrier within 1.5 m, keeps the lock to 2.5 m, and lets go beyond', () => {
+    const state = duel(1.4)
+    tick(state)
+    expect(state.players[5]!.lockedOn).toBe(14)
+    state.players[5]!.y = -2.4
+    advanceLocks(state)
+    expect(state.players[5]!.lockedOn).toBe(14)
+    state.players[5]!.y = -2.6
+    advanceLocks(state)
+    expect(state.players[5]!.lockedOn).toBe(-1)
+    // Not from 2 m: the lock is taken at 1.5.
+    state.players[5]!.y = -2
+    advanceLocks(state)
+    expect(state.players[5]!.lockedOn).toBe(-1)
+  })
+
+  it('locks on nobody when the opponent near them has not got the ball', () => {
+    const state = duel(1)
+    state.ball.x = 10
+    advanceLocks(state)
+    expect(state.players[5]!.lockedOn).toBe(-1)
+  })
+
+  it('shadows the carrier goal-side while locked and holding no direction', () => {
+    const state = duel(1.2)
+    const carrier = state.players[14]!
+    const defender = state.players[5]!.params.topSpeedMPerTick
+    // Running at home's goal (−y), a little slower than the defender can run.
+    Object.assign(carrier, {
+      intent: 768,
+      params: { ...carrier.params, topSpeedMPerTick: 0.8 * defender },
+    })
+    for (let t = 0; t < 180; t++) {
+      tick(state)
+      Object.assign(state.ball, { x: carrier.x, y: carrier.y - 0.5, vx: 0, vy: 0 })
+    }
+    const p = state.players[5]!
+    expect(p.lockedOn).toBe(14)
+    expect(carrier.y).toBeLessThan(-10) // they ran
+    expect(p.y).toBeLessThan(carrier.y) // still goal-side
+    expect(Math.hypot(p.x - carrier.x, p.y - carrier.y)).toBeLessThan(1.5)
+  })
+
+  it('steals the ball when locked and the roll favours them: never a foul', () => {
+    const state = duel(1)
+    sure(state, 5, 1)
+    tick(state)
+    state.players[5]!.stealAsked = true
+    tick(state)
+    expect(state.ball.lastTouch).toBe(5)
+    expect(state.events).toEqual([
+      expect.objectContaining({ type: 'tackle', player: 5, won: true }),
+    ])
+    expect(state.foul.by).toBe(-1)
+    // The ball is at the stealer's feet, on the far side from the carrier.
+    expect(state.ball.y).toBeLessThan(state.players[5]!.y)
+  })
+
+  it('waits half a second after a failed steal before the next', () => {
+    const state = duel(1)
+    sure(state, 5, -1)
+    tick(state)
+    state.players[5]!.stealAsked = true
+    tick(state)
+    expect(state.players[5]!.stealCooldownTicks).toBe(STEAL_COOLDOWN_TICKS)
+    expect(state.ball.lastTouch).toBe(14)
+    sure(state, 5, 1)
+    state.players[5]!.stealAsked = true
+    tick(state)
+    expect(state.ball.lastTouch).toBe(14)
+    tick(state, STEAL_COOLDOWN_TICKS)
+    state.players[5]!.stealAsked = true
+    tick(state)
+    expect(state.ball.lastTouch).toBe(5)
+  })
+
+  it('ignores a steal from a player who is not locked', () => {
+    const state = duel(2)
+    sure(state, 5, 1)
+    state.players[5]!.stealAsked = true
+    tick(state)
+    expect(state.ball.lastTouch).toBe(14)
+    expect(state.events).toEqual([])
   })
 })

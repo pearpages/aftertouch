@@ -32,6 +32,8 @@ Provisional and linear until #5 tunes them. `a` is the attribute, 1–99.
 | Clean chance: when a tackle reaches both, the chance it takes the ball, not the player (tackling) | 0.5 + 0.4 × (a − 1) / 98 | 0.50 | 0.75 | 0.90 |
 | Dive reach: how far from a diving keeper's body the ball is parried (keeping) | 0.7 + 0.7 × (a − 1) / 98 m | 0.7 | 1.14 | 1.4 |
 | Pass error: the most a pass strays from its team-mate, either side (passing) | 6 − 5 × (a − 1) / 98 ° | 6 | 2.9 | 1 |
+| Steal skill: added to a steal's chance (tackling) | 0.3 × (a − 1) / 98 | 0 | 0.19 | 0.3 |
+| Hold skill: taken off a steal's chance against this carrier (dribbling) | 0.3 × (a − 1) / 98 | 0 | 0.19 | 0.3 |
 
 The engine stores them per tick (÷ 60), so a player with pace 99 gains 0.125 m/s each tick.
 
@@ -47,6 +49,10 @@ either side, rolled on the match's seeded PRNG.
 A tackle that reaches the ball but not the player is clean, and one that reaches the player but
 not the ball is a foul, whatever the attribute; tackling makes the reach longer, and when the
 tackle reaches both, it decides the odds (rolled on the match's seeded PRNG).
+
+A defender locked on the carrier (#57) may try to steal the ball: the chance is 0.5 plus the
+stealer's steal skill minus the carrier's hold skill, 0.2 to 0.8, rolled on the seeded PRNG.
+A steal is never a foul; a failed one waits 0.5 s before the next.
 
 At a penalty the keeper guesses a side as the kick is taken (#17) and dives that way; the
 ball is parried if it passes within their dive reach. Catching against parrying, and diving in

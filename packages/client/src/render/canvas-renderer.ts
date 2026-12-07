@@ -146,6 +146,8 @@ const lerp = (a: number, b: number, t: number): number => a + (b - a) * t
 
 function drawPlayers(ctx: CanvasRenderingContext2D, frame: Frame): void {
   const { state, previous, alpha, camera, sheet } = frame
+  // The carrier the human's player is locked on (#57), marked at their feet.
+  const locked = state.players[frame.controlled]?.lockedOn ?? -1
   state.players.forEach((p, i) => {
     // Sent off: gone from the pitch.
     if (p.sentOff) return
@@ -155,6 +157,11 @@ function drawPlayers(ctx: CanvasRenderingContext2D, frame: Frame): void {
     const [sx, sy] = toScreen(camera, x, y)
     ctx.fillStyle = 'rgba(0, 0, 0, 0.3)'
     ctx.fillRect(sx - 2, sy, 5, 1)
+    if (i === locked) {
+      ctx.fillStyle = MARKER
+      ctx.fillRect(sx - 4, sy + 1, 2, 1)
+      ctx.fillRect(sx + 3, sy + 1, 2, 1)
+    }
     if (p.sliding || p.diveTicks > 0 || p.downTicks > 0) {
       // Sliding, diving or down: drawn lying on the ground.
       ctx.fillStyle = kit.shorts

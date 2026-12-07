@@ -68,6 +68,22 @@ export const SLIDE_DOWN_TICKS = 36
 /** A player slower than this tackles standing: a short poke, for 0.15 s. */
 export const STAND_TACKLE_BELOW_M_PER_TICK = perTick(2)
 export const STAND_TACKLE_TICKS = 9
+/** A tackle starts only with an opponent this near, a slide's length (#57); else nothing. */
+export const TACKLE_OPPONENT_WITHIN_M = 4
+/** A defender this near the opposing carrier locks on (#57)... */
+export const LOCK_M = 1.5
+/** ...and stays locked until this far. */
+export const LOCK_BREAK_M = 2.5
+/** A locked defender holding no direction shadows the carrier this far goal-side of them. */
+export const LOCK_GOAL_SIDE_M = 0.8
+/** How hard a locked defender closes on their shadow spot: this share of the gap per tick. */
+export const LOCK_CLOSE_PER_TICK = 0.1
+/** Ticks a failed steal waits before the next (0.5 s). */
+export const STEAL_COOLDOWN_TICKS = 30
+/** A steal takes the ball this far beyond the stealer, away from the carrier... */
+export const STEAL_TAKES_TO_M = 0.4
+/** ...rolling on that way this fast. */
+export const STEAL_KNOCK_M_PER_TICK = perTick(3)
 /** A clean tackle knocks the ball on the way the tackler faces, at 6 m/s. */
 export const TACKLE_KNOCK_M_PER_TICK = perTick(6)
 /**

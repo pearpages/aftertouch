@@ -1,3 +1,14 @@
+import type { PlayerParams } from './attributes.ts'
+
+/**
+ * The chance a steal by a defender locked on the carrier takes the ball (#57): 0.5, plus the
+ * stealer's `tackling`, less the carrier's `dribbling`: 0.2 to 0.8.
+ *
+ * @example stealChance(defender.params, carrier.params) // 0.5 when they are equal
+ */
+export const stealChance = (stealer: PlayerParams, carrier: PlayerParams): number =>
+  0.5 + stealer.stealSkill - carrier.holdSkill
+
 /** What a tackle did this tick: nothing yet, took the ball, or fouled the player. */
 export type TackleOutcome = 'none' | 'ball' | 'foul'
 

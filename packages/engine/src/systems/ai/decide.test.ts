@@ -141,6 +141,18 @@ describe('AI v0', () => {
     expect(forSlot(state, 9)).toContainEqual({ type: 'tackle', player: 9 })
   })
 
+  it('steals instead of tackling once locked on the carrier, and waits after a failed steal (#57)', () => {
+    const state = aiMatch()
+    Object.assign(state.ball, { x: 0, y: 10, lastTouch: 20 })
+    Object.assign(state.players[20]!, { x: 0, y: 10.8 })
+    Object.assign(state.players[9]!, { x: 0, y: 8.8, lockedOn: 20 })
+    const types = forSlot(state, 9).map((c) => c.type)
+    expect(types).toContain('steal')
+    expect(types).not.toContain('tackle')
+    state.players[9]!.stealCooldownTicks = 10
+    expect(forSlot(state, 9).map((c) => c.type)).not.toContain('steal')
+  })
+
   it('aims a penalty just inside a post before taking it (#17)', () => {
     const state = createMatch(aSheet({ humanSide: 'none' }))
     const goalY = PITCH_HALF_LENGTH_M // home attacks +y

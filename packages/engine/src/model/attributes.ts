@@ -21,6 +21,10 @@ export interface PlayerParams {
   readonly diveReachM: number
   /** The most a pass strays from its team-mate, either side, in binary angle units. */
   readonly passErrorAngle: number
+  /** Added to the chance of a steal this player tries, 0–0.3 (`stealChance`). */
+  readonly stealSkill: number
+  /** Taken off the chance of a steal tried against this player, 0–0.3 (`stealChance`). */
+  readonly holdSkill: number
 }
 
 /** Where an attribute sits between 1 and 99, as 0–1. */
@@ -41,6 +45,9 @@ const CLEAN_TACKLE_CHANCE = { at1: 0.5, at99: 0.9 }
 const DIVE_REACH_M = { at1: 0.7, at99: 1.4 }
 /** Pass error: 6° at passing 1 to 1° at passing 99. */
 const PASS_ERROR_DEG = { at1: 6, at99: 1 }
+/** Steal and hold skill: 0 at 1 to 0.3 at 99, from tackling and dribbling. */
+const STEAL_SKILL = { at1: 0, at99: 0.3 }
+const HOLD_SKILL = { at1: 0, at99: 0.3 }
 /** Binary angle units in a degree. */
 const ANGLE_PER_DEG = 1024 / 360
 
@@ -64,5 +71,7 @@ export function toParams(player: PlayerSheet): PlayerParams {
     cleanTackleChance: along(CLEAN_TACKLE_CHANCE, tackling),
     diveReachM: along(DIVE_REACH_M, keeping),
     passErrorAngle: along(PASS_ERROR_DEG, passing) * ANGLE_PER_DEG,
+    stealSkill: along(STEAL_SKILL, tackling),
+    holdSkill: along(HOLD_SKILL, dribbling),
   }
 }

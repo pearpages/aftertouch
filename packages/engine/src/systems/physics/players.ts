@@ -1,7 +1,12 @@
 import { cosOf, sinOf } from '../../math/angle.ts'
 import { PITCH_HALF_LENGTH_M, PITCH_HALF_WIDTH_M, PLAYABLE_MARGIN_M } from '../../model/pitch.ts'
 import type { MatchState } from '../../model/state.ts'
-import { SLIDE_DOWN_TICKS } from '../../model/tuning/physics.ts'
+import { defendedEnd } from '../../model/ends.ts'
+import {
+  LOCK_CLOSE_PER_TICK,
+  LOCK_GOAL_SIDE_M,
+  SLIDE_DOWN_TICKS,
+} from '../../model/tuning/physics.ts'
 
 const LIMIT_X = PITCH_HALF_WIDTH_M + PLAYABLE_MARGIN_M
 const LIMIT_Y = PITCH_HALF_LENGTH_M + PLAYABLE_MARGIN_M
@@ -16,7 +21,8 @@ const SLIDE_KEEP = 0.955
 /**
  * Moves every player one tick: velocity turns toward the player's intent (top speed that way,
  * or standing still) by at most their acceleration, then position follows, inside the playable
- * area. A restart's taker, while it waits, only turns; a sliding player or a diving keeper goes
+ * area. A player locked on the carrier and holding no direction shadows them, goal-side (#57).
+ * A restart's taker, while it waits, only turns; a sliding player or a diving keeper goes
  * straight on, slowing, and then stays down for a moment. A sent-off player stays where they
  * were parked. Allocates nothing (P11).
  */
@@ -52,8 +58,20 @@ export function advancePlayers(state: MatchState): void {
       continue
     }
     const top = p.params.topSpeedMPerTick
-    const targetVx = p.intent === null ? 0 : cosOf(p.intent) * top
-    const targetVy = p.intent === null ? 0 : sinOf(p.intent) * top
+    let targetVx = p.intent === null ? 0 : cosOf(p.intent) * top
+    let targetVy = p.intent === null ? 0 : sinOf(p.intent) * top
+    const carrier = state.players[p.lockedOn]
+    if (p.intent === null && carrier !== undefined) {
+      // Locked and holding no direction: shadow the carrier, a step goal-side of them (#57).
+      const goalSide = defendedEnd(p.side, state.clock.half) * LOCK_GOAL_SIDE_M
+      targetVx = carrier.vx + (carrier.x - p.x) * LOCK_CLOSE_PER_TICK
+      targetVy = carrier.vy + (carrier.y + goalSide - p.y) * LOCK_CLOSE_PER_TICK
+      const speed = Math.sqrt(targetVx * targetVx + targetVy * targetVy)
+      if (speed > top) {
+        targetVx = (targetVx * top) / speed
+        targetVy = (targetVy * top) / speed
+      }
+    }
     const dx = targetVx - p.vx
     const dy = targetVy - p.vy
     const gap = Math.sqrt(dx * dx + dy * dy)

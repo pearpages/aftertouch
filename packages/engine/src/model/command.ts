@@ -37,9 +37,19 @@ export type Command =
     }
   | {
       /**
+       * A steal (#57): a player locked on the opposing carrier tries to take the ball, a roll
+       * of `tackling` against `dribbling`; never a foul. Ignored when not locked, and for
+       * 0.5 s after a failed one.
+       */
+      readonly type: 'steal'
+      readonly player: number
+    }
+  | {
+      /**
        * A tackle: a slide the way the player runs if they are running, a standing tackle if
-       * not. It takes the ball, or fouls the player in the way. Ignored while the player is
-       * already tackling or down after a slide, and while the ball is dead.
+       * not. It takes the ball, or fouls the player in the way. Ignored with no opponent
+       * within 4 m (#57), while the player is already tackling or down after a slide, and
+       * while the ball is dead.
        */
       readonly type: 'tackle'
       readonly player: number

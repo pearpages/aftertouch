@@ -126,6 +126,15 @@ export interface PlayerBody {
   kickIsPass: boolean
   /** A tackle asked for this tick. Set by tackle commands. */
   tackleAsked: boolean
+  /** A steal asked for this tick (#57). Set by steal commands. */
+  stealAsked: boolean
+  /** Ticks before a failed steal can be tried again. */
+  stealCooldownTicks: number
+  /**
+   * The opposing carrier this player is locked on (#57), or −1: within 1.5 m of them, kept
+   * until 2.5 m. Locked and holding no direction, the player shadows the carrier, goal-side.
+   */
+  lockedOn: number
   /** Ticks left of a tackle under way: it can take the ball, or foul, while > 0. */
   tackleTicks: number
   /** The tackle under way is a slide (the player shoots forward, then is down). */

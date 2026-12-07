@@ -31,13 +31,14 @@ import { KICK_HEIGHT_M, STAND_TACKLE_BELOW_M_PER_TICK } from '../../model/tuning
 
 /**
  * AI v0: appends to `out` the commands for every player the human does not control, the same
- * `move`, `kick` and `tackle` commands a human sends (P3). It sends a move only when a player's
+ * `move`, `kick`, `steal` and `tackle` commands a human sends (P3). It sends a move only when a player's
  * direction changes, so most ticks it sends nothing. The commands come from a pool, one move
  * and one kick per slot, so deciding allocates nothing after the first ticks (P11): read them
  * before the next call.
  *
- * - The outfield player nearest the ball goes for it, and tackles an opponent who has it
- *   within 2 m (once booked, only standing); with the ball at their feet they dribble at goal and shoot from 25 m. On
+ * - The outfield player nearest the ball goes for it; locked on the carrier they try to steal
+ *   it (#57), and otherwise tackle an opponent who has it within 2 m (once booked, only
+ *   standing); with the ball at their feet they dribble at goal and shoot from 25 m. On
  *   the human's side the human is that player.
  * - The others hold their kickoff spot, with the block shifted up and down with the ball, but
  *   never deeper than the goal-area line: the keeper is always the last man.
@@ -93,7 +94,10 @@ function decideSide(state: MatchState, side: Side, deadBall: boolean, out: Comma
       } else {
         const ahead = CHASE_LOOKAHEAD_TICKS
         runTo(state, i, ball.x + ball.vx * ahead, ball.y + ball.vy * ahead, out)
-        if (shouldTackle(state, i)) tackle(i, out)
+        // Locked on the carrier, try to steal (#57); further off, tackle.
+        if (p.lockedOn !== -1) {
+          if (p.stealCooldownTicks === 0) steal(i, out)
+        } else if (shouldTackle(state, i)) tackle(i, out)
       }
     } else {
       const x = mirror * p.kickoffX
@@ -199,6 +203,17 @@ const TACKLES: PooledTackle[] = []
 function tackle(i: number, out: CommandBuffer): void {
   while (TACKLES.length <= i) TACKLES.push({ type: 'tackle', player: TACKLES.length })
   pushCommand(out, TACKLES[i]!)
+}
+
+interface PooledSteal {
+  readonly type: 'steal'
+  readonly player: number
+}
+const STEALS: PooledSteal[] = []
+
+function steal(i: number, out: CommandBuffer): void {
+  while (STEALS.length <= i) STEALS.push({ type: 'steal', player: STEALS.length })
+  pushCommand(out, STEALS[i]!)
 }
 
 const clamp = (v: number, limit: number): number => Math.min(limit, Math.max(-limit, v))
