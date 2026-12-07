@@ -11,8 +11,8 @@ export interface PlayerParams {
   readonly topSpeedMPerTick: number
   /** Speed gained per tick when accelerating, in metres per tick per tick. */
   readonly accelerationMPerTick2: number
-  /** How much faster than the player the ball leaves a dribbling touch, in metres per tick. */
-  readonly dribblePushMPerTick: number
+  /** How far ahead of the running carrier the ball stays (#68), in metres. */
+  readonly dribbleLeadM: number
   /** How far ahead a tackle reaches the ball or the player, in metres. */
   readonly tackleReachM: number
   /** When a tackle reaches both ball and player, the chance it takes the ball cleanly, 0–1. */
@@ -36,8 +36,8 @@ const unit = (a: number): number => (a - 1) / 98
 const TOP_SPEED_MPS = { at1: 6, at99: 9 }
 /** Seconds from standing to top speed: 2.0 at pace 1 to 1.2 at pace 99. */
 const TIME_TO_TOP_SPEED_S = { at1: 2.0, at99: 1.2 }
-/** Dribble push: 4.0 m/s at dribbling 1 to 1.5 m/s at dribbling 99. */
-const DRIBBLE_PUSH_MPS = { at1: 4.0, at99: 1.5 }
+/** Dribble lead: 0.7 m at dribbling 1 to 0.3 m at dribbling 99. */
+const DRIBBLE_LEAD_M = { at1: 0.7, at99: 0.3 }
 /** Tackle reach: 0.8 m at tackling 1 to 1.4 m at tackling 99. */
 const TACKLE_REACH_M = { at1: 0.8, at99: 1.4 }
 /** Clean-tackle chance when both are in reach: 0.5 at tackling 1 to 0.9 at tackling 99. */
@@ -70,7 +70,7 @@ export function toParams(player: PlayerSheet): PlayerParams {
   return {
     topSpeedMPerTick,
     accelerationMPerTick2: topSpeedMPerTick / ticksToTop,
-    dribblePushMPerTick: along(DRIBBLE_PUSH_MPS, dribbling) / TICKS_PER_SECOND,
+    dribbleLeadM: along(DRIBBLE_LEAD_M, dribbling),
     tackleReachM: along(TACKLE_REACH_M, tackling),
     cleanTackleChance: along(CLEAN_TACKLE_CHANCE, tackling),
     diveReachM: along(DIVE_REACH_M, keeping),

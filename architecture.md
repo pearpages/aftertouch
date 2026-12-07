@@ -91,10 +91,9 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   tap rolls along the ground, a full kick rises. For 20 ticks after it, aftertouch steers the
   ball from the kicker's held direction ([ADR-0012](docs/adr/0012-aftertouch-from-held-direction.md)).
   A pass picks the team-mate within 45° whose distance best fits the power (8–45 m), paced to
-  reach them, lofted from 0.75, straying by the `passing` error.
+  reach them, straying by the `passing` error.
   Players stop dead and turn at once; only speed builds up (#67).
-  A sprint runs 25% over top speed while energy lasts (4–8 s by `stamina`); it refills
-  otherwise. Running onto the ball pushes it ahead; standing traps it. Posts and bar bounce it; the net
+  A sprint runs 25% faster while energy lasts. The carrier keeps it at their feet ([ADR-0016](docs/adr/0016-close-control.md)); a nearer rival takes it, a shot bounces off. Posts and bar bounce it; the net
   absorbs it.
 - **Restarts.** The referee sets the ball down and teleports the taker beside it, opponents
   9.15 m away (2 m at a throw-in). At the kickoff the taker faces a partner, so an unaimed

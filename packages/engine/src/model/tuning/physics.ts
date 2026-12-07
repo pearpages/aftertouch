@@ -33,8 +33,16 @@ export const TOUCH_HEIGHT_M = 0.6
 /** A player can kick the ball within this distance, when it is no higher than the waist. */
 export const KICK_REACH_M = 1
 export const KICK_HEIGHT_M = 1
-/** Below this speed a player counts as standing, and traps the ball instead of pushing it. */
+/** Below this speed a player counts as standing, with the ball right at their feet. */
 export const STANDING_M_PER_TICK = perTick(0.5)
+/** How far ahead of a standing carrier the ball sits (#68). */
+export const STAND_LEAD_M = 0.3
+/** The most the ball moves toward the carrier's feet in a tick, on top of their run: it catches up on a turn in a few ticks instead of jumping. */
+export const CONTROL_CATCH_M_PER_TICK = 0.2
+/** A ball arriving faster than this (a shot) bounces off a player instead of being controlled. */
+export const CONTROL_BELOW_M_PER_TICK = perTick(20)
+/** A ball bouncing off a player keeps this share of its speed, coming back the way it came. */
+export const BLOCK_KEEP = 0.4
 
 /** Ball speed at power 0 (a pass) and power 1 (a full shot). */
 export const KICK_SPEED_M_PER_TICK = { min: perTick(12), max: perTick(30) }

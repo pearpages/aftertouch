@@ -1,6 +1,6 @@
 # Aftertouch
 
-An original, 90s-style top-down football action game for the browser (loose ball,
+An original, 90s-style top-down football action game for the browser (close control,
 aftertouch), in TypeScript on Canvas 2D with a deterministic engine. It runs as a standalone
 demo and is embedded by Futbol Manager, which sends a match sheet and gets a match report.
 

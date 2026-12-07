@@ -11,7 +11,7 @@ its own. A new use of an attribute is written here first ([P4](../principles.md)
 | Attribute | Drives |
 |---|---|
 | pace | Acceleration from standing and top speed; stopping and turning are instant for everyone |
-| dribbling | How far the ball runs ahead when dribbling, and turning radius |
+| dribbling | How far ahead of the carrier the ball stays, and how hard it is to steal |
 | passing | Angle and power error on passes and crosses (the engine adds the noise) |
 | finishing | Angle error and power on shots |
 | tackling | Tackle reach and success, and a lower foul risk |
@@ -27,7 +27,7 @@ Provisional and linear until #5 tunes them. `a` is the attribute, 1–99.
 |---|---|---|---|---|
 | Top speed (pace) | 6 + 3 × (a − 1) / 98 m/s | 6.0 | 7.9 | 9.0 |
 | Time to top speed from standing (pace) | 2.0 − 0.8 × (a − 1) / 98 s | 2.0 | 1.5 | 1.2 |
-| Dribble push: how much faster than the player the ball leaves a touch (dribbling) | 4.0 − 2.5 × (a − 1) / 98 m/s | 4.0 | 2.4 | 1.5 |
+| Dribble lead: how far ahead of a running carrier the ball stays (dribbling; 0.3 m standing) | 0.7 − 0.4 × (a − 1) / 98 m | 0.7 | 0.45 | 0.3 |
 | Tackle reach: how far ahead a tackle gets the ball or the player (tackling) | 0.8 + 0.6 × (a − 1) / 98 m | 0.8 | 1.17 | 1.4 |
 | Clean chance: when a tackle reaches both, the chance it takes the ball, not the player (tackling) | 0.5 + 0.4 × (a − 1) / 98 | 0.50 | 0.75 | 0.90 |
 | Dive reach: how far from a diving keeper's body the ball is parried (keeping) | 0.7 + 0.7 × (a − 1) / 98 m | 0.7 | 1.14 | 1.4 |
@@ -41,8 +41,9 @@ The engine stores them per tick (÷ 60), so a player with pace 99 gains 0.125 m/
 Players are not cars (#67): letting go of the direction stops them dead, and a new direction
 is taken at once at the speed they had. Only getting up to speed takes time, by pace.
 
-A smaller dribble push keeps the ball closer, so a good dribbler can turn and stop with it; a
-poor one pushes it further ahead, where a defender can take it. A kick's power and height come
+The carrier keeps the ball at their feet (#68, [ADR-0016](adr/0016-close-control.md)): it never
+gets left behind on a turn or a stop, but a poor dribbler runs with it further ahead, where a
+rival who gets nearer to it takes it. A kick's power and height come
 from the kick command (how long fire was held), not from attributes; the finishing error comes
 with #5.
 
