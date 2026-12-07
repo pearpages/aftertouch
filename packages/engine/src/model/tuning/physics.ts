@@ -85,3 +85,14 @@ export const DIVE_HEIGHT_M = 2
 export const DIVE_GUESS = { left: 0.4, right: 0.4 }
 /** A parry sends the ball back the way it came with this share of its speed. */
 export const PARRY_KEEP = 0.35
+
+/** A pass (#54) looks for a team-mate within this angle of the passer's facing (45°). */
+export const PASS_CONE_ANGLE = 128
+/** How far a pass aims, from a tap (power 0) to a full hold (power 1). */
+export const PASS_RANGE_M = { min: 8, max: 45 }
+/** From this power up a pass is a lofted long ball. */
+export const PASS_LOFT_FROM = 0.75
+/** The lift of a lofted pass: it flies about 1.8 s before landing at the team-mate. */
+export const PASS_LOFT_LIFT_M_PER_TICK = perTick(9)
+/** A ground pass is paced to roll this far past its team-mate, so it reaches them moving. */
+export const PASS_ROLL_PAST_M = 4

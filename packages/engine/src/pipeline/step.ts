@@ -72,7 +72,10 @@ function applyCommand(state: MatchState, command: Command): void {
     return
   }
   if (!Number.isFinite(command.power)) {
-    throw new Error(`step: kick power must be a number from 0 to 1, got ${command.power}`)
+    throw new Error(
+      `step: ${command.type} power must be a number from 0 to 1, got ${command.power}`,
+    )
   }
   player.kickPower = Math.min(1, Math.max(0, command.power))
+  player.kickIsPass = command.type === 'pass'
 }

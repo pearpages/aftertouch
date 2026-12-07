@@ -19,6 +19,8 @@ export interface PlayerParams {
   readonly cleanTackleChance: number
   /** How far from a diving keeper's body the ball is parried, in metres. */
   readonly diveReachM: number
+  /** The most a pass strays from its team-mate, either side, in binary angle units. */
+  readonly passErrorAngle: number
 }
 
 /** Where an attribute sits between 1 and 99, as 0–1. */
@@ -37,6 +39,10 @@ const CLEAN_TACKLE_CHANCE = { at1: 0.5, at99: 0.9 }
 
 /** Dive reach: 0.7 m at keeping 1 to 1.4 m at keeping 99. */
 const DIVE_REACH_M = { at1: 0.7, at99: 1.4 }
+/** Pass error: 6° at passing 1 to 1° at passing 99. */
+const PASS_ERROR_DEG = { at1: 6, at99: 1 }
+/** Binary angle units in a degree. */
+const ANGLE_PER_DEG = 1024 / 360
 
 const along = (curve: { at1: number; at99: number }, a: number): number =>
   curve.at1 + (curve.at99 - curve.at1) * unit(a)
@@ -47,7 +53,7 @@ const along = (curve: { at1: number; at99: number }, a: number): number =>
  * @example toParams(sheet.home.starters[0]).topSpeedMPerTick // 0.13… at pace 62
  */
 export function toParams(player: PlayerSheet): PlayerParams {
-  const { pace, dribbling, tackling, keeping } = player.attributes
+  const { pace, dribbling, tackling, keeping, passing } = player.attributes
   const topSpeedMPerTick = along(TOP_SPEED_MPS, pace) / TICKS_PER_SECOND
   const ticksToTop = along(TIME_TO_TOP_SPEED_S, pace) * TICKS_PER_SECOND
   return {
@@ -57,5 +63,6 @@ export function toParams(player: PlayerSheet): PlayerParams {
     tackleReachM: along(TACKLE_REACH_M, tackling),
     cleanTackleChance: along(CLEAN_TACKLE_CHANCE, tackling),
     diveReachM: along(DIVE_REACH_M, keeping),
+    passErrorAngle: along(PASS_ERROR_DEG, passing) * ANGLE_PER_DEG,
   }
 }

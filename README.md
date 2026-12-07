@@ -25,7 +25,7 @@ mise trust && mise install && pnpm install
 ## Usage
 
 ```sh
-pnpm dev               # the demo: I J K L to run, F to shoot, S to switch, Space to pause
+pnpm dev               # the demo: I J K L run, F shoot, D pass, S switch, Space pause
 pnpm test -- --run     # every test, once
 pnpm build             # the demo into packages/demo/dist
 ```
@@ -35,7 +35,8 @@ gamepad on the desktop, and a package that Futbol Manager embeds.
 
 Playing now: run with I J K L (up, left, down, right) onto the ball to dribble it. Hold F
 and let go to shoot; the longer you
-hold, the harder and higher. Just after the kick, hold a direction to bend the ball: sideways
+hold, the harder and higher. D passes to the team-mate you face: a tap finds one nearby, a
+longer hold one further away, and a full hold is a long ball in the air. Just after the kick, hold a direction to bend the ball: sideways
 curls it, back lifts it, forward keeps it low. You play against the computer: you control the
 player nearest the ball, and when defending S switches to the next one; without the ball,
 F tackles (a slide when running). A foul gives a free kick, or a penalty in the box,
@@ -44,7 +45,7 @@ off. Kickoffs, penalties,
 throw-ins, corners and goal kicks wait for you when they are yours: aim with I J K L and
 kick with F; your kickoff starts facing the team-mate beside you. A match is two
 halves of 3 minutes; the ends change at half-time, and the report shows at full time. Space
-pauses and resumes. D (pass) and E (sprint) are reserved for what comes next.
+pauses and resumes. E (sprint) is reserved for what comes next.
 
 ## Documentation
 

@@ -104,6 +104,7 @@ function lineUp(team: TeamSheet, side: Side): PlayerBody[] {
       facing: side === 'home' ? 256 : 768,
       intent: null,
       kickPower: -1,
+      kickIsPass: false,
       tackleAsked: false,
       tackleTicks: 0,
       sliding: false,
