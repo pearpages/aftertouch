@@ -8,8 +8,12 @@ export {
   PITCH_WIDTH_M,
   PITCH_HALF_LENGTH_M,
   PITCH_HALF_WIDTH_M,
+  GOAL_HALF_WIDTH_M,
+  GOAL_HEIGHT_M,
+  GOAL_DEPTH_M,
 } from './model/pitch.ts'
 export { TICKS_PER_SECOND } from './model/time.ts'
 export type { Command } from './model/command.ts'
 export type { MatchState, Ball, PlayerBody } from './model/state.ts'
 export type { PlayerParams } from './model/attributes.ts'
+export type { EngineEvent } from './model/events.ts'

@@ -1,0 +1,222 @@
+import { cosOf, sinOf, toAngle } from '../../math/angle.ts'
+import {
+  GOAL_DEPTH_M,
+  GOAL_HALF_WIDTH_M,
+  GOAL_HEIGHT_M,
+  PITCH_HALF_LENGTH_M,
+} from '../../model/pitch.ts'
+import type { Ball, MatchState } from '../../model/state.ts'
+import {
+  AFTERTOUCH_CURL_M_PER_TICK2,
+  AFTERTOUCH_LIFT_M_PER_TICK2,
+  AFTERTOUCH_TICKS,
+  AIR_KEEP,
+  BALL_RADIUS_M,
+  BOUNCE_KEEP,
+  BOUNCE_MIN_M_PER_TICK,
+  GRAVITY_M_PER_TICK2,
+  KICK_CLEAR_TICKS,
+  KICK_HEIGHT_M,
+  KICK_LIFT_M_PER_TICK,
+  KICK_REACH_M,
+  KICK_SPEED_M_PER_TICK,
+  NET_KEEP,
+  ROLLING_KEEP,
+  ROLLING_STOP_M_PER_TICK,
+  STANDING_M_PER_TICK,
+  SUBSTEPS,
+  TOUCH_HEIGHT_M,
+  TOUCH_REACH_M,
+  WOODWORK_KEEP,
+  WOODWORK_RADIUS_M,
+} from '../../model/tuning/physics.ts'
+import type { AftertouchStrategy } from './aftertouch.ts'
+
+/**
+ * Moves the ball one tick: the kicks asked for this tick, aftertouch from `aftertouch`,
+ * gravity, bounces and friction, the posts, the bar and the net, then a touch by the nearest
+ * player (a dribble push, or a trap when they stand). While the ball is dead it still moves
+ * (it settles in the net) but nobody can play it. Allocates nothing (P11).
+ */
+export function advanceBall(state: MatchState, aftertouch: AftertouchStrategy): void {
+  const { ball } = state
+  const live = state.restart.inTicks === 0
+  if (live && ball.untouchableTicks === 0) kick(state)
+  for (const p of state.players) p.kickPower = -1
+  steer(state, aftertouch)
+  fly(ball)
+  for (let s = 0; s < SUBSTEPS; s++) {
+    ball.x += ball.vx / SUBSTEPS
+    ball.y += ball.vy / SUBSTEPS
+    for (const end of ENDS) {
+      for (const post of ENDS)
+        bounceOffPost(ball, post * GOAL_HALF_WIDTH_M, end * PITCH_HALF_LENGTH_M)
+      bounceOffBar(ball, end * PITCH_HALF_LENGTH_M)
+    }
+    catchInNet(ball)
+  }
+  if (live && ball.untouchableTicks === 0) touch(state)
+  if (ball.untouchableTicks > 0) ball.untouchableTicks -= 1
+}
+
+const ENDS = [-1, 1] as const
+
+/** The first player in slot order who asked to kick and has the ball at their feet kicks it. */
+function kick(state: MatchState): void {
+  const { ball } = state
+  if (ball.z > KICK_HEIGHT_M) return
+  for (let i = 0; i < state.players.length; i++) {
+    const p = state.players[i]!
+    if (p.kickPower < 0) continue
+    const dx = ball.x - p.x
+    const dy = ball.y - p.y
+    if (dx * dx + dy * dy > KICK_REACH_M * KICK_REACH_M) continue
+    const power = p.kickPower
+    const speed =
+      KICK_SPEED_M_PER_TICK.min + (KICK_SPEED_M_PER_TICK.max - KICK_SPEED_M_PER_TICK.min) * power
+    ball.vx = cosOf(p.facing) * speed
+    ball.vy = sinOf(p.facing) * speed
+    ball.vz = KICK_LIFT_M_PER_TICK * power * power
+    ball.lastTouch = i
+    ball.untouchableTicks = KICK_CLEAR_TICKS
+    ball.aftertouch.by = i
+    ball.aftertouch.angle = p.facing
+    ball.aftertouch.ticksLeft = AFTERTOUCH_TICKS
+    return
+  }
+}
+
+/** Aftertouch: the steering direction relative to the kick curls the ball and lifts or dips it. */
+function steer(state: MatchState, aftertouch: AftertouchStrategy): void {
+  const { ball } = state
+  const window = ball.aftertouch
+  if (window.ticksLeft === 0) return
+  window.ticksLeft -= 1
+  const direction = aftertouch.steer(state, window.by)
+  if (direction === null) return
+  const relative = toAngle(direction - window.angle)
+  const sideways = sinOf(relative) // +1 is 90° to the kick's left
+  const along = cosOf(relative) // +1 with the kick, −1 against it
+  ball.vx -= sinOf(window.angle) * sideways * AFTERTOUCH_CURL_M_PER_TICK2
+  ball.vy += cosOf(window.angle) * sideways * AFTERTOUCH_CURL_M_PER_TICK2
+  ball.vz -= along * AFTERTOUCH_LIFT_M_PER_TICK2
+}
+
+/** Gravity and bounces in the air; friction on the ground, until the ball stops. */
+function fly(ball: Ball): void {
+  if (ball.z > 0 || ball.vz > 0) {
+    ball.vz -= GRAVITY_M_PER_TICK2
+    ball.z += ball.vz
+    if (ball.z <= 0) {
+      ball.z = 0
+      ball.vz = -ball.vz > BOUNCE_MIN_M_PER_TICK ? -ball.vz * BOUNCE_KEEP : 0
+    }
+    ball.vx *= AIR_KEEP
+    ball.vy *= AIR_KEEP
+    return
+  }
+  ball.vz = 0
+  ball.vx *= ROLLING_KEEP
+  ball.vy *= ROLLING_KEEP
+  if (ball.vx * ball.vx + ball.vy * ball.vy < ROLLING_STOP_M_PER_TICK * ROLLING_STOP_M_PER_TICK) {
+    ball.vx = 0
+    ball.vy = 0
+  }
+}
+
+const HIT_M = WOODWORK_RADIUS_M + BALL_RADIUS_M
+
+/** A post, seen from above: a circle the ball bounces off, below the bar. */
+function bounceOffPost(ball: Ball, postX: number, postY: number): void {
+  if (ball.z >= GOAL_HEIGHT_M) return
+  const dx = ball.x - postX
+  const dy = ball.y - postY
+  const d2 = dx * dx + dy * dy
+  if (d2 >= HIT_M * HIT_M || d2 === 0) return
+  const d = Math.sqrt(d2)
+  const nx = dx / d
+  const ny = dy / d
+  ball.x = postX + nx * HIT_M
+  ball.y = postY + ny * HIT_M
+  const vn = ball.vx * nx + ball.vy * ny
+  if (vn >= 0) return
+  ball.vx -= (1 + WOODWORK_KEEP) * vn * nx
+  ball.vy -= (1 + WOODWORK_KEEP) * vn * ny
+}
+
+/** The bar, seen from the side: a circle in (y, z) between the posts. */
+function bounceOffBar(ball: Ball, lineY: number): void {
+  if (Math.abs(ball.x) >= GOAL_HALF_WIDTH_M) return
+  const dy = ball.y - lineY
+  const dz = ball.z - GOAL_HEIGHT_M
+  const d2 = dy * dy + dz * dz
+  if (d2 >= HIT_M * HIT_M || d2 === 0) return
+  const d = Math.sqrt(d2)
+  const ny = dy / d
+  const nz = dz / d
+  ball.y = lineY + ny * HIT_M
+  ball.z = GOAL_HEIGHT_M + nz * HIT_M
+  const vn = ball.vy * ny + ball.vz * nz
+  if (vn >= 0) return
+  ball.vy -= (1 + WOODWORK_KEEP) * vn * ny
+  ball.vz -= (1 + WOODWORK_KEEP) * vn * nz
+}
+
+/** Inside a goal, the side nets, the back and the roof absorb the ball: it drops and rests. */
+function catchInNet(ball: Ball): void {
+  const ay = Math.abs(ball.y)
+  if (ay <= PITCH_HALF_LENGTH_M + BALL_RADIUS_M || ball.z >= GOAL_HEIGHT_M) return
+  if (Math.abs(ball.x) > GOAL_HALF_WIDTH_M + BALL_RADIUS_M) return
+  const side = GOAL_HALF_WIDTH_M - BALL_RADIUS_M
+  if (Math.abs(ball.x) > side) {
+    ball.x = Math.sign(ball.x) * side
+    ball.vx = 0
+    ball.vy *= NET_KEEP
+  }
+  const back = PITCH_HALF_LENGTH_M + GOAL_DEPTH_M - BALL_RADIUS_M
+  if (ay > back) {
+    ball.y = Math.sign(ball.y) * back
+    ball.vy = 0
+    ball.vx *= NET_KEEP
+  }
+  const roof = GOAL_HEIGHT_M - BALL_RADIUS_M
+  if (ball.z > roof) {
+    ball.z = roof
+    if (ball.vz > 0) ball.vz = 0
+  }
+}
+
+/**
+ * The nearest player within reach plays the ball (the lower slot on a tie). Running, they push
+ * it ahead the way they face, faster than they run by their dribble push; standing, they trap
+ * it. Another player's touch ends the kicker's aftertouch.
+ */
+function touch(state: MatchState): void {
+  const { ball } = state
+  if (ball.z > TOUCH_HEIGHT_M) return
+  let nearest = -1
+  let best = TOUCH_REACH_M * TOUCH_REACH_M
+  for (let i = 0; i < state.players.length; i++) {
+    const p = state.players[i]!
+    const dx = ball.x - p.x
+    const dy = ball.y - p.y
+    const d2 = dx * dx + dy * dy
+    if (d2 <= best && (nearest === -1 || d2 < best)) {
+      nearest = i
+      best = d2
+    }
+  }
+  if (nearest === -1) return
+  const p = state.players[nearest]!
+  const speed = Math.sqrt(p.vx * p.vx + p.vy * p.vy)
+  if (speed < STANDING_M_PER_TICK) {
+    ball.vx = p.vx
+    ball.vy = p.vy
+  } else {
+    const push = speed + p.params.dribblePushMPerTick
+    ball.vx = cosOf(p.facing) * push
+    ball.vy = sinOf(p.facing) * push
+  }
+  ball.lastTouch = nearest
+  if (ball.aftertouch.by !== nearest) ball.aftertouch.ticksLeft = 0
+}

@@ -26,3 +26,19 @@ describe('toParams: pace (docs/attribute-mapping.md, provisional linear curves)'
     expect(fast.accelerationMPerTick2).toBeGreaterThan(slow.accelerationMPerTick2)
   })
 })
+
+const withDribbling = (dribbling: number) =>
+  toParams(aPlayer({ attributes: { ...aPlayer().attributes, dribbling } }))
+
+describe('toParams: dribbling (docs/attribute-mapping.md, provisional linear curve)', () => {
+  it('pushes the ball 4.0 m/s ahead of the player at dribbling 1 and 1.5 m/s at 99', () => {
+    expect(withDribbling(1).dribblePushMPerTick * TICKS_PER_SECOND).toBeCloseTo(4.0, 10)
+    expect(withDribbling(99).dribblePushMPerTick * TICKS_PER_SECOND).toBeCloseTo(1.5, 10)
+  })
+
+  it('keeps the ball closer for a better dribbler', () => {
+    expect(withDribbling(93).dribblePushMPerTick).toBeLessThan(
+      withDribbling(62).dribblePushMPerTick,
+    )
+  })
+})

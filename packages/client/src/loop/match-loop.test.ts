@@ -9,7 +9,7 @@ import {
   type WallClock,
 } from '../ports.ts'
 import { STEP_MS } from './fixed-step.ts'
-import { createMatchLoop } from './match-loop.ts'
+import { createMatchLoop, FULL_POWER_TICKS } from './match-loop.ts'
 
 /** A wall clock the test drives: `frame(ms)` advances time and runs the frame callback. */
 const fakeClock = () => {
@@ -76,6 +76,35 @@ describe('the match loop', () => {
     clock.frame(STEP_MS)
     expect(loop.state.players[slot]!.intent).toBe(null)
     expect(loop.commandsSent).toBe(2)
+  })
+
+  it('kicks when fire is let go, harder the longer it was held', () => {
+    const kickAfterHolding = (ticks: number) => {
+      const { clock, input, loop } = setup()
+      const p = loop.state.players[loop.controlled]!
+      Object.assign(p, { x: 0, y: -0.5, facing: 256 })
+      loop.start()
+      input.hold({ fire: true })
+      for (let i = 0; i < ticks; i++) clock.frame(STEP_MS)
+      expect(Math.hypot(loop.state.ball.vx, loop.state.ball.vy)).toBe(0)
+      input.hold({})
+      clock.frame(STEP_MS)
+      expect(loop.commandsSent).toBe(1)
+      return Math.hypot(loop.state.ball.vx, loop.state.ball.vy)
+    }
+    const tap = kickAfterHolding(1)
+    const full = kickAfterHolding(FULL_POWER_TICKS + 1)
+    expect(tap).toBeGreaterThan(0)
+    expect(full).toBeGreaterThan(2 * tap)
+    expect(kickAfterHolding(FULL_POWER_TICKS * 3)).toBe(full)
+  })
+
+  it('moves the camera after the ball', () => {
+    const { clock, render, loop } = setup()
+    loop.start()
+    loop.state.ball.vy = 20 / 60
+    for (let i = 0; i < 60; i++) clock.frame(STEP_MS)
+    expect(render.frames.at(-1)!.camera.y).toBeGreaterThan(5)
   })
 
   it('controls a home player when the human plays at home', () => {

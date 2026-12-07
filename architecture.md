@@ -37,7 +37,7 @@ direction.
 | contract | The match sheet and match report types, their version, `validateSheet`, and builders for tests (`@aftertouch/contract/testing`) | No dependencies |
 | engine | Simulation, rules, AI, clock, the event log and the report | Its tsconfig has no DOM lib, so it cannot touch the browser |
 | client | Game loop, renderer, camera, input, menus, sound, i18n | Reads engine state; never writes it |
-| demo | The standalone friendlies site | Mounts the client with two sample sheets |
+| demo | The standalone friendlies site | Mounts the client with two sample sheets. In `pnpm dev`, `window.aftertouch` holds the running match, for the console |
 
 ### Inside the engine
 
@@ -47,8 +47,8 @@ each other (P8, [ADR-0010](docs/adr/0010-layered-deep-modules.md)):
 ```
 4  facade     createMatch · step · simulateMatch · buildReport   ← all the client sees
 3  pipeline   step: the ordered list of systems in one tick (thin on purpose)
-2  systems    physics · referee · clock · ai · fatigue · events   (never import each other)
-1  model      state (types + pure queries), params (from attributes), tuning
+2  systems    physics · referee · clock · ai · fatigue   (never import each other)
+1  model      state (types + pure queries), params (from attributes), events, tuning
 0  math       vectors, binary angles, trig tables, seeded PRNG
 ```
 
@@ -58,16 +58,16 @@ Folders in `packages/engine/src/`: `math/` (layer 0), `model/` (1), `systems/<sy
 | Layer | Module | Owns | Interface |
 |---|---|---|---|
 | 4 | facade | The engine's public API | `createMatch(sheet)`, `step(state, commands)`, `hashState(state)`; later `simulateMatch(sheet)`, `buildReport(state)` |
-| 3 | pipeline | The order of systems in one tick: commands → AI → fatigue → physics → referee → clock | One function; no logic of its own |
-| 2 | physics | Integration, contacts, possession, ball height and aftertouch spin. Each player's params live on their body in the state | `advancePlayers(state)`; the ball's step comes with #12 |
-| 2 | referee | The rules as a declarative transition table: in play, throw-in, corner, goal kick, free kick, penalty, half-time, shoot-out; fouls and cards | `judge(state, events)` |
+| 3 | pipeline | The order of systems in one tick: commands → AI → fatigue → physics → referee → clock. Today: commands → players → ball → referee | One function; no logic of its own. It also picks the aftertouch strategy |
+| 2 | physics | Integration, contacts, possession, ball height and aftertouch. Each player's params live on their body in the state | `advancePlayers(state)`, `advanceBall(state, aftertouch)` |
+| 2 | referee | The rules as a declarative transition table: in play, throw-in, corner, goal kick, free kick, penalty, half-time, shoot-out; fouls and cards. Today: goals and provisional restarts | `judge(state)` |
 | 2 | clock | Ticks → match minute, stoppage time, end of half | `tick(state, events)` |
 | 2 | ai | Team brain (target positions every ~10 ticks) and scored player roles | `decide(state, side, out)` |
 | 2 | fatigue | Stamina drain and its effect on params | `drain(state, params)` |
-| 2 | events | Appending to the event log | `emit(events, event)` |
 | 1 | state | `MatchState`: plain, serialisable, clonable, hashable; pure queries over it | Types and read-only queries |
 | 1 | attributes | The **only** reader of raw attributes: a declarative curve table → `PlayerParams` at kickoff | `toParams(player)` |
-| 1 | tuning | Named constants with unit and reason, one file per system | Constants |
+| 1 | events | The event log's types and the one way to append to it, used by every system | `emit(state, event)` |
+| 1 | tuning | Named constants with unit and reason, one file per system (`model/tuning/`) | Constants |
 | 1 | formations | Each formation as a table of base positions | Data |
 | 1 | report | Folds the event log into a `MatchReport` | `buildReport(events, state)` |
 | 0 | math | Vectors as scalars, binary angles (0–1023), trig tables, sfc32 | Pure functions |
@@ -91,8 +91,15 @@ feel of the ball → physics, how the AI plays → ai, the contract → contract
 
 There are no ports or adapters inside the engine: it has no outside world.
 
-- **One command type** for both the human and the AI: `Move`, `Kick`, `Aftertouch`,
-  `Switch`, `ChangeTactic`, `Substitute`. The AI can do nothing the human cannot (P3).
+- **One command type** for both the human and the AI: `Move` and `Kick` today; `Switch`,
+  `ChangeTactic` and `Substitute` to come. The AI can do nothing the human cannot (P3).
+- **The ball.** A kick goes the way the kicker faces, with power 0–1 from the command: a
+  tap rolls along the ground, a full kick rises. For 20 ticks after it, aftertouch steers the
+  ball from the kicker's held direction ([ADR-0012](docs/adr/0012-aftertouch-from-held-direction.md)).
+  Running onto the ball pushes it ahead by the player's dribble push; standing traps it. The
+  last player to touch it is on the ball, for the scorer. Posts and bar bounce it; the net
+  absorbs it. Until the referee's laws (#15), a goal rests the ball in the net for 1.5 s and
+  restarts on the centre spot, and a ball out comes back after 0.5 s just inside the line.
 - **The state is mutated inside `step`, but stays plain data.** With 22 players, mutating in
   place is simpler and faster than building a new state each tick, and plain data can still
   be cloned for tests and hashed to check determinism.
@@ -119,9 +126,10 @@ There are no ports or adapters inside the engine: it has no outside world.
 - **Pixels:** everything is drawn on a 384 × 216 canvas at 5 px per metre (a 76.8 × 43.2 m
   view), then copied onto the visible canvas at the largest whole-number scale that fits,
   smoothing off. Placeholder shapes in kit colours until the pixel art (#31). The camera
-  follows the controlled player until the ball moves (#12).
-- **Input → commands per tick.** Aftertouch is the stick or arrow direction held while the
-  ball is in the air just after a kick.
+  follows the ball; the score on screen is counted from the event log.
+- **Input → commands per tick.** The arrows send a move when they change; fire sends a kick
+  when let go, with power from how long it was held (full at 0.5 s). Aftertouch is the arrow
+  direction still held just after the kick.
 - **A recording is the sheet, the seed and the human's commands.** It gives replays, replay
   tests and reproducible bug reports.
 - **Menus (pause, tactic, subs) are drawn on the canvas in pixel art**, with no React or HTML

@@ -22,6 +22,8 @@ accepted.
 | [0009](docs/adr/0009-canvas-menus.md) | In-match menus are drawn on the canvas, not in HTML or React | Accepted | 2026-12-06 |
 | [0010](docs/adr/0010-layered-deep-modules.md) | A layered engine of deep, segregated systems; functional at the edge, imperative in the hot loop | Accepted | 2026-12-06 |
 | [0011](docs/adr/0011-exact-math-helpers.md) | The engine may use every exact Math helper; the lint bans the inexact ones | Accepted | 2026-12-06 |
+| [0012](docs/adr/0012-aftertouch-from-held-direction.md) | Aftertouch comes from the held direction, behind a strategy | Accepted | 2026-12-07 |
+| [0013](docs/adr/0013-rare-events-may-allocate.md) | A rare event may allocate inside step | Accepted | 2026-12-07 |
 
 ## Format
 

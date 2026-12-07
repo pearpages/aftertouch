@@ -1,4 +1,9 @@
-import { PITCH_HALF_LENGTH_M, PITCH_HALF_WIDTH_M } from '@aftertouch/engine'
+import {
+  GOAL_DEPTH_M,
+  GOAL_HALF_WIDTH_M,
+  PITCH_HALF_LENGTH_M,
+  PITCH_HALF_WIDTH_M,
+} from '@aftertouch/engine'
 import { PIXELS_PER_METRE, VIEW_HEIGHT_PX, VIEW_WIDTH_PX } from '../camera/camera.ts'
 import type { Camera, Frame, Renderer } from '../ports.ts'
 import { integerScale } from './scale.ts'
@@ -20,7 +25,7 @@ const PENALTY_AREA = { halfWidth: 20.16, depth: 16.5 }
 const GOAL_AREA = { halfWidth: 9.16, depth: 5.5 }
 const CENTRE_CIRCLE_R = 9.15
 const PENALTY_SPOT = 11
-const GOAL = { halfWidth: 3.66, depth: 2 }
+const GOAL = { halfWidth: GOAL_HALF_WIDTH_M, depth: GOAL_DEPTH_M }
 
 const MINIMAP_PX_PER_M = 0.5
 
@@ -54,6 +59,7 @@ export function canvasRenderer(host: HTMLElement): Renderer & { dispose(): void 
       drawPlayers(ctx, frame)
       drawBall(ctx, frame)
       drawMinimap(ctx, frame)
+      drawScore(ctx, frame)
       screenCtx.drawImage(view, 0, 0, screen.width, screen.height)
     },
     dispose() {
@@ -194,4 +200,22 @@ function drawMinimap(ctx: CanvasRenderingContext2D, frame: Frame): void {
   const [bx, by] = at(frame.state.ball.x, frame.state.ball.y)
   ctx.fillStyle = '#ffffff'
   ctx.fillRect(bx, by, 1, 1)
+}
+
+/** The score, counted from the event log: the engine's record of what happened. */
+function drawScore(ctx: CanvasRenderingContext2D, frame: Frame): void {
+  let home = 0
+  let away = 0
+  for (const event of frame.state.events) {
+    if (event.type !== 'goal') continue
+    if (event.side === 'home') home += 1
+    else away += 1
+  }
+  const text = `${frame.sheet.home.name} ${home} - ${away} ${frame.sheet.away.name}`
+  ctx.font = '8px monospace'
+  ctx.textBaseline = 'top'
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.45)'
+  ctx.fillRect(4, 4, ctx.measureText(text).width + 6, 11)
+  ctx.fillStyle = LINE
+  ctx.fillText(text, 7, 6)
 }

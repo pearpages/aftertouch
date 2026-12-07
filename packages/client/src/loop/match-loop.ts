@@ -15,7 +15,7 @@ export interface MatchLoop {
   readonly state: MatchState
   /** The slot the human controls, or −1 in a match with no human. */
   readonly controlled: number
-  /** Move commands sent so far: one each time the arrows change, not one per tick. */
+  /** Commands sent so far: a move each time the arrows change, a kick each time fire is let go. */
   readonly commandsSent: number
   start(): void
   stop(): void
@@ -23,11 +23,14 @@ export interface MatchLoop {
 
 const NONE: readonly Command[] = []
 const BODIES = 23 // 22 players and the ball
+/** Ticks fire must be held for a full-power kick (0.5 s); a one-tick tap is power 0. */
+export const FULL_POWER_TICKS = 30
 
 /**
  * Runs a match from a valid sheet: on each screen frame it steps the engine as many 60 Hz
- * ticks as wall time owes, turning the human's input into move commands, moves the camera,
- * and draws once. The outside world comes in through `deps`, so a test drives it with fakes.
+ * ticks as wall time owes, turning the human's input into commands (arrows to move, fire held
+ * then let go to kick, harder the longer it was held), moves the camera after the ball, and
+ * draws once. The outside world comes in through `deps`, so a test drives it with fakes.
  *
  * @example
  * const loop = createMatchLoop(sheet, { clock, input, renderer })
@@ -39,12 +42,12 @@ export function createMatchLoop(
 ): MatchLoop {
   const state = createMatch(sheet)
   const controlled = humanPlayer(state, sheet.humanSide)
-  const focus = state.players[controlled] ?? state.ball
-  const camera = newCamera(focus.x, focus.y)
+  const camera = newCamera(state.ball.x, state.ball.y)
   const previous = { x: new Float64Array(BODIES), y: new Float64Array(BODIES) }
   let carryMs = 0
   let lastMs = 0
   let direction: BinaryAngle | null = null
+  let fireTicks = 0
   let commandsSent = 0
   let cancel: (() => void) | null = null
 
@@ -59,19 +62,28 @@ export function createMatchLoop(
 
   const tick = () => {
     remember()
-    let commands = NONE
-    if (controlled >= 0) {
-      const wanted = toDirection(deps.input.read())
-      if (wanted !== direction) {
-        direction = wanted
-        commandsSent += 1
-        commands = [{ type: 'move', player: controlled, direction: wanted }]
-      }
-    }
+    const commands = controlled >= 0 ? humanCommands() : NONE
+    commandsSent += commands.length
     step(state, commands)
-    // Until the ball moves (#12) the camera follows the human's player; then it follows the ball.
-    const target = state.players[controlled] ?? state.ball
-    followTarget(camera, target.x, target.y)
+    followTarget(camera, state.ball.x, state.ball.y)
+  }
+
+  const humanCommands = (): readonly Command[] => {
+    const held = deps.input.read()
+    const commands: Command[] = []
+    const wanted = toDirection(held)
+    if (wanted !== direction) {
+      direction = wanted
+      commands.push({ type: 'move', player: controlled, direction: wanted })
+    }
+    if (held.fire) {
+      fireTicks += 1
+    } else if (fireTicks > 0) {
+      const power = Math.min(1, (fireTicks - 1) / FULL_POWER_TICKS)
+      commands.push({ type: 'kick', player: controlled, power })
+      fireTicks = 0
+    }
+    return commands
   }
 
   const frame = (nowMs: number) => {

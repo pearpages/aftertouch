@@ -27,8 +27,14 @@ Provisional and linear until #5 tunes them. `a` is the attribute, 1–99.
 |---|---|---|---|---|
 | Top speed (pace) | 6 + 3 × (a − 1) / 98 m/s | 6.0 | 7.9 | 9.0 |
 | Time to top speed from standing (pace) | 2.0 − 0.8 × (a − 1) / 98 s | 2.0 | 1.5 | 1.2 |
+| Dribble push: how much faster than the player the ball leaves a touch (dribbling) | 4.0 − 2.5 × (a − 1) / 98 m/s | 4.0 | 2.4 | 1.5 |
 
 The engine stores them per tick (÷ 60), so a player with pace 99 gains 0.125 m/s each tick.
+
+A smaller dribble push keeps the ball closer, so a good dribbler can turn and stop with it; a
+poor one pushes it further ahead, where a defender can take it. A kick's power and height come
+from the kick command (how long fire was held), not from attributes; the passing and
+finishing errors come with #5.
 
 ## Tactic
 

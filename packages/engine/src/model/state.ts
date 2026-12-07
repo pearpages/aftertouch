@@ -2,6 +2,7 @@ import type { Side } from '@aftertouch/contract'
 import type { BinaryAngle } from '../math/angle.ts'
 import type { Rng } from '../math/rng.ts'
 import type { PlayerParams } from './attributes.ts'
+import type { EngineEvent } from './events.ts'
 
 /**
  * Everything about a match in progress: plain data that can be cloned, hashed and replayed
@@ -14,6 +15,17 @@ export interface MatchState {
   ball: Ball
   /** 22 players: slots 0–10 home, 11–21 away, in the order of the sheet's starters. */
   players: PlayerBody[]
+  /** Everything that happened, in order. Only `emit` appends to it. */
+  events: EngineEvent[]
+  /** A dead ball waiting to come back into play. */
+  restart: Restart
+}
+
+/** While `inTicks` > 0 the ball is dead; at 0 it is placed at `x`, `y`, still. */
+export interface Restart {
+  inTicks: number
+  x: number
+  y: number
 }
 
 /** The ball, in metres and metres per tick. `z` is its height above the grass. */
@@ -24,6 +36,21 @@ export interface Ball {
   vx: number
   vy: number
   vz: number
+  /** The slot of the last player to touch it, or −1. */
+  lastTouch: number
+  /** Ticks left when no player can touch it, just after a kick. */
+  untouchableTicks: number
+  aftertouch: Aftertouch
+}
+
+/** The kick that aftertouch can still steer (ADR-0012). */
+export interface Aftertouch {
+  /** The kicker's slot. */
+  by: number
+  /** The direction the ball was kicked. */
+  angle: BinaryAngle
+  /** Ticks left to steer it; 0 when the window has closed. */
+  ticksLeft: number
 }
 
 export interface PlayerBody {
@@ -37,4 +64,6 @@ export interface PlayerBody {
   facing: BinaryAngle
   /** Where the player is trying to run, or null to stand. Set by move commands. */
   intent: BinaryAngle | null
+  /** The power of a kick asked for this tick, 0–1, or −1 for none. Set by kick commands. */
+  kickPower: number
 }
