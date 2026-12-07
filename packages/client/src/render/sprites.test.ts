@@ -110,13 +110,13 @@ describe('spriteFor: a sprite for every pose and facing', () => {
       expect(frames[k]).not.toEqual(frames[(k + 1) % RUN_FRAMES])
     }
     // Hands up beside the hair: skin on the top row, inside the outline.
-    expect(render({ kind: 'celebrate', frame: 0 }, DOWN)[1]).toMatch(/^\.Zl.*kZ\.$/)
+    expect(render({ kind: 'celebrate', frame: 0 }, DOWN)[1]).toMatch(/^\..l.*kZ\.$/)
   })
 
   it('every sprite is outlined', () => {
     for (const pose of [{ kind: 'stand' }, { kind: 'lying' }] as Pose[]) {
       const rows = render(pose, RIGHT)
-      // Nothing but outline or clear on the border.
+      // Nothing but outline or clear on the border, the outline on the bottom and right.
       const border = [rows[0]!, rows[rows.length - 1]!, ...rows.map((r) => r[0]! + r.at(-1)!)]
       expect(border.join('')).toMatch(/^[.oXYZ]+$/)
       expect(border.join('')).toMatch(/[oXYZ]/)
@@ -125,13 +125,13 @@ describe('spriteFor: a sprite for every pose and facing', () => {
 })
 
 describe('outline', () => {
-  it('rings the drawn pixels, four ways, and grows the table a pixel all round', () => {
-    expect(outline(['.b.', '...'])).toEqual(['..o..', '.obo.', '..o..', '.....'])
+  it('edges the drawn pixels on their shaded side, and grows the table a pixel all round', () => {
+    expect(outline(['.b.', '...'])).toEqual(['.....', '..bo.', '..o..', '.....'])
   })
 
-  it('rings each part in a dark tone of its own colour', () => {
-    expect(outline(['S', 'P'])).toEqual(['.X.', 'XSX', 'YPY', '.Y.'])
-    expect(outline(['s'])).toEqual(['.Z.', 'ZsZ', '.Z.'])
+  it('edges each part in a dark tone of its own colour, below and right only', () => {
+    expect(outline(['S', 'P'])).toEqual(['...', '.SX', '.PY', '.Y.'])
+    expect(outline(['s'])).toEqual(['...', '.sZ', '.Z.'])
   })
 })
 

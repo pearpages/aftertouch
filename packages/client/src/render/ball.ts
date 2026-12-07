@@ -4,7 +4,8 @@ import { outline } from './sprites.ts'
  * The ball's pixel art (#97), drawn for Aftertouch (P1): 5 × 5 px, 7 × 7 with its outline, lit
  * from the top left, its dark panels turning as it rolls. Letters:
  *
- *   W  white       G  white, shaded       D  dark panel       o  outline (added by `outline`)
+ *   W  white       G  white, shaded       D  dark panel
+ *   o  outline, on the shaded bottom and right only (added by `outline`)
  */
 
 /** Four frames of a roll: the panels move a step each. */
@@ -24,7 +25,7 @@ const COLOURS: Readonly<Record<string, string>> = {
   W: '#ffffff',
   G: '#c4ccc4',
   D: '#2a2f2a',
-  o: '#141814',
+  o: '#3a423a',
 }
 
 /** How far the ball rolls for one frame of its turn, in metres. */

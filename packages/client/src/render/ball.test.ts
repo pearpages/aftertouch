@@ -9,13 +9,13 @@ import {
 } from './ball.ts'
 
 describe('the ball', () => {
-  it('has four outlined frames, each 7 × 7', () => {
+  it('has four frames, outlined bottom and right, each 7 × 7', () => {
     expect(BALL_FRAMES).toHaveLength(4)
     for (const rows of BALL_FRAMES) {
       expect(rows).toHaveLength(BALL_SIZE_PX)
       for (const row of rows) expect(row).toHaveLength(BALL_SIZE_PX)
-      // Ringed by its outline: the middle of each edge is outline.
-      expect([rows[0]![3], rows[6]![3], rows[3]![0], rows[3]![6]]).toEqual(['o', 'o', 'o', 'o'])
+      // Outlined on the shaded bottom and right only.
+      expect([rows[0]![3], rows[6]![3], rows[3]![0], rows[3]![6]]).toEqual(['.', 'o', '.', 'o'])
     }
   })
 

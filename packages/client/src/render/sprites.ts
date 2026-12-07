@@ -11,8 +11,10 @@ import { TICKS_PER_SECOND } from '@aftertouch/engine'
  *   P  shorts (also the collar and cuffs)            Q  shorts, shaded
  *   b  boot
  *
- * `outline` adds the outline, each pixel a dark tone of what it borders: o (hair, boots), X
- * (shirt), Y (shorts), Z (skin). N is the shirt number, painted on the back by `paintAtlas`.
+ * `outline` adds the outline on the shaded bottom and right edges only, each pixel a dark tone
+ * of what it borders: o (hair, boots), X (shirt), Y (shorts), Z (skin). The lit top and left
+ * edges have none, so the line stays thin. N is the shirt number, painted on the back by
+ * `paintAtlas`.
  *
  * A standing sprite is drawn 13 × 22 px, a lying one 22 × 5; the outline adds a pixel all
  * round. Only the right-facing sides are drawn; the left ones are their mirror. The renderer
@@ -451,9 +453,10 @@ const OUTLINE_OF: Readonly<Record<string, string>> = {
 }
 
 /**
- * Adds a one-pixel outline round a table: every clear pixel beside a drawn one, in a dark tone
- * of the first drawn pixel it touches (below, beside, then above), so a kit is ringed in its own
- * colour rather than in black.
+ * Adds a one-pixel outline on a table's shaded side: every clear pixel just right of or below a
+ * drawn one, in a dark tone of what it borders, so a kit is edged in its own colour rather than
+ * in black. The lit side (above and left) gets none, so the line stays thin. The table grows a
+ * pixel all round, so every sprite keeps its size and anchor.
  */
 export function outline(rows: Rows): Rows {
   const width = (rows[0]?.length ?? 0) + 2
@@ -463,8 +466,9 @@ export function outline(rows: Rows): Rows {
     [...row]
       .map((c, x) => {
         if (c !== '.') return c
-        const near = [at(x, y + 1), at(x - 1, y), at(x + 1, y), at(x, y - 1)].find((n) => n !== '.')
-        return near === undefined ? '.' : (OUTLINE_OF[near] ?? 'o')
+        // A shape to the left or above: this pixel is on its shaded side.
+        const shaded = [at(x - 1, y), at(x, y - 1)].find((n) => n !== '.')
+        return shaded === undefined ? '.' : (OUTLINE_OF[shaded] ?? 'o')
       })
       .join(''),
   )
@@ -820,8 +824,8 @@ export function paletteFor(
   ]
 }
 
-/** An outline's tone of a `#rrggbb` colour: darkened to 40%. */
-export const outlineOf = (hex: string): string => mix(hex, 0, 0.6)
+/** The shaded side's outline tone of a `#rrggbb` colour: darkened to 50%. */
+export const outlineOf = (hex: string): string => mix(hex, 0, 0.5)
 
 /** Relative brightness of a `#rrggbb` colour, 0–1. */
 function brightness(hex: string): number {
