@@ -8,7 +8,8 @@ import type { MatchState } from './state.ts'
  */
 export function kickOff(state: MatchState): void {
   const mirror = state.clock.half === 1 ? 1 : -1
-  for (const p of state.players) {
+  for (let i = 0; i < state.players.length; i++) {
+    const p = state.players[i]!
     p.x = mirror * p.kickoffX
     p.y = mirror * p.kickoffY
     p.vx = 0

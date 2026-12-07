@@ -48,15 +48,15 @@ export function advanceBall(state: MatchState, aftertouch: AftertouchStrategy): 
   const { ball } = state
   const live = state.restart.inTicks === 0 && state.clock.phase === 'play'
   if (live && ball.untouchableTicks === 0) kick(state)
-  for (const p of state.players) p.kickPower = -1
+  for (let i = 0; i < state.players.length; i++) state.players[i]!.kickPower = -1
   steer(state, aftertouch)
   fly(ball)
   for (let s = 0; s < SUBSTEPS; s++) {
     ball.x += ball.vx / SUBSTEPS
     ball.y += ball.vy / SUBSTEPS
-    for (const end of ENDS) {
-      for (const post of ENDS)
-        bounceOffPost(ball, post * GOAL_HALF_WIDTH_M, end * PITCH_HALF_LENGTH_M)
+    for (let end = -1; end <= 1; end += 2) {
+      bounceOffPost(ball, -GOAL_HALF_WIDTH_M, end * PITCH_HALF_LENGTH_M)
+      bounceOffPost(ball, GOAL_HALF_WIDTH_M, end * PITCH_HALF_LENGTH_M)
       bounceOffBar(ball, end * PITCH_HALF_LENGTH_M)
     }
     catchInNet(ball)
@@ -64,8 +64,6 @@ export function advanceBall(state: MatchState, aftertouch: AftertouchStrategy): 
   if (live && ball.untouchableTicks === 0) touch(state)
   if (ball.untouchableTicks > 0) ball.untouchableTicks -= 1
 }
-
-const ENDS = [-1, 1] as const
 
 /** The first player in slot order who asked to kick and has the ball at their feet kicks it. */
 function kick(state: MatchState): void {
