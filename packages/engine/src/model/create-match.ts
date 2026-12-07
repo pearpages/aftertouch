@@ -123,7 +123,9 @@ function lineUp(team: TeamSheet, side: Side): PlayerBody[] {
       diveTicks: 0,
       readTicks: 0,
       yellowCards: 0,
-      sentOff: false,
+      outOfPlay: false,
+      setAside: false,
+      still: false,
     }
   })
 }

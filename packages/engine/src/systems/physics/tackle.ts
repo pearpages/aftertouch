@@ -41,7 +41,7 @@ export function advanceTackles(state: MatchState): void {
     p.tackleAsked = false
     p.stealAsked = false
     if (p.stealCooldownTicks > 0) p.stealCooldownTicks -= 1
-    if (!live || p.sentOff) {
+    if (!live || p.outOfPlay) {
       p.tackleTicks = 0
       continue
     }
@@ -173,7 +173,7 @@ function opponentInReach(state: MatchState, i: number, reach: number): number {
   let bestD2 = reach * reach
   for (let j = 0; j < state.players.length; j++) {
     const o = state.players[j]!
-    if (o.side === p.side || o.sentOff) continue
+    if (o.side === p.side || o.outOfPlay) continue
     const dx = o.x - p.x
     const dy = o.y - p.y
     const d2 = dx * dx + dy * dy

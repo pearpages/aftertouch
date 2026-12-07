@@ -87,3 +87,16 @@ export function aSheet(overrides: Partial<MatchSheet> = {}): MatchSheet {
     ...overrides,
   }
 }
+
+/** Some of a player's attributes, for a builder to change and leave the rest. */
+export type AttributeOverrides = Partial<Attributes>
+
+/**
+ * `player` with some attributes changed: what a test or a scenario uses to make one player
+ * faster, a better keeper, a worse passer.
+ *
+ * @example withAttributes(aPlayer(), { pace: 95 })
+ */
+export function withAttributes(player: PlayerSheet, overrides: AttributeOverrides): PlayerSheet {
+  return { ...player, attributes: { ...player.attributes, ...overrides } }
+}

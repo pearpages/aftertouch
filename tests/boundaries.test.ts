@@ -71,6 +71,10 @@ describe('P7: packages import only demo → client → engine → contract', () 
     ['engine', `${ENGINE}/model/probe.ts`, '@aftertouch/demo'],
     ['client', 'packages/client/src/probe.ts', '@aftertouch/demo'],
     ['client', 'packages/client/src/probe.ts', '@aftertouch/engine/src/model/state.ts'],
+    ['client', 'packages/client/src/probe.ts', '@aftertouch/engine/testing'],
+    ['client/testing', 'packages/client/src/testing.ts', '@aftertouch/engine/src/model/state.ts'],
+    ['demo', 'packages/demo/src/probe.ts', '@aftertouch/engine'],
+    ['demo', 'packages/demo/src/probe.ts', '@aftertouch/engine/testing'],
   ])('rejects %s importing %s', async (_pkg, filePath, target) => {
     expect(await lintAs(filePath, `import x from '${target}'\nexport default x\n`)).toMatch(
       /no-restricted-imports.*P7/,
@@ -82,6 +86,7 @@ describe('P7: packages import only demo → client → engine → contract', () 
     ['client', 'packages/client/src/probe.ts', '@aftertouch/engine'],
     ['client', 'packages/client/src/probe.ts', '@aftertouch/contract'],
     ['demo', 'packages/demo/src/probe.ts', '@aftertouch/client'],
+    ['client/testing', 'packages/client/src/testing.ts', '@aftertouch/engine/testing'],
   ])('allows %s importing %s', async (_pkg, filePath, target) => {
     expect(await lintAs(filePath, `import x from '${target}'\nexport default x\n`)).toBe('')
   })

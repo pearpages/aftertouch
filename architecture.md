@@ -22,7 +22,7 @@ No backend. The toolchain mirrors Futbol Manager's: mise, a pnpm workspace, Vite
 ## Modules
 
 The core idea: **the engine is a pure function, `step(state, commands)`, that advances one
-tick.** Everything around it either sends it commands or reads its state.
+tick.** Everything else sends it commands or reads its state.
 
 Imports flow only `demo → client → engine → contract` (ESLint enforces it); Futbol Manager
 imports `client` and `contract`.
@@ -32,7 +32,7 @@ imports `client` and `contract`.
 | contract | The match sheet and match report types, their version, `validateSheet`, and builders for tests (`@aftertouch/contract/testing`) | No dependencies |
 | engine | Simulation, rules, AI, clock, the event log and the report | Its tsconfig has no DOM lib, so it cannot touch the browser |
 | client | Game loop, renderer, camera, input, menus, sound, i18n | Reads engine state; never writes it |
-| demo | The standalone friendlies site | Mounts the client with two sample sheets and shows the match report at full time. In `pnpm dev`, `window.aftertouch` holds the running match, for the console |
+| demo | The standalone friendlies site | Mounts the client with two sample sheets and shows the match report at full time. In `pnpm dev`, `window.aftertouch` holds the running match, and `#/scenarios` the scenarios |
 
 ### Inside the engine
 
@@ -48,7 +48,7 @@ each other (P8, [ADR-0010](docs/adr/0010-layered-deep-modules.md)):
 ```
 
 Folders in `packages/engine/src/`: `math/`, `model/`, `systems/<system>/`, `pipeline/`,
-`index.ts`.
+`index.ts`, and beside the facade `scenarios/` with `testing.ts`.
 
 | Layer | Module | Owns | Interface |
 |---|---|---|---|
@@ -105,7 +105,7 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   steal (`stealChance`), never a foul.
   Reaching only the ball is clean, only an opponent a foul, both a seeded roll on `tackling`
   (`tackleOutcome`). The physics flags a foul and how it happened; the referee books it
-  (`CARDS`; a second yellow is red, and a red parks the player off the pitch, ignored by every
+  (`CARDS`; a second yellow is red, and a red puts the player out of play, ignored by every
   system) and gives a penalty in the box, else a free kick. At a penalty the keeper guesses a side.
 - **The keeper** (#45): after their reaction time they dive at a shot out of standing reach;
   in their box it is caught (by `keeping` and pace), held beyond any rival until kicked, or parried wide.
@@ -116,29 +116,26 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   defends −y in half 1, +y in half 2. After full time nobody plays the ball.
 - **Report stats.** A shot heads for goal from within 35 m, its line within 6 m of the
   posts; on target between them. Possession: live ticks each side last touched it. Corners and fouls counted; cards and penalty goals reported; assists and subs not yet.
+- **The event log is the source of truth** for the report, the sound and the score on screen.
 - **The state is mutated inside `step`, but stays plain data**, so it can be cloned and hashed.
 - **AI v0**: the player nearest the ball chases it, sprinting from 5 m (the human, on their side), steals
   when locked, else tackles a carrier in 2 m (once booked or in their own box, only standing), dribbles, shoots from 25 m; the others hold their kickoff spot carried with the ball, 8 m beyond it in attack (defenders stop at halfway), 30% toward its side, never deeper than the goal area; the
   keeper keeps the line, holds a catch 1 s; with the ball, passes to the nearest team-mate 8–45 m
   off, 8 m clear, else clears long. Tactics: #19.
-- **The event log is the source of truth** for the report, the sound and the score on screen.
 - **Floats, kept deterministic** ([ADR-0007](docs/adr/0007-deterministic-floats.md),
-  [ADR-0011](docs/adr/0011-exact-math-helpers.md)): `+ − × ÷` and the exact `Math` helpers
-  only. Lint bans inexact `Math`, `Math.random`, `Date` and `performance` in the engine; trig
-  comes from our own tables.
+  [ADR-0011](docs/adr/0011-exact-math-helpers.md)): `+ − × ÷` and exact `Math` helpers, which
+  lint enforces; trig comes from our own tables.
 
 ### Inside the client
 
 - **A fixed-step loop with an accumulator** (`loop/`): the engine steps at 60 Hz and the
-  renderer interpolates between the last two states. A frame runs at most 5 steps, so a
-  stalled tab slows the match.
+  renderer interpolates between the last two states. At most 5 steps a frame.
 - **Folders:** `loop/` (fixed step, match loop), `input/` (keyboard, I J K L to binary
   angles), `camera/` (view size, lagged follow clamped to the pitch), `render/` (integer
   scale, canvas renderer), `ports.ts` (the interfaces) and `index.ts` (`startMatch`).
 - **Pixels:** everything is drawn on a 384 × 216 canvas at 5 px per metre (a 76.8 × 43.2 m
   view), then copied onto the visible canvas at the largest whole-number scale that fits,
-  smoothing off. The camera follows the ball; the score on screen is counted from the event log, beside the match minute
-  (HT and FT, with a banner).
+  smoothing off. The camera follows the ball; the score sits beside the match minute (HT and FT, with a banner).
 - **Input → commands per tick**, for the player the engine says the human controls. I J K
   L send a move when they change or control moves; S sends a switch; F a kick and D a pass
   when let go, with power from how long it was held (full at 0.5 s); without the ball F
@@ -150,6 +147,11 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   ([ADR-0009](docs/adr/0009-canvas-menus.md)).
 - **The outside world sits behind small interfaces** (`ports.ts`): `Renderer`, `InputSource`,
   `WallClock`, later `AudioOut`. The client's own logic is tested with fakes, without a browser.
+- **Scenarios** (#84), in `pnpm dev` only: the engine's `scenarios/` holds them as data,
+  places one (`placeScenario`: unlisted players out of play, `still` ones without AI) and
+  says how a run ended (`scenarioEnd`), via `@aftertouch/engine/testing`. Only
+  `@aftertouch/client/testing` (`startScenario`, which freezes at the end) may import it. The
+  demo loads its routes on demand, so `pnpm build` leaves them out.
 - **The API Futbol Manager uses:**
 
   ```ts
@@ -182,15 +184,12 @@ flowchart LR
    [docs/attribute-mapping.md](docs/attribute-mapping.md). The formation sets each player's
    base position; the slider moves the block, and sets how direct the AI is and how hard it
    presses.
-4. The match clock shows 90 minutes compressed into two halves of 2, 3 or 4 real minutes
-   (3 + 3 by default), plus stoppage time. A drawn match that needs a winner goes straight
-   to penalties.
-5. On the final whistle the engine emits a **match report**: score, events with their match
-   minute (goals with scorer and assist, cards, injuries, subs, tactic changes), minutes
-   played per player and basic stats. The manager applies it.
+4. The clock runs two halves of 2, 3 or 4 real minutes (3 + 3 by default). A drawn match
+   that needs a winner goes straight to penalties.
+5. On the final whistle the engine emits a **match report** (score, events with their match
+   minute, minutes played, basic stats), and the manager applies it.
 
-Rules in the first release: throw-ins, corners, goal kicks, fouls and free kicks, yellow and
-red cards, penalties and up to five subs. Offside comes later. The controlled player switches
+First-release rules: restarts, fouls, cards, penalties, five subs; offside later. The controlled player switches
 to a pass's receiver as the ball nears, defending to the one nearest the carrier; S by hand.
 
 ## Build, test, deploy
@@ -219,5 +218,5 @@ its facade, on a match a simple bot plays and records (`tests/support/recorded-m
   of 1,000 ticks with a full garbage collection before each; a typical tick must leave under
   800 bytes, no window over 1,024, and a whole match must keep only its event log.
 
-Later: AI-vs-AI harness tests asserting distribution bands against the manager's model. One command, run once:
+Later: AI-vs-AI harness bands (#5). One command, run once:
 `pnpm test -- --run`, never watch mode.

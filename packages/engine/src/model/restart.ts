@@ -41,7 +41,7 @@ export function keepAway(
 ): void {
   for (let i = 0; i < state.players.length; i++) {
     const p = state.players[i]!
-    if (p.side !== side || p.sentOff) continue
+    if (p.side !== side || p.outOfPlay) continue
     let dx = p.x - x
     let dy = p.y - y
     const d2 = dx * dx + dy * dy

@@ -3,7 +3,7 @@ import { angleOf, toAngle, type BinaryAngle } from '../../math/angle.ts'
 import { nextFloat } from '../../math/rng.ts'
 import { pushCommand, type Command, type CommandBuffer } from '../../model/command.ts'
 import { defendedEnd } from '../../model/ends.ts'
-import { distanceTo, nearestTo } from '../../model/nearest.ts'
+import { distanceTo } from '../../model/nearest.ts'
 import {
   GOAL_HALF_WIDTH_M,
   inPenaltyArea,
@@ -62,7 +62,8 @@ import {
  * - While the ball is dead (a restart pending, half-time) everyone stands. An AI taker
  *   takes the restart after 0.75 s, the way the referee set them facing; at a penalty they
  *   first turn to just inside a post, picked on the seeded PRNG.
- * - Sent-off players get nothing.
+ * - Players out of play (sent off, or set aside by a scenario) get nothing, and so do a
+ *   scenario's still players (#85); the nearest player who is not still chases.
  * - The keeper stays just off the line, follows the ball across, runs to block a shot coming
  *   at goal; with the ball they pass to the nearest free team-mate 8 m away or more, or
  *   clear it long when nobody is free (#59).
@@ -91,7 +92,7 @@ export function decide(state: MatchState, out: CommandBuffer): void {
 function decideSide(state: MatchState, side: Side, deadBall: boolean, out: CommandBuffer): void {
   const { ball, control } = state
   const human = control.side === side ? control.player : -1
-  const chaser = human === -1 ? nearestTo(state, side, ball.x, ball.y, -1, false) : -1
+  const chaser = human === -1 ? nearestMover(state, side, ball.x, ball.y) : -1
   const defends = defendedEnd(side, state.clock.half)
   const attacksY = -defends * PITCH_HALF_LENGTH_M
   const mirror = state.clock.half === 1 ? 1 : -1
@@ -101,7 +102,7 @@ function decideSide(state: MatchState, side: Side, deadBall: boolean, out: Comma
   const widest = PITCH_HALF_WIDTH_M - BLOCK_FROM_TOUCHLINE_M
   for (let i = 0; i < state.players.length; i++) {
     const p = state.players[i]!
-    if (p.side !== side || p.sentOff || i === human) continue
+    if (p.side !== side || p.outOfPlay || p.still || i === human) continue
     if (deadBall) {
       stand(state, i, out)
       continue
@@ -260,7 +261,7 @@ function freeMate(state: MatchState, keeper: number): number {
   let bestD = Infinity
   for (let j = 0; j < state.players.length; j++) {
     const m = state.players[j]!
-    if (j === keeper || m.side !== k.side || m.sentOff || m.position === 'GK') continue
+    if (j === keeper || m.side !== k.side || m.outOfPlay || m.position === 'GK') continue
     const d = distanceTo(state, keeper, m.x, m.y)
     if (d < KEEPER_PASS_FROM_M || d > KEEPER_PASS_UP_TO_M || d >= bestD) continue
     if (markedBy(state, j) !== -1 || nearerInCone(state, keeper, j, d)) continue
@@ -276,7 +277,7 @@ function nearerInCone(state: MatchState, passer: number, j: number, d: number): 
   const toJ = angleOf(state.players[j]!.x - p.x, state.players[j]!.y - p.y)
   for (let o = 0; o < state.players.length; o++) {
     const m = state.players[o]!
-    if (o === passer || o === j || m.side !== p.side || m.sentOff) continue
+    if (o === passer || o === j || m.side !== p.side || m.outOfPlay) continue
     if (distanceTo(state, passer, m.x, m.y) >= d) continue
     let off = toAngle(angleOf(m.x - p.x, m.y - p.y) - toJ)
     if (off > 512) off = 1024 - off
@@ -290,7 +291,7 @@ function markedBy(state: MatchState, j: number): number {
   const m = state.players[j]!
   for (let o = 0; o < state.players.length; o++) {
     const p = state.players[o]!
-    if (p.side === m.side || p.sentOff) continue
+    if (p.side === m.side || p.outOfPlay) continue
     if (distanceTo(state, o, m.x, m.y) < FREE_OF_M) return o
   }
   return -1
@@ -358,4 +359,22 @@ function kick(i: number, power: number, out: CommandBuffer): void {
   // Writing a float field boxes it (ADR-0014): write only a new power.
   if (command.power !== power) command.power = power
   pushCommand(out, command)
+}
+
+/** Like `nearestTo` without the keeper, but skipping a scenario's still players (#85). */
+function nearestMover(state: MatchState, side: Side, x: number, y: number): number {
+  let best = -1
+  let bestD2 = Infinity
+  for (let i = 0; i < state.players.length; i++) {
+    const p = state.players[i]!
+    if (p.side !== side || p.outOfPlay || p.still || p.position === 'GK') continue
+    const dx = p.x - x
+    const dy = p.y - y
+    const d2 = dx * dx + dy * dy
+    if (d2 < bestD2) {
+      best = i
+      bestD2 = d2
+    }
+  }
+  return best
 }

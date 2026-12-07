@@ -294,7 +294,16 @@ describe('AI v0, the keeper', () => {
   it('decides nothing for a sent-off player', () => {
     const state = aiMatch()
     Object.assign(state.ball, { x: 20, y: 0 })
-    Object.assign(state.players[9]!, { x: 10, y: 0, sentOff: true })
+    Object.assign(state.players[9]!, { x: 10, y: 0, outOfPlay: true })
     expect(forSlot(state, 9)).toEqual([])
+  })
+
+  it('sends a still player nothing, and the next nearest goes for the ball instead (#85)', () => {
+    const state = aiMatch()
+    Object.assign(state.ball, { x: 20, y: 0 })
+    Object.assign(state.players[9]!, { x: 10, y: 0, still: true })
+    Object.assign(state.players[10]!, { x: 5, y: 0 })
+    expect(forSlot(state, 9)).toEqual([])
+    expect(forSlot(state, 10)).toContainEqual({ type: 'move', player: 10, direction: 0 })
   })
 })

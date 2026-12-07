@@ -94,12 +94,12 @@ describe('tackles', () => {
 
   it('leaves a sent-off player out: they neither tackle nor are fouled', () => {
     const state = scene(5, 0, 0, 0, 0.12)
-    Object.assign(state.players[14]!, { x: 1.5, y: 0, sentOff: true })
+    Object.assign(state.players[14]!, { x: 1.5, y: 0, outOfPlay: true })
     state.players[5]!.tackleAsked = true
     run(state, 6)
     expect(state.foul.by).toBe(-1)
     const off = scene(0.5, 0, 0, 0)
-    Object.assign(off.players[5]!, { sentOff: true, tackleAsked: true })
+    Object.assign(off.players[5]!, { outOfPlay: true, tackleAsked: true })
     run(off, 1)
     expect(off.players[5]!.tackleTicks).toBe(0)
   })
@@ -180,6 +180,17 @@ describe('lock, steal and reach (#57)', () => {
     state.players[5]!.y = -2
     advanceLocks(state)
     expect(state.players[5]!.lockedOn).toBe(-1)
+  })
+
+  it('locks no still player (#85), unless the human has taken them over', () => {
+    const state = duel(1.4)
+    state.players[5]!.still = true
+    state.control.player = 6
+    tick(state)
+    expect(state.players[5]!.lockedOn).toBe(-1)
+    state.control.player = 5
+    advanceLocks(state)
+    expect(state.players[5]!.lockedOn).toBe(14)
   })
 
   it('locks on nobody when the opponent near them has not got the ball', () => {

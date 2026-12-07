@@ -28,7 +28,7 @@ const SLIDE_KEEP = 0.955
 export function advancePlayers(state: MatchState): void {
   for (let i = 0; i < state.players.length; i++) {
     const p = state.players[i]!
-    if (p.sentOff) continue
+    if (p.outOfPlay) continue
     if (state.restart.waiting && i === state.restart.taker) {
       // A taker waiting to restart turns on the spot, and does not run.
       if (p.vx !== 0) p.vx = 0

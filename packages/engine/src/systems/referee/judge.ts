@@ -189,7 +189,7 @@ function book(state: MatchState): void {
 
 /** A sent-off player leaves: parked beyond the touchline, still, out of every system's way. */
 function sendOff(p: PlayerBody): void {
-  p.sentOff = true
+  p.outOfPlay = true
   p.x = -(PITCH_HALF_WIDTH_M + SENT_OFF_BEYOND_M)
   p.y = 0
   p.vx = 0
@@ -247,7 +247,7 @@ function clearArea(state: MatchState): void {
   const arc = LAWS.penalty.keepAwayM
   for (let i = 0; i < state.players.length; i++) {
     const p = state.players[i]!
-    if (i === restart.taker || p.sentOff) continue
+    if (i === restart.taker || p.outOfPlay) continue
     p.vx = 0
     p.vy = 0
     if (i === keeper) {
@@ -306,7 +306,7 @@ function nearestOutfield(state: MatchState, side: Side, x: number, y: number): n
   let bestD2 = Infinity
   for (let i = 0; i < state.players.length; i++) {
     const p = state.players[i]!
-    if (p.side !== side || p.sentOff || p.position === 'GK' || WALL_SLOTS.indexOf(i) !== -1)
+    if (p.side !== side || p.outOfPlay || p.position === 'GK' || WALL_SLOTS.indexOf(i) !== -1)
       continue
     const d2 = (p.x - x) * (p.x - x) + (p.y - y) * (p.y - y)
     if (d2 < bestD2) {
@@ -343,7 +343,7 @@ function aim(state: MatchState): number {
 function keeperOf(state: MatchState, side: Side): number {
   for (let i = 0; i < state.players.length; i++) {
     const p = state.players[i]!
-    if (p.side === side && p.position === 'GK' && !p.sentOff) return i
+    if (p.side === side && p.position === 'GK' && !p.outOfPlay) return i
   }
   return nearestTo(state, side, state.restart.x, state.restart.y, -1, false)
 }

@@ -27,7 +27,8 @@ const DOWN = 768
  * The keepers' reflexes (#45), before the players move. A keeper reads a rival's ball coming at
  * the goal they defend; after their reaction time (`keeping`), once it will reach them within
  * `DIVE_WITHIN_TICKS` and they could not take it standing, they dive toward where it will
- * reach them. The dive is always this reflex, whoever controls the keeper. A keeper holding the
+ * reach them. The dive is always this reflex, whoever controls the keeper; a scenario's still
+ * keeper never dives (#85). A keeper holding the
  * ball counts the ticks, and past `HANDS_MAX_TICKS` kicks it long up the pitch. Allocates
  * nothing (P11).
  */
@@ -36,7 +37,7 @@ export function advanceKeepers(state: MatchState): void {
   const live = state.restart.inTicks === 0 && state.clock.phase === 'play' && !state.restart.waiting
   for (let i = 0; i < state.players.length; i++) {
     const p = state.players[i]!
-    if (p.position !== 'GK' || p.sentOff) continue
+    if (p.position !== 'GK' || p.outOfPlay) continue
     const defends = defendedEnd(p.side, state.clock.half)
     if (ball.hands === i) {
       p.readTicks = 0
@@ -56,7 +57,7 @@ export function advanceKeepers(state: MatchState): void {
       shooter.side !== p.side &&
       ball.vy * defends > SHOT_READ_M_PER_TICK &&
       Math.abs(ball.x + ball.vx * ticksToLine) <= GOAL_HALF_WIDTH_M + SHOT_READ_WIDE_M
-    if (!onTarget || p.diveTicks > 0 || p.downTicks > 0 || p.sliding) {
+    if (!onTarget || p.still || p.diveTicks > 0 || p.downTicks > 0 || p.sliding) {
       p.readTicks = 0
       continue
     }
@@ -82,7 +83,7 @@ export function advanceKeepers(state: MatchState): void {
 export function keeperHands(state: MatchState, k: number): void {
   const { ball } = state
   const p = state.players[k]!
-  if (ball.hands !== -1 || p.sentOff || p.downTicks > 0 || p.sliding) return
+  if (ball.hands !== -1 || p.outOfPlay || p.downTicks > 0 || p.sliding) return
   if (ball.z >= DIVE_HEIGHT_M) return
   const shooter = state.players[ball.lastTouch]
   if (shooter === undefined || shooter.side === p.side) return

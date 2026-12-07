@@ -1,0 +1,152 @@
+import { describe, expect, it } from 'vitest'
+import { aPlayer, withAttributes } from '@aftertouch/contract/testing'
+import { toParams } from '../model/attributes.ts'
+import { hashState } from '../model/hash.ts'
+import { PITCH_HALF_WIDTH_M } from '../model/pitch.ts'
+import { step } from '../pipeline/step.ts'
+import { SCENARIOS } from './catalogue.ts'
+import { placeScenario, scenarioEnd, slotOf, type Scenario } from './scenario.ts'
+
+const pass: Scenario = {
+  name: 'test-pass',
+  group: 'Passing',
+  tryThis: 'Pass to the free team-mate.',
+  players: [
+    { side: 'home', n: 6, x: 0, y: -10 },
+    { side: 'home', n: 7, x: 8, y: 0, does: 'still', overrides: { pace: 95 } },
+    { side: 'away', n: 3, x: 4, y: -2, facing: 768 },
+  ],
+  human: { side: 'home', n: 6 },
+  withBall: { side: 'home', n: 6 },
+}
+
+const at = (s: Scenario, side: 'home' | 'away', n: number) => {
+  const { state } = placeScenario(s)
+  return state.players[slotOf({ side, n })]!
+}
+
+describe('placeScenario: a scenario becomes a match state', () => {
+  it('stands each listed player exactly where the scenario says, still and facing as written', () => {
+    const p = at(pass, 'away', 3)
+    expect([p.x, p.y, p.vx, p.vy, p.facing, p.intent]).toEqual([4, -2, 0, 0, 768, null])
+    expect(at(pass, 'home', 6).facing).toBe(256)
+    expect(at(pass, 'home', 7).still).toBe(true)
+    expect(at(pass, 'home', 6).still).toBe(false)
+    expect(at(pass, 'away', 3).outOfPlay).toBe(false)
+  })
+
+  it('sets every unlisted player aside: out of play, beside the pitch', () => {
+    const { state } = placeScenario(pass)
+    const aside = state.players.filter((p) => p.setAside)
+    expect(aside).toHaveLength(19)
+    for (const p of aside) {
+      expect(p.outOfPlay).toBe(true)
+      expect(Math.abs(p.x)).toBeGreaterThan(PITCH_HALF_WIDTH_M)
+    }
+  })
+
+  it('gives the human the player the scenario names, and puts the ball at the carrier’s feet', () => {
+    const { state } = placeScenario(pass)
+    const me = slotOf({ side: 'home', n: 6 })
+    expect(state.control).toMatchObject({ side: 'home', player: me })
+    expect(state.ball).toMatchObject({ lastTouch: me, carrier: me, vx: 0, vy: 0, z: 0 })
+    expect(state.ball.y).toBeGreaterThan(-10)
+    expect(state.ball.y).toBeLessThan(-9)
+  })
+
+  it('puts the ball where the scenario says when nobody has it', () => {
+    const { name, group, tryThis, players, human } = pass
+    const loose: Scenario = { name, group, tryThis, players, human, ball: { x: 3, y: 5 } }
+    const { state } = placeScenario(loose)
+    expect(state.ball).toMatchObject({ x: 3, y: 5, lastTouch: -1, carrier: -1 })
+  })
+
+  it('starts in play: no kickoff to wait for, nothing dead', () => {
+    const { state } = placeScenario(pass)
+    expect(state.restart).toMatchObject({ waiting: false, taker: -1, inTicks: 0 })
+    expect(state.tick).toBe(0)
+    expect(state.events).toEqual([])
+  })
+
+  it('passes attribute overrides through the attribute mapping (P4)', () => {
+    const { sheet, state } = placeScenario(pass)
+    const fast = toParams(withAttributes(aPlayer(), { pace: 95 }))
+    expect(state.players[slotOf({ side: 'home', n: 7 })]!.params.topSpeedMPerTick).toBe(
+      fast.topSpeedMPerTick,
+    )
+    expect(sheet.home.starters[7]!.attributes.pace).toBe(95)
+  })
+
+  it('plays the same run from the same seed and the same commands (P2)', () => {
+    const run = (seed: number) => {
+      const { state } = placeScenario({ ...pass, seed })
+      for (let t = 0; t < 300; t++) step(state, [])
+      return hashState(state)
+    }
+    expect(run(7)).toBe(run(7))
+  })
+
+  it('refuses a scenario it cannot place, saying which and why', () => {
+    expect(() => placeScenario({ ...pass, human: { side: 'away', n: 3 } })).toThrow(
+      /test-pass: the human plays home/,
+    )
+    expect(() => placeScenario({ ...pass, human: { side: 'home', n: 2 } })).toThrow(
+      /test-pass: the human, home 2, is not in the scenario/,
+    )
+    expect(() => placeScenario({ ...pass, ball: { x: 0, y: 0 } })).toThrow(
+      /test-pass: give the ball a spot or a player, not both/,
+    )
+    expect(() =>
+      placeScenario({ ...pass, players: [...pass.players, { side: 'away', n: 3, x: 0, y: 0 }] }),
+    ).toThrow(/test-pass: away 3 is listed twice/)
+    expect(() =>
+      placeScenario({ ...pass, players: [...pass.players, { side: 'away', n: 11, x: 0, y: 0 }] }),
+    ).toThrow(/test-pass: away 11 is not a player: n goes from 0 \(the keeper\) to 10/)
+  })
+})
+
+describe('scenarioEnd: how a run ended, from the state and the event log', () => {
+  it('runs on while nothing has happened', () => {
+    const { state } = placeScenario(pass)
+    expect(scenarioEnd(state, pass)).toBe(null)
+  })
+
+  it('ends at the time limit, 10 s unless the scenario says otherwise', () => {
+    const { state } = placeScenario(pass)
+    state.tick = 599
+    expect(scenarioEnd(state, pass)).toBe(null)
+    state.tick = 600
+    expect(scenarioEnd(state, pass)).toEqual({ kind: 'time', seconds: 10 })
+    expect(scenarioEnd(state, { ...pass, limitSeconds: 20 })).toBe(null)
+  })
+
+  it('ends on a goal, a foul, or the ball going out, in that order', () => {
+    const { state } = placeScenario(pass)
+    const when = { tick: 5, at: { minute: 0, stoppage: 0 } }
+    state.restart.inTicks = 60
+    state.restart.kind = 'corner'
+    expect(scenarioEnd(state, pass)).toEqual({ kind: 'out', restart: 'corner' })
+    state.events.push({ ...when, type: 'foul', side: 'away', by: 14, on: 6 })
+    expect(scenarioEnd(state, pass)).toEqual({ kind: 'foul', by: 14, on: 6 })
+    state.events.push({
+      ...when,
+      type: 'goal',
+      side: 'home',
+      scorer: 6,
+      ownGoal: false,
+      penalty: false,
+    })
+    expect(scenarioEnd(state, pass)).toEqual({ kind: 'goal', side: 'home', scorer: 6 })
+  })
+})
+
+describe('the scenario catalogue', () => {
+  it('has names fit for a route, each once, and every scenario places', () => {
+    const names = SCENARIOS.map((s) => s.name)
+    expect(new Set(names).size).toBe(names.length)
+    for (const s of SCENARIOS) {
+      expect(s.name).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/)
+      expect(() => placeScenario(s)).not.toThrow()
+    }
+  })
+})

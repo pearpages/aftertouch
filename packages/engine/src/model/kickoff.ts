@@ -22,7 +22,7 @@ export function kickOff(state: MatchState): void {
   for (let i = 0; i < state.players.length; i++) {
     const p = state.players[i]!
     // A sent-off player stays parked; their team kicks off a man down.
-    if (p.sentOff) continue
+    if (p.outOfPlay) continue
     p.x = mirror * p.kickoffX
     p.y = mirror * p.kickoffY
     p.vx = 0

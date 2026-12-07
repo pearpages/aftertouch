@@ -258,7 +258,7 @@ describe('cards (#17)', () => {
     nextRollBooks(state, 'slide', 'yellow')
     judge(state)
     expect(state.events.at(-1)).toMatchObject({ type: 'yellowCard', side: 'home', player: 3 })
-    expect(state.players[3]!.sentOff).toBe(false)
+    expect(state.players[3]!.outOfPlay).toBe(false)
     Object.assign(state.foul, { by: 3, on: 18, x: 0, y: 0, kind: 'slide' })
     state.restart.inTicks = 0
     nextRollBooks(state, 'slide', 'yellow')
@@ -270,7 +270,7 @@ describe('cards (#17)', () => {
       { type: 'redCard', side: 'home', player: 3, secondYellow: true },
     ])
     const p = state.players[3]!
-    expect(p.sentOff).toBe(true)
+    expect(p.outOfPlay).toBe(true)
     expect(Math.abs(p.x)).toBeGreaterThan(PITCH_HALF_WIDTH_M)
   })
 
@@ -279,7 +279,7 @@ describe('cards (#17)', () => {
     nextRollBooks(red, 'slideFromBehind', 'red')
     judge(red)
     expect(red.events.at(-1)).toMatchObject({ type: 'redCard', player: 14, secondYellow: false })
-    expect(red.players[14]!.sentOff).toBe(true)
+    expect(red.players[14]!.outOfPlay).toBe(true)
     const none = foulAt(14, 5, 0, 0, 'standing')
     nextRollBooks(none, 'standing', 'none')
     judge(none)

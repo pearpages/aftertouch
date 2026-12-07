@@ -160,6 +160,8 @@ export default tseslint.config(
     tickPath: true,
   }),
   engineFolder([`${ENGINE}/pipeline/**/*.ts`], [TO_FACADE], { tickPath: true }),
+  // The scenarios (#84) sit beside the facade: they place a match, and never run a system.
+  engineFolder([`${ENGINE}/scenarios/**/*.ts`], [TO_SYSTEMS, TO_FACADE]),
 
   // engine determinism (P2); tests may compare against Math.sin and read attributes.
   {
@@ -185,6 +187,35 @@ export default tseslint.config(
           {
             group: ['@aftertouch/engine/*'],
             message: `${P7} Use the engine's facade, '@aftertouch/engine'.`,
+          },
+        ],
+      }),
+    },
+  },
+  // demo: on top, through the client only, the way Futbol Manager uses it.
+  {
+    files: ['packages/demo/**/*.ts'],
+    rules: {
+      'no-restricted-imports': imports({
+        patterns: [
+          forbid(
+            ['@aftertouch/engine'],
+            'The demo plays through the client, as Futbol Manager does.',
+          ),
+        ],
+      }),
+    },
+  },
+  // The client's scenario runner (#85) is the one door to the engine's scenarios.
+  {
+    files: ['packages/client/src/testing.ts', 'packages/client/src/testing.test.ts'],
+    rules: {
+      'no-restricted-imports': imports({
+        patterns: [
+          forbid(['@aftertouch/demo'], 'The demo mounts the client, not the other way.'),
+          {
+            group: ['@aftertouch/engine/*', '!@aftertouch/engine/testing'],
+            message: `${P7} Use the engine's facade, '@aftertouch/engine', or its scenarios, '@aftertouch/engine/testing'.`,
           },
         ],
       }),

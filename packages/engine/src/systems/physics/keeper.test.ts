@@ -90,6 +90,16 @@ describe('the keeper’s hands (#45)', () => {
     expect(keeper(state).vx).toBeGreaterThan(0)
   })
 
+  it('never dives when the scenario stands them still (#85)', () => {
+    const state = scene()
+    keeper(state).still = true
+    shoot(state, 2.6, 25)
+    for (let t = 0; t < 60; t++) {
+      run(state, 1)
+      expect(keeper(state).diveTicks).toBe(0)
+    }
+  })
+
   it('catches it on a good roll, and parries it out to the side at half its pace otherwise', () => {
     const caught = withCatch(scene(), 2) // sure, even scaled down for pace
     shoot(caught, 2.6, 25)

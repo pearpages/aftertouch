@@ -142,6 +142,9 @@ function drawPitch(ctx: CanvasRenderingContext2D, camera: Camera): void {
   }
 }
 
+/** A scenario's set-aside players (#85): out of play, in grey. */
+const ASIDE_KIT = { shirt: '#8a8f8a', shorts: '#6b706b' }
+
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t
 
 function drawPlayers(ctx: CanvasRenderingContext2D, frame: Frame): void {
@@ -149,9 +152,9 @@ function drawPlayers(ctx: CanvasRenderingContext2D, frame: Frame): void {
   // The carrier the human's player is locked on (#57), marked at their feet.
   const locked = state.players[frame.controlled]?.lockedOn ?? -1
   state.players.forEach((p, i) => {
-    // Sent off: gone from the pitch.
-    if (p.sentOff) return
-    const kit = (p.side === 'home' ? sheet.home : sheet.away).kit
+    // Sent off: gone from the pitch. Set aside by a scenario (#85): greyed beside it.
+    if (p.outOfPlay && !p.setAside) return
+    const kit = p.setAside ? ASIDE_KIT : (p.side === 'home' ? sheet.home : sheet.away).kit
     const x = lerp(previous.x[i] ?? p.x, p.x, alpha)
     const y = lerp(previous.y[i] ?? p.y, p.y, alpha)
     const [sx, sy] = toScreen(camera, x, y)
@@ -220,7 +223,7 @@ function drawMinimap(ctx: CanvasRenderingContext2D, frame: Frame): void {
   ctx.strokeStyle = 'rgba(232, 245, 233, 0.6)'
   ctx.strokeRect(left + 0.5, top + 0.5, w - 1, h - 1)
   for (const p of frame.state.players) {
-    if (p.sentOff) continue
+    if (p.outOfPlay) continue
     const [x, y] = at(p.x, p.y)
     ctx.fillStyle = (p.side === 'home' ? frame.sheet.home : frame.sheet.away).kit.shirt
     ctx.fillRect(x, y, 1, 1)

@@ -600,7 +600,7 @@ describe('a pass (#69)', () => {
   it('goes into space even from a tap when there is no team-mate left', () => {
     const state = emptyPitch()
     passer(state, 0)
-    for (let i = 1; i < 11; i++) state.players[i]!.sentOff = true
+    for (let i = 1; i < 11; i++) state.players[i]!.outOfPlay = true
     for (let t = 0; t < 600 && state.ball.y < 10; t++) run(state, 1)
     expect(state.ball.x).toBeCloseTo(0, 6)
     expect(Math.hypot(state.ball.vx, state.ball.vy) * 60).toBeGreaterThan(17.5)
