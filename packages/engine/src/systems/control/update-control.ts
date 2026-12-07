@@ -5,8 +5,7 @@ import { RECEIVE_WITHIN_M, SWITCH_HOLD_TICKS, SWITCH_MARGIN_M } from '../../mode
 /**
  * Picks the player the human controls, before the AI decides for the rest (ADR-0006). A
  * team-mate who receives the ball takes control at once, and a pass hands it over as the ball
- * nears them (#75): to its receiver, or, into space, to the team-mate nearest the ball, within
- * 5 m. Defending, control follows the outfield player nearest the rival with the ball (or the
+ * nears them (#75): to its receiver within 5 m; into space, to its runner at once (#92). Defending, control follows the outfield player nearest the rival with the ball (or the
  * loose ball), when they are 1 m nearer than the controlled one, so it does not flicker. A switch command moves it to the next one nearest the ball, and control stays there for
  * a second; when attacking too (#55), but never off the player with the ball at their feet. When the human's
  * side has a restart, the human takes it, a goal kick with the keeper. The keeper is the
@@ -68,6 +67,11 @@ export function updateControl(state: MatchState): void {
     // The side has the ball. On its way, a pass hands control to who it is for, or into space
     // to the team-mate nearest it, once it is within RECEIVE_WITHIN_M of them (#75).
     if (ball.carrier !== -1) return
+    // Into space, its runner takes control at once (#92), to be steered onto it.
+    if (ball.passIntoSpace && ball.passTo !== -1) {
+      control.player = ball.passTo
+      return
+    }
     const to =
       ball.passTo !== -1 ? ball.passTo : nearestTo(state, control.side, ball.x, ball.y, -1, false)
     const receiver = state.players[to]

@@ -1,4 +1,4 @@
-import { cosOf, sinOf } from '../../math/angle.ts'
+import { angleOf, cosOf, sinOf } from '../../math/angle.ts'
 import { PITCH_HALF_LENGTH_M, PITCH_HALF_WIDTH_M, PLAYABLE_MARGIN_M } from '../../model/pitch.ts'
 import type { MatchState, PlayerBody } from '../../model/state.ts'
 import { defendedEnd } from '../../model/ends.ts'
@@ -20,7 +20,8 @@ const SLIDE_KEEP = 0.955
  * Moves every player one tick, then position follows, inside the playable area. Players are
  * not cars (#67): they run the way they intend at once, at the speed they had, gaining their
  * acceleration a tick up to top speed, and with no intent they stop dead. A player sprinting with energy left runs 25% faster, spending it; otherwise it
- * refills (#56). A player locked on the carrier and holding no direction shadows them, goal-side (#57).
+ * refills (#56). A player locked on the carrier and holding no direction shadows them, goal-side (#57);
+ * the runner of a pass into space, holding no direction, runs onto it (#92).
  * A restart's taker, while it waits, only turns; a sliding player or a diving keeper goes
  * straight on, slowing, and then stays down for a moment. A sent-off player stays where they
  * were parked. Allocates nothing (P11).
@@ -78,6 +79,21 @@ export function advancePlayers(state: MatchState): void {
       }
       p.vx = vx
       p.vy = vy
+    } else if (i === state.ball.passTo && state.ball.passIntoSpace) {
+      // The runner of a pass into space, holding no direction, runs onto it (#92): where the
+      // ball will be by the time they could get to where it is now.
+      const { ball } = state
+      const dx = ball.x - p.x
+      const dy = ball.y - p.y
+      const ahead = Math.sqrt(dx * dx + dy * dy) / top
+      const to = angleOf(dx + ball.vx * ahead, dy + ball.vy * ahead)
+      const speed = Math.min(
+        top,
+        Math.sqrt(p.vx * p.vx + p.vy * p.vy) + p.params.accelerationMPerTick2,
+      )
+      p.vx = cosOf(to) * speed
+      p.vy = sinOf(to) * speed
+      p.facing = to
     } else {
       // No direction: they stop dead (#67).
       if (p.vx !== 0) p.vx = 0

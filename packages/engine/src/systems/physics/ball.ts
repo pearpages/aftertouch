@@ -131,6 +131,7 @@ function kick(state: MatchState): void {
       let aimX: number
       let aimY: number
       ball.passTo = mate
+      ball.passIntoSpace = mate === -1
       if (mate !== -1) {
         aimX = state.players[mate]!.x
         aimY = state.players[mate]!.y
@@ -150,6 +151,8 @@ function kick(state: MatchState): void {
       const dy = aimY + sinOf(missAngle) * missM - ball.y
       angle = angleOf(dx, dy)
       passM = Math.sqrt(dx * dx + dy * dy)
+      // Into space, the team-mate who gets to the spot first runs onto it (#92).
+      if (mate === -1) ball.passTo = runnerFor(state, i, ball.x + dx, ball.y + dy)
     }
     if (state.restart.waiting && state.restart.kind === 'throwIn') {
       // A throw, by hand: softer, a little lofted, never steered.
@@ -177,6 +180,29 @@ function kick(state: MatchState): void {
     if (state.restart.waiting && state.restart.kind === 'penalty') dive(state, p)
     return
   }
+}
+
+/**
+ * The runner of a pass into space (#92): the team-mate who reaches (x, y) first at top speed,
+ * never the keeper, nor a scenario's still player; −1 with nobody to run.
+ */
+function runnerFor(state: MatchState, passer: number, x: number, y: number): number {
+  const p = state.players[passer]!
+  let best = -1
+  let bestTicks = Infinity
+  for (let i = 0; i < state.players.length; i++) {
+    const mate = state.players[i]!
+    if (i === passer || mate.side !== p.side || mate.outOfPlay || mate.still) continue
+    if (mate.position === 'GK') continue
+    const dx = x - mate.x
+    const dy = y - mate.y
+    const ticks = Math.sqrt(dx * dx + dy * dy) / mate.params.topSpeedMPerTick
+    if (ticks < bestTicks) {
+      best = i
+      bestTicks = ticks
+    }
+  }
+  return best
 }
 
 /**

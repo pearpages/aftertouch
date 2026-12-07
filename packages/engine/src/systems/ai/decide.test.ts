@@ -306,4 +306,22 @@ describe('AI v0, the keeper', () => {
     expect(forSlot(state, 9)).toEqual([])
     expect(forSlot(state, 10)).toContainEqual({ type: 'move', player: 10, direction: 0 })
   })
+
+  it('leaves the runner of its own pass into space to run onto it, and sends nobody else after it (#92)', () => {
+    const state = aiMatch()
+    Object.assign(state.ball, {
+      x: 10,
+      y: 5,
+      vx: 0,
+      vy: 0.3,
+      lastTouch: 6,
+      passTo: 9,
+      passIntoSpace: true,
+    })
+    Object.assign(state.players[9]!, { x: 20, y: 15, intent: 0 })
+    // Home 10 is nearest the ball and 10 m off it: without a runner they would chase, sprinting.
+    Object.assign(state.players[10]!, { x: 10, y: -5 })
+    expect(forSlot(state, 9)).toContainEqual({ type: 'move', player: 9, direction: null })
+    expect(forSlot(state, 10)).not.toContainEqual({ type: 'sprint', player: 10, on: true })
+  })
 })

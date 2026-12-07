@@ -222,4 +222,40 @@ describe('who the human controls', () => {
     updateControl(state)
     expect(state.control.player).toBe(9)
   })
+
+  it('hands control to the runner of a pass into space at once, however far the ball (#92)', () => {
+    const state = scene()
+    // Home 5 had the ball and has just passed it.
+    Object.assign(state.control, { player: 5, received: 5 })
+    place(state, 5, 0, 0)
+    place(state, 9, 25, 30)
+    Object.assign(state.ball, {
+      x: 0,
+      y: 1,
+      lastTouch: 5,
+      carrier: -1,
+      passTo: 9,
+      passIntoSpace: true,
+    })
+    updateControl(state)
+    expect(state.control.player).toBe(9)
+  })
+
+  it('still waits for the ball to near a team-mate on a pass to their feet (#75)', () => {
+    const state = scene()
+    // Home 5 had the ball and has just passed it.
+    Object.assign(state.control, { player: 5, received: 5 })
+    place(state, 5, 0, 0)
+    place(state, 9, 25, 30)
+    Object.assign(state.ball, {
+      x: 0,
+      y: 1,
+      lastTouch: 5,
+      carrier: -1,
+      passTo: 9,
+      passIntoSpace: false,
+    })
+    updateControl(state)
+    expect(state.control.player).toBe(5)
+  })
 })

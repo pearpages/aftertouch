@@ -106,6 +106,11 @@ export interface Ball {
   /** The team-mate a pass in flight is going to (#75), or −1: into space, or not a pass. A touch clears it. */
   passTo: number
   /**
+   * The pass in flight went into space (#92): `passTo` is its runner, who has the human's
+   * control at once and, holding no direction, runs onto it. Read only while `passTo` ≠ −1.
+   */
+  passIntoSpace: boolean
+  /**
    * The keeper holding it in their hands (#45), or −1. No rival can take it until they kick or
    * pass it, or carry it out of their box.
    */

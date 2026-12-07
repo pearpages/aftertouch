@@ -597,6 +597,29 @@ describe('a pass (#69)', () => {
     expect(landedY + 40).toBeCloseTo(55, -0.3)
   })
 
+  it('picks a runner for a pass into space: the team-mate who gets to the spot first, never the keeper (#92)', () => {
+    const state = emptyPitch()
+    passer(state, 0.6) // into space, 19 m up the pitch
+    place(state, 1, 2, 17) // a defender 2 m from the spot, but slow
+    Object.assign(state.players[1]!, {
+      params: { ...state.players[1]!.params, topSpeedMPerTick: 1 / 60 },
+    })
+    place(state, 9, 8, 12) // a forward 9.9 m off, at 7+ m/s: there first
+    place(state, 10, 30, 19)
+    run(state, 1)
+    expect(state.ball.passTo).toBe(9)
+    expect(state.ball.passIntoSpace).toBe(true)
+  })
+
+  it('marks a pass to a team-mate as not into space (#92)', () => {
+    const state = emptyPitch()
+    passer(state, 0.3)
+    place(state, 5, 1, 9)
+    run(state, 1)
+    expect(state.ball.passTo).toBe(5)
+    expect(state.ball.passIntoSpace).toBe(false)
+  })
+
   it('goes into space even from a tap when there is no team-mate left', () => {
     const state = emptyPitch()
     passer(state, 0)
