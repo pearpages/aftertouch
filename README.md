@@ -37,7 +37,9 @@ Playing now: run onto the ball to dribble it. Hold Space and let go to kick; the
 hold, the harder and higher. Just after the kick, hold a direction to bend the ball: sideways
 curls it, back lifts it, forward keeps it low. You play against the computer: you control the
 player nearest the ball, and when defending Shift switches to the next one; without the ball,
-Space tackles (a slide when running), and a foul gives a free kick. Kickoffs,
+Space tackles (a slide when running). A foul gives a free kick, or a penalty in the box,
+and may earn a card: a slide from behind most of all, and a second yellow sends the player
+off. Kickoffs, penalties,
 throw-ins, corners and goal kicks wait for you when they are yours: aim with the arrows and
 kick with Space; your kickoff starts facing the team-mate beside you. A match is two
 halves of 3 minutes; the ends change at half-time, and the report shows at full time.

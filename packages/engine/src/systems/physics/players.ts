@@ -1,6 +1,7 @@
 import { cosOf, sinOf } from '../../math/angle.ts'
 import { PITCH_HALF_LENGTH_M, PITCH_HALF_WIDTH_M, PLAYABLE_MARGIN_M } from '../../model/pitch.ts'
 import type { MatchState } from '../../model/state.ts'
+import { SLIDE_DOWN_TICKS } from '../../model/tuning/physics.ts'
 
 const LIMIT_X = PITCH_HALF_WIDTH_M + PLAYABLE_MARGIN_M
 const LIMIT_Y = PITCH_HALF_LENGTH_M + PLAYABLE_MARGIN_M
@@ -15,12 +16,14 @@ const SLIDE_KEEP = 0.955
 /**
  * Moves every player one tick: velocity turns toward the player's intent (top speed that way,
  * or standing still) by at most their acceleration, then position follows, inside the playable
- * area. A restart's taker, while it waits, only turns; a sliding player goes straight on,
- * slowing, and then stays down for a moment. Allocates nothing (P11).
+ * area. A restart's taker, while it waits, only turns; a sliding player or a diving keeper goes
+ * straight on, slowing, and then stays down for a moment. A sent-off player stays where they
+ * were parked. Allocates nothing (P11).
  */
 export function advancePlayers(state: MatchState): void {
   for (let i = 0; i < state.players.length; i++) {
     const p = state.players[i]!
+    if (p.sentOff) continue
     if (state.restart.waiting && i === state.restart.taker) {
       // A taker waiting to restart turns on the spot, and does not run.
       if (p.vx !== 0) p.vx = 0
@@ -35,12 +38,17 @@ export function advancePlayers(state: MatchState): void {
       if (p.vy !== 0) p.vy = 0
       continue
     }
-    if (p.sliding) {
-      // A slide goes straight on the way it started, slowing; the intent waits.
+    if (p.sliding || p.diveTicks > 0) {
+      // A slide or a dive goes straight on the way it started, slowing; the intent waits.
       p.vx *= SLIDE_KEEP
       p.vy *= SLIDE_KEEP
       p.x = Math.min(LIMIT_X, Math.max(-LIMIT_X, p.x + p.vx))
       p.y = Math.min(LIMIT_Y, Math.max(-LIMIT_Y, p.y + p.vy))
+      if (p.diveTicks > 0) {
+        // A keeper's dive ends on the ground.
+        p.diveTicks -= 1
+        if (p.diveTicks === 0) p.downTicks = SLIDE_DOWN_TICKS
+      }
       continue
     }
     const top = p.params.topSpeedMPerTick

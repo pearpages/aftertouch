@@ -47,10 +47,15 @@ export interface Foul {
   on: number
   x: number
   y: number
+  /** How it happened, which the referee books by. */
+  kind: FoulKind
 }
 
+/** How a foul happened, from mild to worst: the referee's cards follow it (#17). */
+export type FoulKind = 'standing' | 'slide' | 'slideFromBehind'
+
 /** How play starts again: the kickoff, after the ball went out, or after a foul. */
-export type RestartKind = 'kickoff' | 'throwIn' | 'corner' | 'goalKick' | 'freeKick'
+export type RestartKind = 'kickoff' | 'throwIn' | 'corner' | 'goalKick' | 'freeKick' | 'penalty'
 
 /**
  * The next or current restart (#15). While `inTicks` > 0 the ball is dead. At 0 the referee
@@ -66,7 +71,10 @@ export interface Restart {
   x: number
   y: number
   waiting: boolean
-  /** The taker's slot while `waiting`, otherwise −1. */
+  /**
+   * The taker's slot while `waiting`, and after their kick until another player touches the
+   * ball (so a goal straight from a penalty is known); otherwise −1.
+   */
   taker: number
   /** Ticks the ball has waited for its taker (the AI's takes it after a short delay). */
   waitedTicks: number
@@ -120,6 +128,12 @@ export interface PlayerBody {
   tackleTicks: number
   /** The tackle under way is a slide (the player shoots forward, then is down). */
   sliding: boolean
-  /** Ticks left on the ground after a slide: the player cannot move or tackle. */
+  /** Ticks left on the ground after a slide or a dive: the player cannot move or tackle. */
   downTicks: number
+  /** Ticks left of a keeper's dive: they fly sideways and parry a ball within reach (#17). */
+  diveTicks: number
+  /** Yellow cards so far: a second one is a red (#17). */
+  yellowCards: number
+  /** Sent off: parked off the pitch, and every system leaves them out; the team plays a man down. */
+  sentOff: boolean
 }

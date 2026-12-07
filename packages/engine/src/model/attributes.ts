@@ -17,6 +17,8 @@ export interface PlayerParams {
   readonly tackleReachM: number
   /** When a tackle reaches both ball and player, the chance it takes the ball cleanly, 0–1. */
   readonly cleanTackleChance: number
+  /** How far from a diving keeper's body the ball is parried, in metres. */
+  readonly diveReachM: number
 }
 
 /** Where an attribute sits between 1 and 99, as 0–1. */
@@ -33,6 +35,9 @@ const TACKLE_REACH_M = { at1: 0.8, at99: 1.4 }
 /** Clean-tackle chance when both are in reach: 0.5 at tackling 1 to 0.9 at tackling 99. */
 const CLEAN_TACKLE_CHANCE = { at1: 0.5, at99: 0.9 }
 
+/** Dive reach: 0.7 m at keeping 1 to 1.4 m at keeping 99. */
+const DIVE_REACH_M = { at1: 0.7, at99: 1.4 }
+
 const along = (curve: { at1: number; at99: number }, a: number): number =>
   curve.at1 + (curve.at99 - curve.at1) * unit(a)
 
@@ -42,7 +47,7 @@ const along = (curve: { at1: number; at99: number }, a: number): number =>
  * @example toParams(sheet.home.starters[0]).topSpeedMPerTick // 0.13… at pace 62
  */
 export function toParams(player: PlayerSheet): PlayerParams {
-  const { pace, dribbling, tackling } = player.attributes
+  const { pace, dribbling, tackling, keeping } = player.attributes
   const topSpeedMPerTick = along(TOP_SPEED_MPS, pace) / TICKS_PER_SECOND
   const ticksToTop = along(TIME_TO_TOP_SPEED_S, pace) * TICKS_PER_SECOND
   return {
@@ -51,5 +56,6 @@ export function toParams(player: PlayerSheet): PlayerParams {
     dribblePushMPerTick: along(DRIBBLE_PUSH_MPS, dribbling) / TICKS_PER_SECOND,
     tackleReachM: along(TACKLE_REACH_M, tackling),
     cleanTackleChance: along(CLEAN_TACKLE_CHANCE, tackling),
+    diveReachM: along(DIVE_REACH_M, keeping),
   }
 }

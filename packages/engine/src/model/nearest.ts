@@ -4,7 +4,7 @@ import { KICK_HEIGHT_M, KICK_REACH_M } from './tuning/physics.ts'
 
 /**
  * The slot of `side`'s player nearest (x, y), or −1. Skips the slot `except` (−1 skips none),
- * and the keeper unless `withKeeper`. A tie goes to the lower slot. Allocates nothing (P11).
+ * the sent off, and the keeper unless `withKeeper`. A tie goes to the lower slot. Allocates nothing (P11).
  *
  * @example nearestTo(state, 'home', state.ball.x, state.ball.y, -1, false)
  */
@@ -20,7 +20,8 @@ export function nearestTo(
   let bestD2 = Infinity
   for (let i = 0; i < state.players.length; i++) {
     const p = state.players[i]!
-    if (p.side !== side || i === except || (!withKeeper && p.position === 'GK')) continue
+    if (p.side !== side || p.sentOff || i === except) continue
+    if (!withKeeper && p.position === 'GK') continue
     const dx = p.x - x
     const dy = p.y - y
     const d2 = dx * dx + dy * dy

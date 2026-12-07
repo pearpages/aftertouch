@@ -11,7 +11,15 @@ describe('buildReport', () => {
   it('folds the event log into the score, the goals and the shots', () => {
     const state = createMatch(aSheet())
     emit(state, { type: 'shot', tick: 10, at: minute(3), side: 'home', player: 9, onTarget: true })
-    emit(state, { type: 'goal', tick: 50, at: minute(3), side: 'home', scorer: 9, ownGoal: false })
+    emit(state, {
+      type: 'goal',
+      tick: 50,
+      at: minute(3),
+      side: 'home',
+      scorer: 9,
+      ownGoal: false,
+      penalty: false,
+    })
     emit(state, {
       type: 'shot',
       tick: 90,
@@ -20,7 +28,15 @@ describe('buildReport', () => {
       player: 20,
       onTarget: false,
     })
-    emit(state, { type: 'goal', tick: 99, at: minute(31), side: 'away', scorer: 3, ownGoal: true })
+    emit(state, {
+      type: 'goal',
+      tick: 99,
+      at: minute(31),
+      side: 'away',
+      scorer: 3,
+      ownGoal: true,
+      penalty: false,
+    })
     emit(state, { type: 'halfTime', tick: 120, at: minute(45) })
     state.clock.phase = 'fullTime'
     const report = buildReport(state)
@@ -85,5 +101,39 @@ describe('buildReport', () => {
 
   it('marks a simulated match', () => {
     expect(buildReport(createMatch(aSheet()), { simulated: true }).simulated).toBe(true)
+  })
+
+  it('reports both cards of a second yellow, and the minutes until the red (#17)', () => {
+    const state = createMatch(aSheet())
+    emit(state, { type: 'yellowCard', tick: 5, at: minute(20), side: 'home', player: 4 })
+    emit(state, { type: 'yellowCard', tick: 9, at: minute(61), side: 'home', player: 4 })
+    emit(state, {
+      type: 'redCard',
+      tick: 9,
+      at: minute(61),
+      side: 'home',
+      player: 4,
+      secondYellow: true,
+    })
+    emit(state, {
+      type: 'goal',
+      tick: 20,
+      at: minute(70),
+      side: 'away',
+      scorer: 15,
+      ownGoal: false,
+      penalty: true,
+    })
+    state.clock.phase = 'fullTime'
+    const report = buildReport(state)
+    const id = state.players[4]!.id
+    expect(report.events).toMatchObject([
+      { type: 'yellowCard', at: minute(20), side: 'home', player: id },
+      { type: 'yellowCard', at: minute(61), side: 'home', player: id },
+      { type: 'redCard', at: minute(61), side: 'home', player: id, secondYellow: true },
+      { type: 'goal', side: 'away', penalty: true },
+    ])
+    expect(report.minutesPlayed[id]).toBe(61)
+    expect(report.minutesPlayed[state.players[5]!.id]).toBe(90)
   })
 })

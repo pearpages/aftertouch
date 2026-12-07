@@ -1,5 +1,6 @@
 import type { Side } from '@aftertouch/contract'
 import { angleOf } from '../../math/angle.ts'
+import { nextFloat } from '../../math/rng.ts'
 import { matchMinute } from '../../model/clock.ts'
 import { defendedEnd, type End } from '../../model/ends.ts'
 import { emit } from '../../model/events.ts'
@@ -9,23 +10,30 @@ import {
   GOAL_AREA_DEPTH_M,
   GOAL_HALF_WIDTH_M,
   GOAL_HEIGHT_M,
+  inPenaltyArea,
+  PENALTY_AREA_DEPTH_M,
+  PENALTY_AREA_HALF_WIDTH_M,
   PENALTY_SPOT_M,
   PITCH_HALF_LENGTH_M,
   PITCH_HALF_WIDTH_M,
 } from '../../model/pitch.ts'
 import { awardRestart, keepAway, placeTaker } from '../../model/restart.ts'
-import type { MatchState } from '../../model/state.ts'
+import type { MatchState, PlayerBody } from '../../model/state.ts'
 import { BALL_RADIUS_M } from '../../model/tuning/physics.ts'
 import {
   AFTER_FOUL_TICKS,
   AFTER_GOAL_TICKS,
   AFTER_OUT_TICKS,
+  AFTER_PENALTY_TICKS,
   CORNER_INSIDE_M,
   FREE_KICK_SHOOTS_WITHIN_M,
   GOAL_KICK_X_M,
+  PENALTY_KEEPER_OFF_LINE_M,
+  PENALTY_WAIT_OUTSIDE_M,
+  SENT_OFF_BEYOND_M,
   THROW_IN_INSIDE_M,
 } from '../../model/tuning/referee.ts'
-import { ballOut, LAWS, WALL, type Line, type Role } from './laws.ts'
+import { ballOut, bookingFor, LAWS, WALL, type Line, type Role } from './laws.ts'
 
 /**
  * The referee, once a tick (#15). While the ball is dead it counts down, then sets the restart
@@ -34,8 +42,11 @@ import { ballOut, LAWS, WALL, type Line, type Role } from './laws.ts'
  * In play it watches the lines: the whole ball over the goal line between the posts and under
  * the bar is a goal (a `goal` event, then the kickoff by the side that conceded); out anywhere
  * else, `BALL_OUT` gives the throw-in, corner (a `corner` event) or goal kick and who takes it.
- * A foul the physics saw gives the other side a free kick where it happened, with a wall of
- * three at the distance when it is within 30 m of the goal.
+ * A foul the physics saw may be booked (`CARDS`, by how it happened; a second yellow is a red,
+ * and a red sends the player off). It gives the other side a penalty when it happened in the
+ * fouling side's penalty area, and otherwise a free kick where it happened, with a wall of
+ * three at the distance when it is within 30 m of the goal. A goal straight from a penalty
+ * kick is marked as one.
  */
 export function judge(state: MatchState): void {
   const { ball, restart } = state
@@ -47,16 +58,18 @@ export function judge(state: MatchState): void {
   if (state.clock.phase !== 'play') return
   if (restart.waiting) {
     if (ball.lastTouch === restart.taker) {
+      // Taken: play is on, and the taker is known until someone else touches the ball.
       restart.waiting = false
-      restart.taker = -1
       return
     }
     restart.waitedTicks += 1
     keepAway(state, other(restart.side), ball.x, ball.y, LAWS[restart.kind].keepAwayM)
     return
   }
+  if (restart.taker !== -1 && ball.lastTouch !== restart.taker) restart.taker = -1
   if (state.foul.by !== -1) {
-    freeKickFor(state)
+    book(state)
+    restartAfterFoul(state)
     return
   }
   if (Math.abs(ball.y) > PITCH_HALF_LENGTH_M + BALL_RADIUS_M) {
@@ -90,6 +103,7 @@ function out(state: MatchState, line: Line, end: End): void {
       side: other(defenders),
       scorer,
       ownGoal: toucher !== undefined && toucher.side === defenders,
+      penalty: state.restart.kind === 'penalty' && scorer !== -1 && scorer === state.restart.taker,
     })
     awardRestart(state, 'kickoff', side, AFTER_GOAL_TICKS, 0, 0)
   } else if (law.restart === 'throwIn') {
@@ -119,15 +133,73 @@ function out(state: MatchState, line: Line, end: End): void {
   }
 }
 
-/** A foul: a free kick to the other side where it happened, just inside the pitch. */
-function freeKickFor(state: MatchState): void {
+/**
+ * A foul: a penalty to the other side when it happened in the fouling side's penalty area,
+ * otherwise a free kick where it happened, just inside the pitch.
+ */
+function restartAfterFoul(state: MatchState): void {
   const { foul } = state
-  const side = other(state.players[foul.by]!.side)
-  const x = Math.min(PITCH_HALF_WIDTH_M - 1, Math.max(-PITCH_HALF_WIDTH_M + 1, foul.x))
-  const y = Math.min(PITCH_HALF_LENGTH_M - 1, Math.max(-PITCH_HALF_LENGTH_M + 1, foul.y))
-  awardRestart(state, 'freeKick', side, AFTER_FOUL_TICKS, x, y)
+  const fouling = state.players[foul.by]!.side
+  const side = other(fouling)
+  const end = defendedEnd(fouling, state.clock.half)
+  if (inPenaltyArea(foul.x, foul.y, end)) {
+    emit(state, { type: 'penalty', tick: state.tick, at: matchMinute(state), side })
+    const y = end * (PITCH_HALF_LENGTH_M - PENALTY_SPOT_M)
+    awardRestart(state, 'penalty', side, AFTER_PENALTY_TICKS, 0, y)
+  } else {
+    const x = Math.min(PITCH_HALF_WIDTH_M - 1, Math.max(-PITCH_HALF_WIDTH_M + 1, foul.x))
+    const y = Math.min(PITCH_HALF_LENGTH_M - 1, Math.max(-PITCH_HALF_LENGTH_M + 1, foul.y))
+    awardRestart(state, 'freeKick', side, AFTER_FOUL_TICKS, x, y)
+  }
   foul.by = -1
   foul.on = -1
+}
+
+/**
+ * The card for the foul, by how it happened (`CARDS`, rolled on the match's seeded PRNG): a
+ * `yellowCard` event, a `redCard` one for a second yellow or a straight red, and a red sends
+ * the player off.
+ */
+function book(state: MatchState): void {
+  const slot = state.foul.by
+  const p = state.players[slot]!
+  const booking = bookingFor(state.foul.kind, nextFloat(state.rng))
+  if (booking === 'none') return
+  if (booking === 'yellow') {
+    p.yellowCards += 1
+    emit(state, {
+      type: 'yellowCard',
+      tick: state.tick,
+      at: matchMinute(state),
+      side: p.side,
+      player: slot,
+    })
+    if (p.yellowCards < 2) return
+  }
+  emit(state, {
+    type: 'redCard',
+    tick: state.tick,
+    at: matchMinute(state),
+    side: p.side,
+    player: slot,
+    secondYellow: booking === 'yellow',
+  })
+  sendOff(p)
+}
+
+/** A sent-off player leaves: parked beyond the touchline, still, out of every system's way. */
+function sendOff(p: PlayerBody): void {
+  p.sentOff = true
+  p.x = -(PITCH_HALF_WIDTH_M + SENT_OFF_BEYOND_M)
+  p.y = 0
+  p.vx = 0
+  p.vy = 0
+  p.intent = null
+  p.kickPower = -1
+  p.tackleTicks = 0
+  p.sliding = false
+  p.downTicks = 0
+  p.diveTicks = 0
 }
 
 /** The dead ball's pause is over: the ball on its spot, the taker beside it, opponents away. */
@@ -153,7 +225,40 @@ function setUp(state: MatchState): void {
       : nearestTo(state, side, restart.x, restart.y, -1, false)
   placeTaker(state, taker, aim(state))
   if (restart.kind === 'freeKick') wall(state)
+  if (restart.kind === 'penalty') clearArea(state)
   keepAway(state, other(side), restart.x, restart.y, LAWS[restart.kind].keepAwayM)
+}
+
+/**
+ * At a penalty, the keeper facing it stands in the middle of their goal line, and everyone
+ * else but the taker waits outside the penalty area and the arc.
+ */
+function clearArea(state: MatchState): void {
+  const { restart } = state
+  const end = restart.y < 0 ? -1 : 1
+  const keeper = keeperOf(state, other(restart.side))
+  const outside = PITCH_HALF_LENGTH_M - PENALTY_AREA_DEPTH_M - PENALTY_WAIT_OUTSIDE_M
+  const arc = LAWS.penalty.keepAwayM
+  for (let i = 0; i < state.players.length; i++) {
+    const p = state.players[i]!
+    if (i === restart.taker || p.sentOff) continue
+    p.vx = 0
+    p.vy = 0
+    if (i === keeper) {
+      p.x = 0
+      p.y = end * (PITCH_HALF_LENGTH_M - PENALTY_KEEPER_OFF_LINE_M)
+      p.facing = angleOf(0, -end)
+      continue
+    }
+    if (Math.abs(p.x) <= PENALTY_AREA_HALF_WIDTH_M && end * p.y > outside) p.y = end * outside
+    const dx = p.x - restart.x
+    const dy = p.y - restart.y
+    const d = Math.sqrt(dx * dx + dy * dy)
+    if (d < arc) {
+      p.x = restart.x + (dx / d) * arc
+      p.y = restart.y + (dy / d) * arc
+    }
+  }
 }
 
 /** The wall's slots, chosen afresh for each free kick near goal; reused, so it allocates nothing. */
@@ -195,7 +300,8 @@ function nearestOutfield(state: MatchState, side: Side, x: number, y: number): n
   let bestD2 = Infinity
   for (let i = 0; i < state.players.length; i++) {
     const p = state.players[i]!
-    if (p.side !== side || p.position === 'GK' || WALL_SLOTS.indexOf(i) !== -1) continue
+    if (p.side !== side || p.sentOff || p.position === 'GK' || WALL_SLOTS.indexOf(i) !== -1)
+      continue
     const d2 = (p.x - x) * (p.x - x) + (p.y - y) * (p.y - y)
     if (d2 < bestD2) {
       best = i
@@ -207,7 +313,7 @@ function nearestOutfield(state: MatchState, side: Side, x: number, y: number): n
 
 /**
  * Where the taker faces at first, so a kick with no aim is sensible: a throw-in into the pitch
- * and a little up it, a corner at the penalty spot, a free kick within 30 m at goal, a goal
+ * and a little up it, a corner at the penalty spot, a penalty or a free kick within 30 m at goal, a goal
  * kick or any other free kick straight up the pitch.
  */
 function aim(state: MatchState): number {
@@ -218,6 +324,8 @@ function aim(state: MatchState): number {
     const end = Math.sign(restart.y)
     return angleOf(-restart.x, end * (PITCH_HALF_LENGTH_M - PENALTY_SPOT_M) - restart.y)
   }
+  if (restart.kind === 'penalty')
+    return angleOf(-restart.x, attacks * PITCH_HALF_LENGTH_M - restart.y)
   if (restart.kind === 'freeKick') {
     const goalY = attacks * PITCH_HALF_LENGTH_M
     const toGoal = Math.sqrt(restart.x * restart.x + (goalY - restart.y) * (goalY - restart.y))
@@ -229,7 +337,7 @@ function aim(state: MatchState): number {
 function keeperOf(state: MatchState, side: Side): number {
   for (let i = 0; i < state.players.length; i++) {
     const p = state.players[i]!
-    if (p.side === side && p.position === 'GK') return i
+    if (p.side === side && p.position === 'GK' && !p.sentOff) return i
   }
   return nearestTo(state, side, state.restart.x, state.restart.y, -1, false)
 }

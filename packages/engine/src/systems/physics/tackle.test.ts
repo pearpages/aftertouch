@@ -68,6 +68,31 @@ describe('tackles', () => {
     expect(state.foul).toMatchObject({ by: 5, on: 14, x: 1.5, y: 0 })
   })
 
+  it('tells the referee how the foul happened: standing, a slide, or a slide from behind', () => {
+    const kindOf = (vx: number, victimX: number, victimFacing: number) => {
+      const state = scene(5, 0, 0, 0, vx)
+      Object.assign(state.players[14]!, { x: victimX, y: 0, facing: victimFacing })
+      state.players[5]!.tackleAsked = true
+      run(state, 6)
+      return state.foul.kind
+    }
+    expect(kindOf(0.12, 1.5, 0)).toBe('slideFromBehind') // running away from the slider
+    expect(kindOf(0.12, 1.5, 512)).toBe('slide') // facing them
+    expect(kindOf(0, 0.8, 0)).toBe('standing')
+  })
+
+  it('leaves a sent-off player out: they neither tackle nor are fouled', () => {
+    const state = scene(5, 0, 0, 0, 0.12)
+    Object.assign(state.players[14]!, { x: 1.5, y: 0, sentOff: true })
+    state.players[5]!.tackleAsked = true
+    run(state, 6)
+    expect(state.foul.by).toBe(-1)
+    const off = scene(0.5, 0, 0, 0)
+    Object.assign(off.players[5]!, { sentOff: true, tackleAsked: true })
+    run(off, 1)
+    expect(off.players[5]!.tackleTicks).toBe(0)
+  })
+
   it('rolls the seeded PRNG when both are in reach: a better tackler fouls less', () => {
     const fouls = (clean: number) => {
       let n = 0

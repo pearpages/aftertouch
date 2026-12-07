@@ -2,9 +2,10 @@ import { cosOf, sinOf } from '../../math/angle.ts'
 import { matchMinute } from '../../model/clock.ts'
 import { emit } from '../../model/events.ts'
 import { nextFloat } from '../../math/rng.ts'
-import type { MatchState, PlayerBody } from '../../model/state.ts'
+import type { FoulKind, MatchState, PlayerBody } from '../../model/state.ts'
 import { tackleOutcome } from '../../model/tackle.ts'
 import {
+  FROM_BEHIND_COS,
   KICK_CLEAR_TICKS,
   KICK_HEIGHT_M,
   SLIDE_DOWN_TICKS,
@@ -20,7 +21,8 @@ import {
  * player was running: they shoot forward, then are down) or a standing tackle (they were not).
  * While it lasts, `tackleOutcome` decides each tick from what the tackler's reach (`tackling`)
  * gets: the ball, knocked on the way they face, with a `tackle` event; or an opponent, which
- * is a foul: a `tackle` and `foul` event, and `state.foul` for the referee. Either ends the
+ * is a foul: a `tackle` and `foul` event, and `state.foul` (with how it happened, for the
+ * referee's cards) for the referee. Either ends the
  * tackle. Nothing starts while the ball is dead or a restart waits. Allocates nothing but
  * those rare events (P11).
  */
@@ -30,7 +32,7 @@ export function advanceTackles(state: MatchState): void {
     const p = state.players[i]!
     const asked = p.tackleAsked
     p.tackleAsked = false
-    if (!live) {
+    if (!live || p.sentOff) {
       p.tackleTicks = 0
       continue
     }
@@ -94,9 +96,20 @@ function resolve(state: MatchState, i: number): void {
     state.foul.on = victim
     state.foul.x = fouled.x
     state.foul.y = fouled.y
+    state.foul.kind = foulKind(p, fouled)
   }
   p.tackleTicks = 0
   end(p)
+}
+
+/** How a foul by `p` on `fouled` happened: standing, a slide, or a slide from behind. */
+function foulKind(p: PlayerBody, fouled: PlayerBody): FoulKind {
+  if (!p.sliding) return 'standing'
+  const dx = p.x - fouled.x
+  const dy = p.y - fouled.y
+  const ahead = cosOf(fouled.facing) * dx + sinOf(fouled.facing) * dy
+  const behind = ahead < -FROM_BEHIND_COS * Math.sqrt(dx * dx + dy * dy)
+  return behind ? 'slideFromBehind' : 'slide'
 }
 
 /** A slide ends on the ground; a standing tackle just ends. */
@@ -112,7 +125,7 @@ function opponentInReach(state: MatchState, i: number, reach: number): number {
   let bestD2 = reach * reach
   for (let j = 0; j < state.players.length; j++) {
     const o = state.players[j]!
-    if (o.side === p.side) continue
+    if (o.side === p.side || o.sentOff) continue
     const dx = o.x - p.x
     const dy = o.y - p.y
     const d2 = dx * dx + dy * dy

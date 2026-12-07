@@ -1,8 +1,8 @@
-import type { RestartKind } from '../../model/state.ts'
+import type { FoulKind, RestartKind } from '../../model/state.ts'
 
 /**
- * The laws of the game the referee applies, as tables (#15, #16). A new restart (a penalty)
- * is a row here and a spot in `judge.ts`.
+ * The laws of the game the referee applies, as tables (#15, #16, #17). A new restart is a row
+ * here and a spot in `judge.ts`.
  */
 
 /** Who touched the ball last, seen from the end it went out at: its attackers or defenders. */
@@ -39,6 +39,7 @@ export const LAWS: Readonly<Record<RestartKind, RestartLaw>> = {
   corner: { keepAwayM: 9.15, taker: 'nearest' },
   goalKick: { keepAwayM: 9.15, taker: 'keeper' },
   freeKick: { keepAwayM: 9.15, taker: 'nearest' },
+  penalty: { keepAwayM: 9.15, taker: 'nearest' },
 }
 
 /** Near their goal, the side that fouled lines up a wall at the distance, between ball and goal. */
@@ -51,4 +52,27 @@ export function ballOut(line: Line, lastTouch: Role): BallOut {
     if (row.line === line && row.lastTouch === lastTouch) return row
   }
   throw new Error(`referee: no law for the ball over the ${line} off the ${lastTouch}`)
+}
+
+/** What the referee shows for a foul. A yellow to a player already booked is a red. */
+export type Booking = 'none' | 'yellow' | 'red'
+
+/** The chance of a red, and of a yellow, for each kind of foul: the worse the foul, the likelier. */
+export const CARDS: Readonly<Record<FoulKind, { readonly red: number; readonly yellow: number }>> =
+  {
+    standing: { red: 0, yellow: 0.05 },
+    slide: { red: 0.005, yellow: 0.2 },
+    slideFromBehind: { red: 0.03, yellow: 0.4 },
+  }
+
+/**
+ * The card for a foul of this kind, given `roll` (0–1, from the match's seeded PRNG): a red
+ * below the red chance, a yellow within the yellow chance above it, otherwise none.
+ *
+ * @example bookingFor('slideFromBehind', 0.1) // 'red'
+ */
+export function bookingFor(kind: FoulKind, roll: number): Booking {
+  const odds = CARDS[kind]
+  if (roll < odds.red) return 'red'
+  return roll < odds.red + odds.yellow ? 'yellow' : 'none'
 }

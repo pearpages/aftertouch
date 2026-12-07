@@ -147,14 +147,16 @@ const lerp = (a: number, b: number, t: number): number => a + (b - a) * t
 function drawPlayers(ctx: CanvasRenderingContext2D, frame: Frame): void {
   const { state, previous, alpha, camera, sheet } = frame
   state.players.forEach((p, i) => {
+    // Sent off: gone from the pitch.
+    if (p.sentOff) return
     const kit = (p.side === 'home' ? sheet.home : sheet.away).kit
     const x = lerp(previous.x[i] ?? p.x, p.x, alpha)
     const y = lerp(previous.y[i] ?? p.y, p.y, alpha)
     const [sx, sy] = toScreen(camera, x, y)
     ctx.fillStyle = 'rgba(0, 0, 0, 0.3)'
     ctx.fillRect(sx - 2, sy, 5, 1)
-    if (p.sliding || p.downTicks > 0) {
-      // Sliding or down: drawn lying on the ground.
+    if (p.sliding || p.diveTicks > 0 || p.downTicks > 0) {
+      // Sliding, diving or down: drawn lying on the ground.
       ctx.fillStyle = kit.shorts
       ctx.fillRect(sx - 4, sy - 2, 3, 2)
       ctx.fillStyle = kit.shirt
@@ -204,6 +206,7 @@ function drawMinimap(ctx: CanvasRenderingContext2D, frame: Frame): void {
   ctx.strokeStyle = 'rgba(232, 245, 233, 0.6)'
   ctx.strokeRect(left + 0.5, top + 0.5, w - 1, h - 1)
   for (const p of frame.state.players) {
+    if (p.sentOff) continue
     const [x, y] = at(p.x, p.y)
     ctx.fillStyle = (p.side === 'home' ? frame.sheet.home : frame.sheet.away).kit.shirt
     ctx.fillRect(x, y, 1, 1)
@@ -232,6 +235,25 @@ function drawScore(ctx: CanvasRenderingContext2D, frame: Frame): void {
   ctx.fillText(text, 7, 6)
   if (state.clock.phase !== 'play')
     banner(ctx, state.clock.phase === 'halfTime' ? 'HALF TIME' : 'FULL TIME')
+  else {
+    const call = refereeCall(state)
+    if (call !== null) banner(ctx, call)
+  }
+}
+
+/** How long a card or a penalty stays on screen after the referee gives it (1.5 s). */
+const CALL_TICKS = 90
+
+/** The referee's latest card or penalty, while it is fresh, as banner text; otherwise null. */
+function refereeCall(state: Frame['state']): string | null {
+  for (let i = state.events.length - 1; i >= 0; i--) {
+    const event = state.events[i]!
+    if (state.tick - event.tick > CALL_TICKS) return null
+    if (event.type === 'penalty') return 'PENALTY'
+    if (event.type === 'redCard') return 'RED CARD'
+    if (event.type === 'yellowCard') return 'YELLOW CARD'
+  }
+  return null
 }
 
 function clockText(frame: Frame): string {

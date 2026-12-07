@@ -30,6 +30,7 @@ Provisional and linear until #5 tunes them. `a` is the attribute, 1–99.
 | Dribble push: how much faster than the player the ball leaves a touch (dribbling) | 4.0 − 2.5 × (a − 1) / 98 m/s | 4.0 | 2.4 | 1.5 |
 | Tackle reach: how far ahead a tackle gets the ball or the player (tackling) | 0.8 + 0.6 × (a − 1) / 98 m | 0.8 | 1.17 | 1.4 |
 | Clean chance: when a tackle reaches both, the chance it takes the ball, not the player (tackling) | 0.5 + 0.4 × (a − 1) / 98 | 0.50 | 0.75 | 0.90 |
+| Dive reach: how far from a diving keeper's body the ball is parried (keeping) | 0.7 + 0.7 × (a − 1) / 98 m | 0.7 | 1.14 | 1.4 |
 
 The engine stores them per tick (÷ 60), so a player with pace 99 gains 0.125 m/s each tick.
 
@@ -41,6 +42,10 @@ finishing errors come with #5.
 A tackle that reaches the ball but not the player is clean, and one that reaches the player but
 not the ball is a foul, whatever the attribute; tackling makes the reach longer, and when the
 tackle reaches both, it decides the odds (rolled on the match's seeded PRNG).
+
+At a penalty the keeper guesses a side as the kick is taken (#17) and dives that way; the
+ball is parried if it passes within their dive reach. Catching against parrying, and diving in
+open play, come with #45.
 
 ## Tactic
 

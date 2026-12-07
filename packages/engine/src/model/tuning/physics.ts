@@ -70,3 +70,18 @@ export const STAND_TACKLE_BELOW_M_PER_TICK = perTick(2)
 export const STAND_TACKLE_TICKS = 9
 /** A clean tackle knocks the ball on the way the tackler faces, at 6 m/s. */
 export const TACKLE_KNOCK_M_PER_TICK = perTick(6)
+/**
+ * A foul is from behind when the tackler came from within 60° of straight behind the player
+ * they fouled (the cosine of that angle, against the way that player faced).
+ */
+export const FROM_BEHIND_COS = 0.5
+
+/** A keeper's dive: sideways at 6 m/s, slowing over 0.5 s, then down 0.6 s. */
+export const DIVE_SPEED_M_PER_TICK = perTick(6)
+export const DIVE_TICKS = 30
+/** A diving keeper reaches a ball below this height. */
+export const DIVE_HEIGHT_M = 2
+/** At a penalty, the keeper's guess as the kick is taken: their left, their right, or stay. */
+export const DIVE_GUESS = { left: 0.4, right: 0.4 }
+/** A parry sends the ball back the way it came with this share of its speed. */
+export const PARRY_KEEP = 0.35

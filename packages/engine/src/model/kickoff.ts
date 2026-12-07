@@ -21,6 +21,8 @@ export function kickOff(state: MatchState): void {
   const mirror = state.clock.half === 1 ? 1 : -1
   for (let i = 0; i < state.players.length; i++) {
     const p = state.players[i]!
+    // A sent-off player stays parked; their team kicks off a man down.
+    if (p.sentOff) continue
     p.x = mirror * p.kickoffX
     p.y = mirror * p.kickoffY
     p.vx = 0
