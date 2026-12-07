@@ -419,8 +419,8 @@ describe('a pass (#69)', () => {
     return state.ball.lastTouch
   }
 
-  it('goes to the nearest team-mate within 45° of the facing, however long D was held', () => {
-    for (const power of [0, 0.55, 1]) {
+  it('goes to the nearest team-mate within 45° of the facing, from a tap to just under 0.5', () => {
+    for (const power of [0, 0.25, 0.49]) {
       const state = emptyPitch()
       passer(state, power)
       place(state, 5, 1, 9)
@@ -472,6 +472,54 @@ describe('a pass (#69)', () => {
     }
     expect(top).toBeGreaterThan(3)
     expect(reached(lofted)).toBe(6)
+  })
+
+  it('goes into space the way the passer faces when held past 0.5, further the longer (#70)', () => {
+    /** Where a pass with `power` comes to rest, with a team-mate off to the side in the cone. */
+    const restsAt = (power: number) => {
+      const state = emptyPitch()
+      passer(state, power)
+      place(state, 5, 8, 10)
+      for (let t = 0; t < 600; t++) run(state, 1)
+      expect(state.ball.lastTouch).toBe(0)
+      return state.ball
+    }
+    const short = restsAt(0.5)
+    expect(short.x).toBeCloseTo(0, 6)
+    expect(short.y).toBeCloseTo(10, 0)
+    const longer = restsAt(0.6) // 19 m, still along the ground
+    expect(longer.y).toBeGreaterThan(short.y)
+    expect(longer.y).toBeCloseTo(19, 0)
+    const state = emptyPitch()
+    passer(state, 0.45)
+    place(state, 5, 8, 10)
+    expect(reached(state)).toBe(5)
+  })
+
+  it('lands a full-power ball into space about 55 m away, in the air', () => {
+    const state = emptyPitch()
+    Object.assign(state.ball, { x: 0, y: -40 })
+    const p = kicker(state, 256, 1)
+    p.kickIsPass = true
+    Object.assign(p, { params: { ...p.params, passErrorM: 0 } })
+    let top = 0
+    let landedY = Infinity
+    for (let t = 0; t < 300 && landedY === Infinity; t++) {
+      run(state, 1)
+      top = Math.max(top, state.ball.z)
+      if (top > 1 && state.ball.z <= 0.05) landedY = state.ball.y
+    }
+    expect(top).toBeGreaterThan(3)
+    expect(landedY + 40).toBeCloseTo(55, -0.3)
+  })
+
+  it('goes into space even from a tap when there is no team-mate left', () => {
+    const state = emptyPitch()
+    passer(state, 0)
+    for (let i = 1; i < 11; i++) state.players[i]!.sentOff = true
+    for (let t = 0; t < 600; t++) run(state, 1)
+    expect(state.ball.x).toBeCloseTo(0, 6)
+    expect(state.ball.y).toBeCloseTo(10, 0)
   })
 
   it('is not a shot, even toward goal', () => {

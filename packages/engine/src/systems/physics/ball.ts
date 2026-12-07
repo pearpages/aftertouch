@@ -38,7 +38,8 @@ import {
   PASS_CONE_ANGLE,
   PASS_LOFT_FROM_M,
   PASS_LOFT_LIFT_M_PER_TICK,
-  PASS_RANGE_M,
+  PASS_INTO_SPACE_FROM,
+  PASS_INTO_SPACE_M,
   PASS_ROLL_PAST_M,
   ROLLING_KEEP,
   SHOT_RANGE_M,
@@ -105,18 +106,33 @@ function kick(state: MatchState): void {
     ball.lastTouch = i
     ball.untouchableTicks = KICK_CLEAR_TICKS
     let angle = p.facing
-    let passM = PASS_RANGE_M.min + (PASS_RANGE_M.max - PASS_RANGE_M.min) * power
+    let passM = 0
+    let rollPastM = PASS_ROLL_PAST_M
     if (p.kickIsPass) {
-      const mate = passTarget(state, i)
+      // A pass to the nearest team-mate (#69), or held past PASS_INTO_SPACE_FROM into space (#70).
+      const mate = power < PASS_INTO_SPACE_FROM ? passTarget(state, i) : -1
+      let aimX: number
+      let aimY: number
       if (mate !== -1) {
-        // It aims at a spot up to the passer's pass error from the team-mate's feet (`passing`).
-        const missM = nextFloat(state.rng) * p.params.passErrorM
-        const missAngle = Math.floor(nextFloat(state.rng) * ANGLES)
-        const dx = state.players[mate]!.x + cosOf(missAngle) * missM - ball.x
-        const dy = state.players[mate]!.y + sinOf(missAngle) * missM - ball.y
-        angle = angleOf(dx, dy)
-        passM = Math.sqrt(dx * dx + dy * dy)
+        aimX = state.players[mate]!.x
+        aimY = state.players[mate]!.y
+      } else {
+        const into =
+          (Math.max(power, PASS_INTO_SPACE_FROM) - PASS_INTO_SPACE_FROM) /
+          (1 - PASS_INTO_SPACE_FROM)
+        const spaceM =
+          PASS_INTO_SPACE_M.min + (PASS_INTO_SPACE_M.max - PASS_INTO_SPACE_M.min) * into
+        aimX = ball.x + cosOf(p.facing) * spaceM
+        aimY = ball.y + sinOf(p.facing) * spaceM
+        rollPastM = 0
       }
+      // It aims at a spot up to the passer's pass error from there (`passing`).
+      const missM = nextFloat(state.rng) * p.params.passErrorM
+      const missAngle = Math.floor(nextFloat(state.rng) * ANGLES)
+      const dx = aimX + cosOf(missAngle) * missM - ball.x
+      const dy = aimY + sinOf(missAngle) * missM - ball.y
+      angle = angleOf(dx, dy)
+      passM = Math.sqrt(dx * dx + dy * dy)
     }
     if (state.restart.waiting && state.restart.kind === 'throwIn') {
       // A throw, by hand: softer, a little lofted, never steered.
@@ -129,7 +145,7 @@ function kick(state: MatchState): void {
       ball.aftertouch.ticksLeft = 0
       return
     }
-    if (p.kickIsPass) pace(ball, angle, passM)
+    if (p.kickIsPass) pace(ball, angle, passM, rollPastM)
     else {
       const speed =
         KICK_SPEED_M_PER_TICK.min + (KICK_SPEED_M_PER_TICK.max - KICK_SPEED_M_PER_TICK.min) * power
@@ -193,18 +209,32 @@ const LOFT_CARRY = ((): number => {
 })()
 
 /**
- * Gives a pass just the pace to reach `distanceM`: along the ground, enough to roll a little
- * past; lofted beyond `PASS_LOFT_FROM_M`, dropping at the team-mate's feet, low enough to take.
+ * Gives a pass just the pace to reach `distanceM`: along the ground, rolling `rollPastM` further;
+ * lofted beyond `PASS_LOFT_FROM_M`, dropping there, low enough to take. A lofted ball too far for
+ * the usual lift at the hardest kick flies higher, and longer, to carry it.
  */
-function pace(ball: Ball, angle: BinaryAngle, distanceM: number): void {
+function pace(ball: Ball, angle: BinaryAngle, distanceM: number, rollPastM: number): void {
   let speed: number
   if (distanceM > PASS_LOFT_FROM_M) {
     ball.vz = PASS_LOFT_LIFT_M_PER_TICK
     speed = distanceM / LOFT_CARRY
+    if (speed > KICK_SPEED_M_PER_TICK.max) {
+      speed = KICK_SPEED_M_PER_TICK.max
+      let carry = 0
+      let keep = 1
+      let ticks = 0
+      while (speed * carry < distanceM) {
+        keep *= AIR_KEEP
+        carry += keep
+        ticks += 1
+      }
+      // It lands after ⌊2 × lift / g⌋ − 1 ticks: lift for `ticks` of flight.
+      ball.vz = ((ticks + 1.5) * GRAVITY_M_PER_TICK2) / 2
+    }
   } else {
     ball.vz = 0
     // Rolling keeps ROLLING_KEEP of its speed each tick, so it rolls speed × k / (1 − k).
-    speed = ((distanceM + PASS_ROLL_PAST_M) * (1 - ROLLING_KEEP)) / ROLLING_KEEP
+    speed = ((distanceM + rollPastM) * (1 - ROLLING_KEEP)) / ROLLING_KEEP
   }
   speed = Math.min(KICK_SPEED_M_PER_TICK.max, speed)
   ball.vx = cosOf(angle) * speed

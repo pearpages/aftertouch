@@ -21,7 +21,7 @@ export interface InputState {
   readonly right: boolean
   /** Shoot: let go to kick, harder the longer it was held; without the ball, a tackle. */
   readonly shoot: boolean
-  /** Pass: let go to pass to the nearest team-mate in front (#69), with the hold as its power; without the ball, steal (#57). */
+  /** Pass: let go to pass to the nearest team-mate in front (#69), or, held longer, into space (#70); without the ball, steal (#57). */
   readonly pass: boolean
   readonly switch: boolean
   /** Sprint while held (#56), as long as the player's energy lasts. */

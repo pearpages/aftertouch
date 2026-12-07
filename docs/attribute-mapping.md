@@ -52,6 +52,10 @@ nearest of all when nobody is there, with just the pace to get there: along the 
 25 m, lofted further. Accuracy is how near their feet it arrives: it aims at a spot up to the
 pass error from them, in any direction, rolled on the match's seeded PRNG.
 
+A pass held past power 0.5 (D held over about 0.25 s) goes into space instead (#70): the way
+the passer faces, to a spot 10 m away at 0.5 rising to 55 m at full power, where it stops, with
+the same pass error around that spot.
+
 A tackle that reaches the ball but not the player is clean, and one that reaches the player but
 not the ball is a foul, whatever the attribute; tackling makes the reach longer, and when the
 tackle reaches both, it decides the odds (rolled on the match's seeded PRNG).
