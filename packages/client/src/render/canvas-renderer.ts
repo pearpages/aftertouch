@@ -10,6 +10,7 @@ import type { Camera, Frame, Renderer } from '../ports.ts'
 import { integerScale } from './scale.ts'
 import { BALL_FRAMES, BALL_SIZE_PX, ballFrameOf, ballShadowOf, paintBallFrames } from './ball.ts'
 import { BALL, drawOrder } from './depth.ts'
+import { keeperKits } from './kits.ts'
 import { kickWatch, scoredAgoTicks } from './moments.ts'
 import {
   ATLAS,
@@ -208,6 +209,17 @@ function shirtNumbers(sheet: Frame['sheet']): Map<string, number> {
   return numbers
 }
 
+/** Each side's keeper kit, picked once per sheet. */
+const keepersBySheet = new WeakMap<Frame['sheet'], ReturnType<typeof keeperKits>>()
+function keeperKitsOf(sheet: Frame['sheet']): ReturnType<typeof keeperKits> {
+  let kits = keepersBySheet.get(sheet)
+  if (kits === undefined) {
+    kits = keeperKits(sheet.home.kit, sheet.away.kit)
+    keepersBySheet.set(sheet, kits)
+  }
+  return kits
+}
+
 /**
  * A soft oval shadow at a player's feet, cast a pixel to the bottom right (the light is top
  * left); longer under a player lying down.
@@ -250,7 +262,11 @@ function drawBodies(
     const p = state.players[i]!
     // Sent off: gone from the pitch. Set aside by a scenario (#85): greyed beside it.
     if (p.outOfPlay && !p.setAside) continue
-    const kit = p.setAside ? ASIDE_KIT : (p.side === 'home' ? sheet.home : sheet.away).kit
+    const kit = p.setAside
+      ? ASIDE_KIT
+      : p.position === 'GK'
+        ? keeperKitsOf(sheet)[p.side]
+        : (p.side === 'home' ? sheet.home : sheet.away).kit
     const x = lerp(previous.x[i] ?? p.x, p.x, alpha)
     const y = lerp(previous.y[i] ?? p.y, p.y, alpha)
     const [sx, sy] = toScreen(camera, x, y)
