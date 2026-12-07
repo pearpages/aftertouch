@@ -103,6 +103,8 @@ export interface Ball {
    * the ball again, nearest of all, to take it back.
    */
   carrier: number
+  /** The team-mate a pass in flight is going to (#75), or −1: into space, or not a pass. A touch clears it. */
+  passTo: number
   aftertouch: Aftertouch
 }
 

@@ -32,14 +32,52 @@ describe('who the human controls', () => {
     expect(state.control.player).toBe(9)
   })
 
-  it('does not flicker: switches only to a player 3 m nearer the ball', () => {
+  it('does not flicker: switches only to a player 1 m nearer the ball', () => {
     const state = scene()
     place(state, 5, 0, 10)
-    place(state, 9, 0, 12)
+    place(state, 9, 0, 10.5)
     state.control.player = 5
     updateControl(state)
     expect(state.control.player).toBe(5)
-    place(state, 9, 0, 14)
+    place(state, 9, 0, 11.5)
+    updateControl(state)
+    expect(state.control.player).toBe(9)
+  })
+
+  it('defending, follows the player nearest the rival with the ball, not the ball', () => {
+    const state = scene()
+    place(state, 14, 0, 20) // the rival carrying it
+    Object.assign(state.ball, { x: 0, y: 20.7, lastTouch: 14, carrier: 14 })
+    place(state, 9, 0, 18) // 2 m from the rival, 2.7 m from the ball
+    place(state, 5, 0, 23.6) // 3.6 m from the rival, 2.9 m from the ball
+    state.control.player = 5
+    updateControl(state)
+    expect(state.control.player).toBe(9)
+  })
+
+  it("hands control to the pass's receiver once the ball is within 5 m of them", () => {
+    const state = scene()
+    place(state, 5, 0, 0)
+    place(state, 9, 0, 20)
+    state.control.player = 5
+    Object.assign(state.ball, { x: 0, y: 14, lastTouch: 5, carrier: -1, passTo: 9 })
+    updateControl(state)
+    expect(state.control.player).toBe(5)
+    state.ball.y = 15.5
+    updateControl(state)
+    expect(state.control.player).toBe(9)
+  })
+
+  it('into space, hands control to the team-mate nearest the ball once it is within 5 m of them', () => {
+    const state = scene()
+    place(state, 5, 0, 0)
+    place(state, 9, 3, 20)
+    place(state, 10, -10, 20)
+    state.control.player = 5
+    Object.assign(state.ball, { x: 0, y: 14, lastTouch: 5, carrier: -1, passTo: -1 })
+    updateControl(state)
+    expect(state.control.player).toBe(5)
+    Object.assign(state.ball, { x: 1, y: 16 })
     updateControl(state)
     expect(state.control.player).toBe(9)
   })

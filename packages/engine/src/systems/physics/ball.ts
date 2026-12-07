@@ -106,6 +106,7 @@ function kick(state: MatchState): void {
     ball.lastTouch = i
     ball.untouchableTicks = KICK_CLEAR_TICKS
     ball.carrier = -1
+    ball.passTo = -1
     let angle = p.facing
     let passM = 0
     if (p.kickIsPass) {
@@ -113,6 +114,7 @@ function kick(state: MatchState): void {
       const mate = power < PASS_INTO_SPACE_FROM ? passTarget(state, i) : -1
       let aimX: number
       let aimY: number
+      ball.passTo = mate
       if (mate !== -1) {
         aimX = state.players[mate]!.x
         aimY = state.players[mate]!.y
@@ -345,6 +347,7 @@ function parry(ball: Ball, keeper: PlayerBody, slot: number): void {
   ball.lastTouch = slot
   ball.untouchableTicks = KICK_CLEAR_TICKS
   ball.carrier = -1
+  ball.passTo = -1
   ball.aftertouch.ticksLeft = 0
 }
 
@@ -454,6 +457,7 @@ function touch(state: MatchState): void {
     ball.lastTouch = owner
     ball.untouchableTicks = KICK_CLEAR_TICKS
     ball.carrier = -1
+    ball.passTo = -1
     ball.aftertouch.ticksLeft = 0
     return
   }
@@ -475,6 +479,7 @@ function touch(state: MatchState): void {
   if (ball.aftertouch.by !== owner) ball.aftertouch.ticksLeft = 0
   ball.lastTouch = owner
   ball.carrier = owner
+  ball.passTo = -1
 }
 
 /** The player with the ball under close control, while it is still within their kicking reach and they can play it; else −1. */
