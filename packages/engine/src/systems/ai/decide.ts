@@ -18,7 +18,9 @@ import {
   AI_RESTART_DELAY_TICKS,
   AI_RESTART_POWER,
   AT_FEET_M,
-  BLOCK_FOLLOW,
+  ATTACK_PUSH_M,
+  BLOCK_FROM_TOUCHLINE_M,
+  BLOCK_SIDEWAYS,
   CHASE_LOOKAHEAD_TICKS,
   CARRIER_WITHIN_M,
   CLEARANCE_POWER,
@@ -92,6 +94,10 @@ function decideSide(state: MatchState, side: Side, deadBall: boolean, out: Comma
   const defends = defendedEnd(side, state.clock.half)
   const attacksY = -defends * PITCH_HALF_LENGTH_M
   const mirror = state.clock.half === 1 ? 1 : -1
+  // The block carries its shape with the ball (#77): pushed beyond it when we have it.
+  const owner = ball.lastTouch === -1 ? undefined : state.players[ball.lastTouch]
+  const push = owner !== undefined && owner.side === side ? -defends * ATTACK_PUSH_M : 0
+  const widest = PITCH_HALF_WIDTH_M - BLOCK_FROM_TOUCHLINE_M
   for (let i = 0; i < state.players.length; i++) {
     const p = state.players[i]!
     if (p.side !== side || p.sentOff || i === human) continue
@@ -118,8 +124,11 @@ function decideSide(state: MatchState, side: Side, deadBall: boolean, out: Comma
         } else if (shouldTackle(state, i)) tackle(i, out)
       }
     } else {
-      const x = mirror * p.kickoffX
-      const y = blockY(mirror * p.kickoffY + BLOCK_FOLLOW * ball.y, defends)
+      const shifted = mirror * p.kickoffX + BLOCK_SIDEWAYS * ball.x
+      const x = Math.max(-widest, Math.min(widest, shifted))
+      let y = blockY(mirror * p.kickoffY + ball.y + push, defends)
+      // Defenders never cross halfway.
+      if (p.position === 'DF' && y * defends < 0) y = 0
       if (distanceTo(state, i, x, y) < IN_POSITION_M) stand(state, i, out)
       else runTo(state, i, x, y, out)
     }

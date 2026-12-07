@@ -10,6 +10,8 @@ import {
   AI_PENALTY_INSIDE_POST_M,
   AI_RESTART_DELAY_TICKS,
   AI_RESTART_POWER,
+  ATTACK_PUSH_M,
+  BLOCK_SIDEWAYS,
   DEEPEST_FROM_GOAL_LINE_M,
 } from '../../model/tuning/ai.ts'
 import { decide } from './decide.ts'
@@ -60,7 +62,7 @@ describe('AI v0', () => {
         .filter(outfield)
         .map((c) => c.type !== 'switch' && c.player),
     ).toEqual([9, 20])
-    // With the ball up the pitch the block follows it by half: the home midfield moves up.
+    // With the ball up the pitch the block follows it: the home midfield moves up.
     Object.assign(state.ball, { y: 30 })
     expect(forSlot(state, 5)).toEqual([{ type: 'move', player: 5, direction: 256 }])
   })
@@ -78,7 +80,8 @@ describe('AI v0', () => {
       const defender = state.players[2]!
       const holdAt = own * (PITCH_HALF_LENGTH_M - DEEPEST_FROM_GOAL_LINE_M)
       // At the goal-area line they are in place: no deeper.
-      Object.assign(defender, { x: mirror * defender.kickoffX, y: holdAt, intent: null })
+      const shifted = mirror * defender.kickoffX + BLOCK_SIDEWAYS * state.ball.x
+      Object.assign(defender, { x: shifted, y: holdAt, intent: null })
       expect(forSlot(state, 2)).toEqual([])
       // On the line beside the keeper, they step back out.
       defender.y = own * (PITCH_HALF_LENGTH_M - 1)
@@ -87,7 +90,62 @@ describe('AI v0', () => {
       ])
     },
   )
+})
 
+describe('the block moves with the play (#77)', () => {
+  /** Whether slot `i`, put on (x, y), holds there: no move at all. Home attacks +y in half 1. */
+  const holds = (state: MatchState, i: number, x: number, y: number) => {
+    Object.assign(state.players[i]!, { x, y, intent: null })
+    return forSlot(state, i).length === 0
+  }
+  /** Home has the ball 30 m up the pitch, at the feet of forward 10. */
+  const attacking = (ballX = 0) => {
+    const state = aiMatch()
+    Object.assign(state.players[10]!, { x: ballX, y: 29.5 })
+    Object.assign(state.ball, { x: ballX, y: 30, lastTouch: 10 })
+    return state
+  }
+
+  it('attacking, carries midfield and attack with the ball, the forward line level with it', () => {
+    const state = attacking()
+    const fw = state.players[9]!
+    const mf = state.players[5]!
+    expect(fw.position).toBe('FW')
+    expect(mf.position).toBe('MF')
+    const fwY = fw.kickoffY + 30 + ATTACK_PUSH_M
+    expect(fwY).toBeCloseTo(30, 0)
+    expect(holds(state, 9, fw.kickoffX, fwY)).toBe(true)
+    expect(holds(state, 9, fw.kickoffX, fwY - 3)).toBe(false)
+    expect(holds(state, 5, mf.kickoffX, mf.kickoffY + 30 + ATTACK_PUSH_M)).toBe(true)
+  })
+
+  it('attacking, brings the defenders up too, but never past halfway', () => {
+    const state = attacking()
+    const df = state.players[2]!
+    expect(df.position).toBe('DF')
+    expect(df.kickoffY + 30 + ATTACK_PUSH_M).toBeGreaterThan(0)
+    expect(holds(state, 2, df.kickoffX, 0)).toBe(true)
+    Object.assign(state.ball, { y: 10 })
+    Object.assign(state.players[10]!, { y: 9.5 })
+    expect(holds(state, 2, df.kickoffX, df.kickoffY + 10 + ATTACK_PUSH_M)).toBe(true)
+  })
+
+  it('defending, follows the ball fully, a high press, with no push', () => {
+    const state = attacking()
+    Object.assign(state.ball, { lastTouch: 20 }) // away has it
+    const mf = state.players[5]!
+    expect(holds(state, 5, mf.kickoffX, mf.kickoffY + 30)).toBe(true)
+  })
+
+  it("shifts toward the ball's side by 30% of its x", () => {
+    const state = attacking(20)
+    const mf = state.players[5]!
+    expect(holds(state, 5, mf.kickoffX + 6, mf.kickoffY + 30 + ATTACK_PUSH_M)).toBe(true)
+    expect(holds(state, 5, mf.kickoffX, mf.kickoffY + 30 + ATTACK_PUSH_M)).toBe(false)
+  })
+})
+
+describe('AI v0, the keeper', () => {
   it('keeps the keeper on the line, and sends them across to meet a shot', () => {
     const state = aiMatch()
     const keeper = state.players[0]!

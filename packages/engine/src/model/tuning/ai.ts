@@ -19,8 +19,16 @@ export const CLEARANCE_POWER = 0.9
 export const AT_FEET_M = 0.9
 /** A chaser runs at where the ball will be this many ticks ahead. */
 export const CHASE_LOOKAHEAD_TICKS = 10
-/** The team block follows the ball up and down the pitch by this share of its position. */
-export const BLOCK_FOLLOW = 0.5
+/**
+ * Attacking, the block carries its shape up with the ball and pushes this far beyond it, so the
+ * forward line is level with the ball and the midfield some 12 m behind (#77). Defending, it
+ * follows the ball with no push.
+ */
+export const ATTACK_PUSH_M = 8
+/** The block shifts toward the ball's side by this share of its x (#77). */
+export const BLOCK_SIDEWAYS = 0.3
+/** The block never holds a place nearer a touchline than this. */
+export const BLOCK_FROM_TOUCHLINE_M = 2
 /**
  * Holding their place, an outfield player never drops nearer their own goal line than this:
  * the goal-area line, well ahead of the keeper (#58). Only the chaser goes deeper.

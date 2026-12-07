@@ -189,7 +189,10 @@ describe('passing (#54)', () => {
     }
     const tap = passAfterHolding(1)
     expect(Math.hypot(tap.vx, tap.vy)).toBeGreaterThan(0)
-    expect(passAfterHolding(FULL_POWER_TICKS / 2)).toEqual(tap)
+    // The same pass to the same team-mate, who has moved a little with the block meanwhile.
+    const half = passAfterHolding(FULL_POWER_TICKS / 2)
+    expect(half.vx).toBeCloseTo(tap.vx, 1)
+    expect(half.vy).toBeCloseTo(tap.vy, 1)
     const full = passAfterHolding(FULL_POWER_TICKS)
     expect(full).not.toEqual(tap)
     expect(full.vy).toBeGreaterThan(0) // the way the player faces
