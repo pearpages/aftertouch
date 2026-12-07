@@ -17,6 +17,8 @@ import {
   CHASE_LOOKAHEAD_TICKS,
   CARRIER_WITHIN_M,
   CLEARANCE_POWER,
+  FREE_OF_M,
+  KEEPER_PASS_FROM_M,
   DEEPEST_FROM_GOAL_LINE_M,
   IN_POSITION_M,
   KEEPER_FOLLOW,
@@ -28,7 +30,11 @@ import {
   SPRINT_FROM_M,
   TACKLE_FROM_M,
 } from '../../model/tuning/ai.ts'
-import { KICK_HEIGHT_M, STAND_TACKLE_BELOW_M_PER_TICK } from '../../model/tuning/physics.ts'
+import {
+  KICK_HEIGHT_M,
+  PASS_RANGE_M,
+  STAND_TACKLE_BELOW_M_PER_TICK,
+} from '../../model/tuning/physics.ts'
 
 /**
  * AI v0: appends to `out` the commands for every player the human does not control, the same
@@ -49,7 +55,8 @@ import { KICK_HEIGHT_M, STAND_TACKLE_BELOW_M_PER_TICK } from '../../model/tuning
  *   first turn to just inside a post, picked on the seeded PRNG.
  * - Sent-off players get nothing.
  * - The keeper stays just off the line, follows the ball across, runs to block a shot coming
- *   at goal, and clears the ball long when it reaches them.
+ *   at goal; with the ball they pass to the nearest free team-mate 8 m away or more, or
+ *   clear it long when nobody is free (#59).
  *
  * The tactic slider does not move the block yet (#19).
  *
@@ -146,8 +153,17 @@ function keeper(
   const { ball } = state
   const lineY = defends * (PITCH_HALF_LENGTH_M - KEEPER_OFF_LINE_M)
   if (atFeet) {
-    runTo(state, i, ball.x, attacksY, out)
-    kick(i, CLEARANCE_POWER, out)
+    // Play it out to a free team-mate (#59); with nobody free, clear it long.
+    const mate = freeMate(state, i)
+    if (mate === -1) {
+      runTo(state, i, ball.x, attacksY, out)
+      kick(i, CLEARANCE_POWER, out)
+      return
+    }
+    const m = state.players[mate]!
+    runTo(state, i, m.x, m.y, out)
+    const d = distanceTo(state, i, m.x, m.y)
+    pass(i, Math.min(1, (d - PASS_RANGE_M.min) / (PASS_RANGE_M.max - PASS_RANGE_M.min)), out)
     return
   }
   let x = ball.x * KEEPER_FOLLOW
@@ -208,6 +224,51 @@ const TACKLES: PooledTackle[] = []
 function tackle(i: number, out: CommandBuffer): void {
   while (TACKLES.length <= i) TACKLES.push({ type: 'tackle', player: TACKLES.length })
   pushCommand(out, TACKLES[i]!)
+}
+
+/**
+ * The keeper's nearest outfield team-mate at least `KEEPER_PASS_FROM_M` away with no
+ * opponent within `FREE_OF_M` of them, or −1.
+ */
+function freeMate(state: MatchState, keeper: number): number {
+  const k = state.players[keeper]!
+  let best = -1
+  let bestD = Infinity
+  for (let j = 0; j < state.players.length; j++) {
+    const m = state.players[j]!
+    if (j === keeper || m.side !== k.side || m.sentOff || m.position === 'GK') continue
+    const d = distanceTo(state, keeper, m.x, m.y)
+    if (d < KEEPER_PASS_FROM_M || d > PASS_RANGE_M.max || d >= bestD) continue
+    if (markedBy(state, j) !== -1) continue
+    best = j
+    bestD = d
+  }
+  return best
+}
+
+/** An opponent within `FREE_OF_M` of slot `j`, or −1. */
+function markedBy(state: MatchState, j: number): number {
+  const m = state.players[j]!
+  for (let o = 0; o < state.players.length; o++) {
+    const p = state.players[o]!
+    if (p.side === m.side || p.sentOff) continue
+    if (distanceTo(state, o, m.x, m.y) < FREE_OF_M) return o
+  }
+  return -1
+}
+
+interface PooledPass {
+  readonly type: 'pass'
+  readonly player: number
+  power: number
+}
+const PASSES: PooledPass[] = []
+
+function pass(i: number, power: number, out: CommandBuffer): void {
+  while (PASSES.length <= i) PASSES.push({ type: 'pass', player: PASSES.length, power: 0 })
+  const command = PASSES[i]!
+  if (command.power !== power) command.power = power
+  pushCommand(out, command)
 }
 
 interface PooledSprint {

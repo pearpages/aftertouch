@@ -101,6 +101,28 @@ describe('AI v0', () => {
     expect(d < 256 || d > 768).toBe(true)
   })
 
+  it('has the keeper with the ball pass to the nearest free team-mate, or clear it when nobody is free (#59)', () => {
+    const state = aiMatch()
+    const keeperY = -PITCH_HALF_LENGTH_M + 3
+    // Everyone else far away; two home team-mates in front of the keeper.
+    state.players.forEach((p, i) => Object.assign(p, { x: -30 + (i % 11) * 5, y: i < 11 ? 0 : 45 }))
+    Object.assign(state.players[0]!, { x: 0, y: keeperY, facing: 256, intent: null })
+    Object.assign(state.ball, { x: 0, y: keeperY + 0.5, lastTouch: 0 })
+    Object.assign(state.players[2]!, { x: 10, y: keeperY + 12 }) // free, 15.6 m off
+    Object.assign(state.players[3]!, { x: -4, y: keeperY + 4 }) // too near: under 8 m
+    const sent = forSlot(state, 0)
+    expect(sent).toContainEqual({ type: 'move', player: 0, direction: expect.any(Number) })
+    const pass = sent.find((c) => c.type === 'pass')
+    expect(pass).toMatchObject({ type: 'pass', player: 0 })
+    expect((pass as { power: number }).power).toBeCloseTo((Math.hypot(10, 12) - 8) / 37, 9)
+    expect(sent.map((c) => c.type)).not.toContain('kick')
+    // Marked: an opponent beside the only free team-mate, so the keeper clears it.
+    Object.assign(state.players[14]!, { x: 11, y: keeperY + 12 })
+    const cleared = forSlot(state, 0).map((c) => c.type)
+    expect(cleared).toContain('kick')
+    expect(cleared).not.toContain('pass')
+  })
+
   it('never decides for the player the human controls', () => {
     const state = createMatch(aSheet({ humanSide: 'home' }))
     Object.assign(state.ball, { x: 20, y: 0 })

@@ -7,7 +7,11 @@ export const AI_DIRECTION_STEP = 32
 /** A player with the ball shoots from within this distance of the goal line. */
 export const SHOOTING_RANGE_M = 25
 export const SHOT_POWER = 0.75
-/** A keeper with the ball clears it long. */
+/** A keeper with the ball passes to a team-mate at least this far away (#59)... */
+export const KEEPER_PASS_FROM_M = 8
+/** ...who has no opponent within this distance. */
+export const FREE_OF_M = 8
+/** With nobody free, a keeper with the ball clears it long. */
 export const CLEARANCE_POWER = 0.9
 /** The ball is at a player's feet within this distance, low enough to kick. */
 export const AT_FEET_M = 0.9

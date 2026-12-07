@@ -11,7 +11,7 @@ export type Recording = Map<number, readonly Command[]>
  * Plays a whole match with a simple bot standing in for the human at home, against the AI,
  * and records what it sends: every tenth of a second the controlled player runs at the ball;
  * with the ball at their feet they head for the goal they attack and shoot from 30 m, or kick at
- * once to take a restart; every 10 seconds it asks to switch player. The bot reads the state; the recording does not need it.
+ * once to take a restart, and clear it at full power when they have the keeper; every 10 seconds it asks to switch player. The bot reads the state; the recording does not need it.
  */
 export function record(): { recording: Recording; state: MatchState } {
   const state = createMatch(SHEET)
@@ -34,7 +34,9 @@ function bot(state: MatchState): Command[] {
   if (state.tick % 600 === 0) commands.push({ type: 'switch' })
   if (Math.hypot(p.x - state.ball.x, p.y - state.ball.y) < 0.9) {
     commands.push({ type: 'move', player: slot, direction: towards(0, attacking * 52.5) })
-    if (state.restart.waiting || Math.abs(attacking * 52.5 - p.y) < 30) {
+    if (p.position === 'GK') {
+      commands.push({ type: 'kick', player: slot, power: 1 })
+    } else if (state.restart.waiting || Math.abs(attacking * 52.5 - p.y) < 30) {
       commands.push({ type: 'kick', player: slot, power: 0.6 })
     }
   } else {

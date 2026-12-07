@@ -54,12 +54,38 @@ describe('who the human controls', () => {
     expect(state.control.player).toBe(9)
   })
 
-  it('never hands control to the keeper, even when the keeper has the ball', () => {
+  it('hands control to the keeper when they win the ball, and off them after their pass (#59)', () => {
     const state = scene()
     place(state, 5, 0, 19)
     place(state, 0, 0, 20)
     state.control.player = 5
     state.ball.lastTouch = 0
+    updateControl(state)
+    expect(state.control.player).toBe(0)
+    state.ball.lastTouch = 5 // the keeper's pass reaches a team-mate
+    updateControl(state)
+    expect(state.control.player).toBe(5)
+  })
+
+  it('hands the keeper back to the AI the moment the other side has the ball (#59)', () => {
+    const state = scene()
+    place(state, 0, 0, 20.5)
+    place(state, 5, 0, 30)
+    state.control.player = 0
+    state.ball.lastTouch = 0
+    updateControl(state)
+    expect(state.control.player).toBe(0)
+    state.ball.lastTouch = 14 // an opponent wins it
+    updateControl(state)
+    expect(state.control.player).toBe(5)
+  })
+
+  it('never follows the ball onto the keeper by itself, nor switches to them', () => {
+    const state = scene()
+    place(state, 5, 0, 30)
+    place(state, 0, 0, 20.5) // the keeper nearest the loose ball
+    state.control.player = 5
+    state.ball.lastTouch = 14
     updateControl(state)
     expect(state.control.player).toBe(5)
   })
@@ -122,7 +148,7 @@ describe('who the human controls', () => {
     expect(none.control.player).toBe(-1)
   })
 
-  it('hands the human their side’s restart taker, but never the keeper for a goal kick', () => {
+  it('hands the human their side’s restart taker, the keeper for a goal kick too (#59)', () => {
     const state = scene()
     state.control.player = 5
     Object.assign(state.restart, { waiting: true, taker: 9, side: 'home', kind: 'throwIn' })
@@ -131,7 +157,7 @@ describe('who the human controls', () => {
     state.control.player = 5
     Object.assign(state.restart, { taker: 0, kind: 'goalKick' })
     updateControl(state)
-    expect(state.control.player).not.toBe(0)
+    expect(state.control.player).toBe(0)
   })
 
   it('moves control at once off a player sent off, to the team-mate nearest the ball', () => {
