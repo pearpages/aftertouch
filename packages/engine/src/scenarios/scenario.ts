@@ -10,6 +10,7 @@ import { createMatch } from '../model/create-match.ts'
 import { PITCH_HALF_WIDTH_M, PLAYABLE_MARGIN_M } from '../model/pitch.ts'
 import type { MatchState, RestartKind } from '../model/state.ts'
 import { TICKS_PER_SECOND } from '../model/time.ts'
+import { ATTACK_PUSH_M, BLOCK_SIDEWAYS } from '../model/tuning/ai.ts'
 
 /** A player in a scenario: their side, and `n`, their place in the team sheet, 0 (the keeper) to 10. */
 export interface PlayerRef {
@@ -135,9 +136,31 @@ export function placeScenario(scenario: Scenario): { sheet: MatchSheet; state: M
     ball.lastTouch = -1
     ball.carrier = -1
   }
+  anchorToLayout(state)
   control.player = slotOf(scenario.human)
   return { sheet, state }
 }
+
+/**
+ * Makes each player's place in the formation their starting spot (#104). The AI's block
+ * carries those places with the ball, a share of its x and all of its y, pushed up for the
+ * side with it, so the places are set back by where the ball starts: at the start, each
+ * player's place in the block is exactly where they stand.
+ */
+function anchorToLayout(state: MatchState): void {
+  const { ball } = state
+  const owner = ball.lastTouch === -1 ? undefined : state.players[ball.lastTouch]
+  for (const p of state.players) {
+    if (p.outOfPlay) continue
+    // First half: home attacks +y, the formation is not mirrored.
+    const push =
+      owner !== undefined && owner.side === p.side ? attacking(p.side) * ATTACK_PUSH_M : 0
+    p.kickoffX = p.x - BLOCK_SIDEWAYS * ball.x
+    p.kickoffY = p.y - ball.y - push
+  }
+}
+
+const attacking = (side: Side): number => (side === 'home' ? 1 : -1)
 
 /**
  * How a run of `scenario` ended, or null while it goes on: a goal, then a foul, then the ball

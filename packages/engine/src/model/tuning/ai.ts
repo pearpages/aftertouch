@@ -38,6 +38,25 @@ export const BLOCK_FROM_TOUCHLINE_M = 2
 export const DEEPEST_FROM_GOAL_LINE_M = 5.5
 /** The chaser sprints to a ball further than this (#56). */
 export const SPRINT_FROM_M = 5
+/**
+ * Off the ball, a player of the side with it looks for a passing angle (#104): besides their
+ * place in the block, they weigh 8 spots this far around it...
+ */
+export const LANE_STEP_M = 4
+/** ...and take the first whose lane from the ball has no opponent within this distance. */
+export const LANE_CLEAR_M = 3
+/**
+ * The two off-ball team-mates nearest the ball are its support (#107): instead of a spot around
+ * their place, they take the nearest to them of 16 spots this near and this far from the ball,
+ * 8 ways, whose lane is clear, so the carrier keeps a pass, and the passer of a one-two a
+ * return. They lose the block's shape only while they support.
+ */
+export const SUPPORT_NEAR_M = 8
+export const SUPPORT_FAR_M = 14
+/** A support spot this near another team-mate is left to them. */
+export const SUPPORT_APART_M = 5
+/** They choose again this often (0.25 s), each slot on its own tick. */
+export const LANE_EVERY_TICKS = 15
 /** A player within this distance of their spot in the block stands still. */
 export const IN_POSITION_M = 1.5
 /** The keeper stands this far off the goal line, and follows the ball across by this share. */

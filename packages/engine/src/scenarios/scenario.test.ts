@@ -4,6 +4,7 @@ import { toParams } from '../model/attributes.ts'
 import { hashState } from '../model/hash.ts'
 import { kickOff } from '../model/kickoff.ts'
 import { PITCH_HALF_WIDTH_M } from '../model/pitch.ts'
+import { IN_POSITION_M, LANE_STEP_M } from '../model/tuning/ai.ts'
 import { step } from '../pipeline/step.ts'
 import { SCENARIOS } from './catalogue.ts'
 import { placeScenario, scenarioEnd, slotOf, type Scenario } from './scenario.ts'
@@ -87,6 +88,20 @@ describe('placeScenario: a scenario becomes a match state', () => {
     expect(state.restart.waiting).toBe(true)
     // Facing the goal they attack, since there is nobody to pass to.
     expect(state.players[taker]!.facing).toBe(768)
+  })
+
+  it("makes each player's place in the block their starting spot, so the AI holds the layout (#104)", () => {
+    const shortPass = SCENARIOS.find((s) => s.name === 'short-pass')!
+    const { state } = placeScenario(shortPass)
+    const mates = shortPass.players.filter((p) => p.side === 'home' && p.n !== shortPass.human.n)
+    expect(mates.every((p) => p.does === undefined)).toBe(true)
+    // Two seconds with the human standing on the ball: the AI's team-mates stay near their
+    // spots, at most a passing-angle step away, and never run off to the touchlines.
+    for (let t = 0; t < 120; t++) step(state, [])
+    for (const m of mates) {
+      const p = state.players[slotOf(m)]!
+      expect(Math.hypot(p.x - m.x, p.y - m.y)).toBeLessThan(LANE_STEP_M + IN_POSITION_M)
+    }
   })
 
   it('plays the same run from the same seed and the same commands (P2)', () => {

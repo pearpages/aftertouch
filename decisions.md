@@ -27,6 +27,8 @@ accepted.
 | [0014](docs/adr/0014-bounded-garbage-per-tick.md) | A tick may leave a small, capped amount of garbage | Superseded by 0015 | 2026-12-07 |
 | [0015](docs/adr/0015-garbage-caps-for-a-full-match.md) | Garbage caps measured for a match the AI plays | Accepted | 2026-12-07 |
 | [0016](docs/adr/0016-close-control.md) | Close control: the ball stays at the carrier's feet | Accepted | 2026-12-07 |
+| [0017](docs/adr/0017-off-ball-passing-angles.md) | Off the ball: hold the formation, step out of a blocked lane | Accepted | 2026-12-07 |
+| [0018](docs/adr/0018-support-around-the-ball.md) | The two nearest team-mates support the ball | Accepted | 2026-12-08 |
 
 ## Format
 

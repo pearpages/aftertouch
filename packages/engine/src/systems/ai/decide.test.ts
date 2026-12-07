@@ -3,7 +3,7 @@ import { aSheet } from '@aftertouch/contract/testing'
 import { commandBuffer, type Command } from '../../model/command.ts'
 import { matchInPlay as createMatch } from '../../testing.ts'
 import { GOAL_HALF_WIDTH_M, PITCH_HALF_LENGTH_M } from '../../model/pitch.ts'
-import { angleOf } from '../../math/angle.ts'
+import { angleOf, cosOf, sinOf } from '../../math/angle.ts'
 import type { MatchState } from '../../model/state.ts'
 import {
   AI_PENALTY_AIM_TICKS,
@@ -14,6 +14,11 @@ import {
   KEEPER_HOLD_TICKS,
   BLOCK_SIDEWAYS,
   DEEPEST_FROM_GOAL_LINE_M,
+  LANE_CLEAR_M,
+  LANE_EVERY_TICKS,
+  LANE_STEP_M,
+  SUPPORT_FAR_M,
+  SUPPORT_NEAR_M,
 } from '../../model/tuning/ai.ts'
 import { decide } from './decide.ts'
 
@@ -143,6 +148,82 @@ describe('the block moves with the play (#77)', () => {
     const mf = state.players[5]!
     expect(holds(state, 5, mf.kickoffX + 6, mf.kickoffY + 30 + ATTACK_PUSH_M)).toBe(true)
     expect(holds(state, 5, mf.kickoffX, mf.kickoffY + 30 + ATTACK_PUSH_M)).toBe(false)
+  })
+})
+
+describe('off the ball, looking for a passing angle (#104)', () => {
+  /** Home forward 10 has the ball 30 m up; forward 9 stands on their place in the block. */
+  const attacking = () => {
+    const state = aiMatch()
+    Object.assign(state.players[10]!, { x: 0, y: 29.5 })
+    Object.assign(state.ball, { x: 0, y: 30, lastTouch: 10 })
+    const fw = state.players[9]!
+    Object.assign(fw, { x: fw.kickoffX, y: fw.kickoffY + 30 + ATTACK_PUSH_M, intent: null })
+    // Everyone else away from the play, so only the opponents placed here cut a lane.
+    for (const p of state.players) if (p.side === 'away') Object.assign(p, { x: 30, y: -40 })
+    // Two midfielders nearer the ball are its support (#107), so 9 keeps to the block.
+    Object.assign(state.players[7]!, { x: -4, y: 26 })
+    Object.assign(state.players[8]!, { x: 4, y: 26 })
+    // Forward 9 chooses on the ticks when (tick + slot) is a multiple of LANE_EVERY_TICKS.
+
+    state.tick = LANE_EVERY_TICKS - 9
+    return state
+  }
+  /** Away 20 stands 1.5 m in front of forward 9, on the lane from the ball: the usual marking. */
+  const cutLane = (state: MatchState) => {
+    const fw = state.players[9]!
+    const length = Math.hypot(fw.x, fw.y - 30)
+    Object.assign(state.players[20]!, {
+      x: fw.x - (1.5 * fw.x) / length,
+      y: fw.y - (1.5 * (fw.y - 30)) / length,
+    })
+  }
+  /** The nearest opponent to the lane from the ball to (x, y). */
+  const clearance = (state: MatchState, x: number, y: number) => {
+    const { ball } = state
+    let nearest = Infinity
+    for (const q of state.players) {
+      if (q.side !== 'away') continue
+      for (let t = 0; t <= 1; t += 0.01) {
+        const d = Math.hypot(ball.x + t * (x - ball.x) - q.x, ball.y + t * (y - ball.y) - q.y)
+        nearest = Math.min(nearest, d)
+      }
+    }
+    return nearest
+  }
+
+  it('holds their place while its lane from the ball is clear', () => {
+    const state = attacking()
+    decisions(state)
+    expect(state.players[9]!.spot).toBe(-1)
+  })
+
+  it('steps to a spot 4 m around their place, out of the lane, when an opponent stands in it', () => {
+    const state = attacking()
+    const fw = state.players[9]!
+    cutLane(state)
+    expect(clearance(state, fw.x, fw.y)).toBeLessThan(LANE_CLEAR_M)
+    const moves = forSlot(state, 9)
+    expect(fw.spot).not.toBe(-1)
+    const x = fw.x + LANE_STEP_M * cosOf(fw.spot * 128)
+    const y = fw.y + LANE_STEP_M * sinOf(fw.spot * 128)
+    expect(clearance(state, x, y)).toBeGreaterThan(LANE_CLEAR_M - 0.05)
+    expect(moves).toContainEqual(expect.objectContaining({ type: 'move', player: 9 }))
+  })
+
+  it('chooses only every 0.25 s, and goes back to their place once the side loses the ball', () => {
+    const state = attacking()
+    const fw = state.players[9]!
+    cutLane(state)
+    state.tick += 1
+    decisions(state)
+    expect(fw.spot).toBe(-1)
+    state.tick -= 1
+    decisions(state)
+    expect(fw.spot).not.toBe(-1)
+    Object.assign(state.ball, { lastTouch: 20 })
+    decisions(state)
+    expect(fw.spot).toBe(-1)
   })
 })
 
@@ -323,5 +404,65 @@ describe('AI v0, the keeper', () => {
     Object.assign(state.players[10]!, { x: 10, y: -5 })
     expect(forSlot(state, 9)).toContainEqual({ type: 'move', player: 9, direction: null })
     expect(forSlot(state, 10)).not.toContainEqual({ type: 'sprint', player: 10, on: true })
+  })
+  it('stands the receiver of its own pass to their feet where it was aimed, the block moving on (#106)', () => {
+    const state = aiMatch()
+    // Home has the ball and passes up the pitch: the block, pushed on, would carry 9 off.
+    Object.assign(state.ball, {
+      x: 0,
+      y: 10,
+      vx: 0.3,
+      vy: 0,
+      lastTouch: 6,
+      passTo: 9,
+      passIntoSpace: false,
+    })
+    Object.assign(state.players[9]!, { x: 15, y: 10, intent: 256 })
+    expect(forSlot(state, 9)).toContainEqual({ type: 'move', player: 9, direction: null })
+  })
+})
+
+describe('supporting the ball (#107)', () => {
+  /** Home 10 has the ball 30 m up; home 9 is the nearest off-ball team-mate, back-left of it. */
+  const supporting = () => {
+    const state = aiMatch()
+    Object.assign(state.players[10]!, { x: 0, y: 29.5 })
+    Object.assign(state.ball, { x: 0, y: 30, lastTouch: 10 })
+    Object.assign(state.players[9]!, { x: -9, y: 21, intent: null })
+    for (const p of state.players) if (p.side === 'away') Object.assign(p, { x: 30, y: -40 })
+    state.tick = LANE_EVERY_TICKS - 9
+    return state
+  }
+  /** Where spot `k` (8–23) of a support lies around the ball. */
+  const supportAt = (state: MatchState, k: number) => {
+    const r = k < 16 ? SUPPORT_NEAR_M : SUPPORT_FAR_M
+    return {
+      x: state.ball.x + r * cosOf((k % 8) * 128),
+      y: state.ball.y + r * sinOf((k % 8) * 128),
+    }
+  }
+
+  it('takes the spot near or far from the ball nearest them, whatever the block says', () => {
+    const state = supporting()
+    decisions(state)
+    const fw = state.players[9]!
+    expect(fw.spot).toBeGreaterThanOrEqual(8)
+    const at = supportAt(state, fw.spot)
+    // The nearest of the 16 spots to (-9, 21) is 14 m back-left of the ball.
+    expect(Math.hypot(at.x - fw.x, at.y - fw.y)).toBeLessThan(3)
+  })
+
+  it('leaves a spot whose lane an opponent cuts, or that a team-mate already holds', () => {
+    const state = supporting()
+    const first = supportAt(state, (decisions(state), state.players[9]!.spot))
+    // An opponent on the lane to that spot.
+    Object.assign(state.players[20]!, { x: first.x / 2, y: (first.y + 30) / 2 })
+    decisions(state)
+    expect(supportAt(state, state.players[9]!.spot)).not.toEqual(first)
+    // A team-mate standing on it.
+    Object.assign(state.players[20]!, { x: 30, y: -40 })
+    Object.assign(state.players[6]!, { x: first.x, y: first.y })
+    decisions(state)
+    expect(supportAt(state, state.players[9]!.spot)).not.toEqual(first)
   })
 })

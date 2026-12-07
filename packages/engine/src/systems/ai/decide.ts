@@ -1,5 +1,5 @@
 import type { Side } from '@aftertouch/contract'
-import { angleOf, toAngle, type BinaryAngle } from '../../math/angle.ts'
+import { angleOf, cosOf, sinOf, toAngle, type BinaryAngle } from '../../math/angle.ts'
 import { nextFloat } from '../../math/rng.ts'
 import { pushCommand, type Command, type CommandBuffer } from '../../model/command.ts'
 import { defendedEnd } from '../../model/ends.ts'
@@ -34,6 +34,12 @@ import {
   KEEPER_OFF_LINE_M,
   KEEPER_READS_M,
   KEEPER_READS_SPEED_M_PER_TICK,
+  LANE_CLEAR_M,
+  LANE_EVERY_TICKS,
+  LANE_STEP_M,
+  SUPPORT_APART_M,
+  SUPPORT_FAR_M,
+  SUPPORT_NEAR_M,
   SHOOTING_RANGE_M,
   SHOT_POWER,
   SPRINT_FROM_M,
@@ -57,11 +63,16 @@ import {
  *   standing); with the ball at their feet they dribble at goal and shoot from 25 m. On
  *   the human's side the human is that player.
  * - The chaser sprints to a ball more than 5 m away, while their energy lasts (#56).
- * - The others hold their kickoff spot, with the block shifted up and down with the ball, but
- *   never deeper than the goal-area line: the keeper is always the last man.
+ * - The others hold their place in the formation (their kickoff spot, or a scenario's starting
+ *   spot), with the block shifted up and down with the ball, but never deeper than the
+ *   goal-area line: the keeper is always the last man. When their side has the ball they
+ *   look for a passing angle: a spot 4 m around their place whose lane from the ball is clear
+ *   of opponents, their place first (#104).
  * - While the ball is dead (a restart pending, half-time) everyone stands. An AI taker
  *   takes the restart after 0.75 s, the way the referee set them facing; at a penalty they
  *   first turn to just inside a post, picked on the seeded PRNG.
+ * - The receiver of the side's own pass stands, holding no direction: the physics runs them
+ *   onto a pass into space (#92), and a pass to their feet arrives where they stand (#106).
  * - Players out of play (sent off, or set aside by a scenario) get nothing, and so do a
  *   scenario's still players (#85); the nearest player who is not still chases.
  * - The keeper stays just off the line, follows the ball across, runs to block a shot coming
@@ -92,8 +103,9 @@ export function decide(state: MatchState, out: CommandBuffer): void {
 function decideSide(state: MatchState, side: Side, deadBall: boolean, out: CommandBuffer): void {
   const { ball, control } = state
   const human = control.side === side ? control.player : -1
-  // Its own pass into space has a runner, who runs onto it (#92); nobody else chases it.
-  const runner = ball.passIntoSpace && state.players[ball.passTo]?.side === side ? ball.passTo : -1
+  // Its own pass has a receiver, who nobody else chases (#92). Into space they run onto it; to
+  // their feet they wait for it where it was aimed, not carried off by the block (#106).
+  const runner = state.players[ball.passTo]?.side === side ? ball.passTo : -1
   const chaser = human === -1 && runner === -1 ? nearestMover(state, side, ball.x, ball.y) : -1
   const defends = defendedEnd(side, state.clock.half)
   const attacksY = -defends * PITCH_HALF_LENGTH_M
@@ -102,11 +114,36 @@ function decideSide(state: MatchState, side: Side, deadBall: boolean, out: Comma
   const owner = ball.lastTouch === -1 ? undefined : state.players[ball.lastTouch]
   const push = owner !== undefined && owner.side === side ? -defends * ATTACK_PUSH_M : 0
   const widest = PITCH_HALF_WIDTH_M - BLOCK_FROM_TOUCHLINE_M
+  // With the ball, its two nearest off-ball team-mates support it (#107).
+  let support = -1
+  let support2 = -1
+  if (push !== 0) {
+    let nearestD2 = Infinity
+    let nextD2 = Infinity
+    for (let j = 0; j < state.players.length; j++) {
+      const q = state.players[j]!
+      if (q.side !== side || q.outOfPlay || q.still || q.position === 'GK') continue
+      if (j === human || j === chaser || j === runner) continue
+      const dx = q.x - ball.x
+      const dy = q.y - ball.y
+      const d2 = dx * dx + dy * dy
+      if (d2 < nearestD2) {
+        support2 = support
+        nextD2 = nearestD2
+        support = j
+        nearestD2 = d2
+      } else if (d2 < nextD2) {
+        support2 = j
+        nextD2 = d2
+      }
+    }
+  }
   for (let i = 0; i < state.players.length; i++) {
     const p = state.players[i]!
     if (p.side !== side || p.outOfPlay || p.still || i === human) continue
     if (deadBall || i === runner) {
-      // The runner holds no direction, so they run onto the ball (#92).
+      // The receiver holds no direction: into space they run onto the ball (#92), to their
+      // feet they stand where it was aimed (#106).
       stand(state, i, out)
       continue
     }
@@ -129,15 +166,141 @@ function decideSide(state: MatchState, side: Side, deadBall: boolean, out: Comma
         } else if (shouldTackle(state, i)) tackle(i, out)
       }
     } else {
-      const shifted = mirror * p.kickoffX + BLOCK_SIDEWAYS * ball.x
-      const x = Math.max(-widest, Math.min(widest, shifted))
-      let y = blockY(mirror * p.kickoffY + ball.y + push, defends)
+      let x = mirror * p.kickoffX + BLOCK_SIDEWAYS * ball.x
+      let y = mirror * p.kickoffY + ball.y + push
+      // With the ball, look for a passing angle around the place (#104), every 0.25 s.
+      if (push === 0) {
+        if (p.spot !== -1) p.spot = -1
+      } else if ((state.tick + i) % LANE_EVERY_TICKS === 0) {
+        let spot = i === support || i === support2 ? supportSpot(state, i, widest, defends) : -1
+        if (spot === -1) spot = openSpot(state, i, x, y, widest, defends)
+        if (p.spot !== spot) p.spot = spot
+      }
+      if (p.spot >= 8) {
+        const r = p.spot < 16 ? SUPPORT_NEAR_M : SUPPORT_FAR_M
+        x = ball.x + r * cosOf((p.spot % 8) * 128)
+        y = ball.y + r * sinOf((p.spot % 8) * 128)
+      } else if (p.spot !== -1) {
+        x += LANE_STEP_M * cosOf(p.spot * 128)
+        y += LANE_STEP_M * sinOf(p.spot * 128)
+      }
+      x = Math.max(-widest, Math.min(widest, x))
+      y = blockY(y, defends)
       // Defenders never cross halfway.
       if (p.position === 'DF' && y * defends < 0) y = 0
       if (distanceTo(state, i, x, y) < IN_POSITION_M) stand(state, i, out)
       else runTo(state, i, x, y, out)
     }
   }
+}
+
+/**
+ * Where player `i`, supporting the ball (#107), offers a pass: of the 16 spots `SUPPORT_NEAR_M`
+ * and `SUPPORT_FAR_M` from the ball, 8 ways (8–15 near, 16–23 far), the nearest to them whose
+ * lane from the ball has no opponent within `LANE_CLEAR_M` and no other team-mate within
+ * `SUPPORT_APART_M`; −1 when none is. Spots get the same clamps as a place in the block.
+ */
+function supportSpot(state: MatchState, i: number, widest: number, defends: number): number {
+  const { ball, players } = state
+  const me = players[i]!
+  const defender = me.position === 'DF'
+  const deepest = defends * (PITCH_HALF_LENGTH_M - DEEPEST_FROM_GOAL_LINE_M)
+  const furthest = -defends * (PITCH_HALF_LENGTH_M - 2)
+  const lowY = defends > 0 ? furthest : deepest
+  const highY = defends > 0 ? deepest : furthest
+  let best = -1
+  let bestD2 = Infinity
+  for (let k = 8; k < 24; k++) {
+    const r = k < 16 ? SUPPORT_NEAR_M : SUPPORT_FAR_M
+    let x = ball.x + r * cosOf((k % 8) * 128)
+    let y = ball.y + r * sinOf((k % 8) * 128)
+    x = x < -widest ? -widest : x > widest ? widest : x
+    y = y < lowY ? lowY : y > highY ? highY : y
+    if (defender && y * defends < 0) y = 0
+    const fromMeX = x - me.x
+    const fromMeY = y - me.y
+    const d2 = fromMeX * fromMeX + fromMeY * fromMeY
+    if (d2 >= bestD2) continue
+    const dx = x - ball.x
+    const dy = y - ball.y
+    const length2 = dx * dx + dy * dy
+    let open = true
+    for (let o = 0; o < players.length && open; o++) {
+      const q = players[o]!
+      if (o === i || q.outOfPlay) continue
+      if (q.side === me.side) {
+        const ax = q.x - x
+        const ay = q.y - y
+        if (ax * ax + ay * ay < SUPPORT_APART_M * SUPPORT_APART_M) open = false
+        continue
+      }
+      let t = length2 > 0 ? ((q.x - ball.x) * dx + (q.y - ball.y) * dy) / length2 : 0
+      t = t < 0 ? 0 : t > 1 ? 1 : t
+      const ox = ball.x + t * dx - q.x
+      const oy = ball.y + t * dy - q.y
+      if (ox * ox + oy * oy < LANE_CLEAR_M * LANE_CLEAR_M) open = false
+    }
+    if (open) {
+      best = k
+      bestD2 = d2
+    }
+  }
+  return best
+}
+
+/**
+ * Where player `i`, off the ball, finds a passing angle (#104): their place (−1) if its lane from
+ * the ball is clear, else the first of the 8 spots around it whose lane is, else the one whose
+ * lane is clearest. A lane is clear with no opponent within `LANE_CLEAR_M` of it. Spots are
+ * weighed after the same clamps as the place.
+ *
+ * Each player weighs up to 9 lanes against every opponent, so it runs every
+ * `LANE_EVERY_TICKS` rather than every tick: the floats V8 boxes here stay within the heap
+ * test's caps (P11, ADR-0015).
+ */
+function openSpot(
+  state: MatchState,
+  i: number,
+  placeX: number,
+  placeY: number,
+  widest: number,
+  defends: number,
+): number {
+  const { ball, players } = state
+  const me = players[i]!
+  const defender = me.position === 'DF'
+  const deepest = defends * (PITCH_HALF_LENGTH_M - DEEPEST_FROM_GOAL_LINE_M)
+  const furthest = -defends * (PITCH_HALF_LENGTH_M - 2)
+  const lowY = defends > 0 ? furthest : deepest
+  const highY = defends > 0 ? deepest : furthest
+  let best = -1
+  let bestClear = -1
+  for (let k = -1; k < 8 && bestClear < LANE_CLEAR_M; k++) {
+    let x = k === -1 ? placeX : placeX + LANE_STEP_M * cosOf(k * 128)
+    let y = k === -1 ? placeY : placeY + LANE_STEP_M * sinOf(k * 128)
+    x = x < -widest ? -widest : x > widest ? widest : x
+    y = y < lowY ? lowY : y > highY ? highY : y
+    if (defender && y * defends < 0) y = 0
+    const dx = x - ball.x
+    const dy = y - ball.y
+    const length2 = dx * dx + dy * dy
+    let clear = LANE_CLEAR_M
+    for (let o = 0; o < players.length; o++) {
+      const q = players[o]!
+      if (q.side === me.side || q.outOfPlay) continue
+      let t = length2 > 0 ? ((q.x - ball.x) * dx + (q.y - ball.y) * dy) / length2 : 0
+      t = t < 0 ? 0 : t > 1 ? 1 : t
+      const ox = ball.x + t * dx - q.x
+      const oy = ball.y + t * dy - q.y
+      const d = Math.sqrt(ox * ox + oy * oy)
+      if (d < clear) clear = d
+    }
+    if (clear > bestClear) {
+      best = k
+      bestClear = clear
+    }
+  }
+  return best
 }
 
 /**
