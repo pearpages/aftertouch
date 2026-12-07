@@ -19,6 +19,8 @@ export type EngineEvent =
       /** The slot of the last player to touch the ball, or −1 if nobody had. */
       readonly scorer: number
       readonly ownGoal: boolean
+      /** Straight from a penalty kick. */
+      readonly penalty: boolean
     })
   | (At & {
       readonly type: 'shot'
@@ -39,6 +41,18 @@ export type EngineEvent =
       readonly side: Side
       readonly by: number
       readonly on: number
+    })
+  | (At & { readonly type: 'yellowCard'; readonly side: Side; readonly player: number })
+  | (At & {
+      readonly type: 'redCard'
+      readonly side: Side
+      readonly player: number
+      readonly secondYellow: boolean
+    })
+  | (At & {
+      readonly type: 'penalty'
+      /** The side that takes it. */
+      readonly side: Side
     })
   | (At & {
       readonly type: 'corner'

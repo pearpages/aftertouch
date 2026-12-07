@@ -2,14 +2,20 @@ import { cosOf, sinOf, toAngle } from '../../math/angle.ts'
 import { matchMinute } from '../../model/clock.ts'
 import { defendedEnd } from '../../model/ends.ts'
 import { emit } from '../../model/events.ts'
+import { nextFloat } from '../../math/rng.ts'
 import {
   GOAL_DEPTH_M,
   GOAL_HALF_WIDTH_M,
   GOAL_HEIGHT_M,
   PITCH_HALF_LENGTH_M,
 } from '../../model/pitch.ts'
-import type { Ball, MatchState } from '../../model/state.ts'
+import type { Ball, MatchState, PlayerBody } from '../../model/state.ts'
 import {
+  DIVE_GUESS,
+  DIVE_HEIGHT_M,
+  DIVE_SPEED_M_PER_TICK,
+  DIVE_TICKS,
+  PARRY_KEEP,
   AFTERTOUCH_CURL_M_PER_TICK2,
   AFTERTOUCH_LIFT_M_PER_TICK2,
   AFTERTOUCH_TICKS,
@@ -45,7 +51,8 @@ import type { AftertouchStrategy } from './aftertouch.ts'
  * player (a dribble push, or a trap when they stand). A kick toward goal emits a `shot` event.
  * While the ball is dead, or the clock is stopped, it still moves (it settles in the net) but
  * nobody can play it; while a restart waits, only its taker can (a throw-in is a softer,
- * lofted throw, never steered). Allocates nothing but that rare event (P11).
+ * lofted throw, never steered). A penalty kick makes the keeper dive; a diving keeper parries
+ * the ball. Allocates nothing but that rare event (P11).
  */
 export function advanceBall(state: MatchState, aftertouch: AftertouchStrategy): void {
   const { ball } = state
@@ -54,9 +61,11 @@ export function advanceBall(state: MatchState, aftertouch: AftertouchStrategy): 
   for (let i = 0; i < state.players.length; i++) state.players[i]!.kickPower = -1
   steer(state, aftertouch)
   fly(ball)
+  const diver = diving(state)
   for (let s = 0; s < SUBSTEPS; s++) {
     ball.x += ball.vx / SUBSTEPS
     ball.y += ball.vy / SUBSTEPS
+    if (diver !== -1) parry(ball, state.players[diver]!, diver)
     for (let end = -1; end <= 1; end += 2) {
       bounceOffPost(ball, -GOAL_HALF_WIDTH_M, end * PITCH_HALF_LENGTH_M)
       bounceOffPost(ball, GOAL_HALF_WIDTH_M, end * PITCH_HALF_LENGTH_M)
@@ -103,6 +112,7 @@ function kick(state: MatchState): void {
     ball.aftertouch.angle = p.facing
     ball.aftertouch.ticksLeft = AFTERTOUCH_TICKS
     judgeShot(state, i)
+    if (state.restart.waiting && state.restart.kind === 'penalty') dive(state, p)
     return
   }
 }
@@ -166,6 +176,48 @@ function fly(ball: Ball): void {
     ball.vx = 0
     ball.vy = 0
   }
+}
+
+/**
+ * A penalty is taken: the keeper facing it guesses a side as the ball is struck, with the
+ * match's seeded PRNG, and dives that way (or stays up in the middle), parrying what comes
+ * within their dive reach (`keeping`).
+ */
+function dive(state: MatchState, taker: PlayerBody): void {
+  let keeper: PlayerBody | undefined
+  for (let i = 0; i < state.players.length; i++) {
+    const p = state.players[i]!
+    if (p.side !== taker.side && p.position === 'GK' && !p.sentOff) keeper = p
+  }
+  if (keeper === undefined) return
+  const roll = nextFloat(state.rng)
+  const guess = roll < DIVE_GUESS.left ? -1 : roll < DIVE_GUESS.left + DIVE_GUESS.right ? 1 : 0
+  keeper.vx = guess * DIVE_SPEED_M_PER_TICK
+  keeper.vy = 0
+  keeper.diveTicks = DIVE_TICKS
+}
+
+/** The slot of a keeper in the middle of a dive, or −1. */
+function diving(state: MatchState): number {
+  for (let i = 0; i < state.players.length; i++) {
+    if (state.players[i]!.diveTicks > 0) return i
+  }
+  return -1
+}
+
+/** A ball coming at a diving keeper, low enough and within their reach, is parried back. */
+function parry(ball: Ball, keeper: PlayerBody, slot: number): void {
+  if (ball.lastTouch === slot || ball.z >= DIVE_HEIGHT_M) return
+  const dx = keeper.x - ball.x
+  const dy = keeper.y - ball.y
+  const reach = keeper.params.diveReachM
+  if (dx * dx + dy * dy > reach * reach || ball.vx * dx + ball.vy * dy <= 0) return
+  ball.vx = -ball.vx * PARRY_KEEP
+  ball.vy = -ball.vy * PARRY_KEEP
+  ball.vz = 0
+  ball.lastTouch = slot
+  ball.untouchableTicks = KICK_CLEAR_TICKS
+  ball.aftertouch.ticksLeft = 0
 }
 
 const HIT_M = WOODWORK_RADIUS_M + BALL_RADIUS_M
@@ -242,6 +294,7 @@ function touch(state: MatchState): void {
   let best = TOUCH_REACH_M * TOUCH_REACH_M
   for (let i = 0; i < state.players.length; i++) {
     const p = state.players[i]!
+    if (p.sentOff) continue
     const dx = ball.x - p.x
     const dy = ball.y - p.y
     const d2 = dx * dx + dy * dy

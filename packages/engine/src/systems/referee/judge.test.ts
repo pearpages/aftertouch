@@ -2,12 +2,19 @@ import { describe, expect, it } from 'vitest'
 import { aSheet } from '@aftertouch/contract/testing'
 import { matchInPlay as createMatch } from '../../testing.ts'
 import { GOAL_HALF_WIDTH_M, PITCH_HALF_LENGTH_M, PITCH_HALF_WIDTH_M } from '../../model/pitch.ts'
-import { AFTER_FOUL_TICKS, AFTER_GOAL_TICKS, AFTER_OUT_TICKS } from '../../model/tuning/referee.ts'
+import {
+  AFTER_FOUL_TICKS,
+  AFTER_GOAL_TICKS,
+  AFTER_OUT_TICKS,
+  AFTER_PENALTY_TICKS,
+} from '../../model/tuning/referee.ts'
+import { nextFloat } from '../../math/rng.ts'
+import type { MatchState } from '../../model/state.ts'
 import { KICK_REACH_M } from '../../model/tuning/physics.ts'
 import { KICKOFF_PARTNER_X_M } from '../../model/kickoff.ts'
 import { cosOf } from '../../math/angle.ts'
 import { judge } from './judge.ts'
-import { LAWS } from './laws.ts'
+import { bookingFor, LAWS, type Booking } from './laws.ts'
 
 /** A match with the ball at (x, y, z), last touched by `slot` (home 0–10, away 11–21). */
 const ballAt = (x: number, y: number, z = 0, slot = 9) => {
@@ -36,6 +43,7 @@ describe('goals', () => {
         side: 'home',
         scorer: 9,
         ownGoal: false,
+        penalty: false,
       },
     ])
   })
@@ -135,9 +143,14 @@ describe('the ball out of play (first half: home defends −y)', () => {
     judge(state)
     expect(distance(intruder, state.ball)).toBeCloseTo(LAWS.corner.keepAwayM, 9)
     expect(state.restart.waitedTicks).toBe(1)
-    state.ball.lastTouch = state.restart.taker
+    const taker = state.restart.taker
+    state.ball.lastTouch = taker
     judge(state)
-    expect(state.restart).toMatchObject({ waiting: false, taker: -1 })
+    // Play is on; the taker is still known until someone else touches the ball.
+    expect(state.restart).toMatchObject({ waiting: false, taker })
+    state.ball.lastTouch = 3
+    judge(state)
+    expect(state.restart.taker).toBe(-1)
   })
 })
 
@@ -219,5 +232,149 @@ describe('fouls (first half: home defends −y)', () => {
     const state = fouled(14, 5, PITCH_HALF_WIDTH_M + 1, 0)
     judge(state)
     expect(state.restart.x).toBe(PITCH_HALF_WIDTH_M - 1)
+  })
+})
+
+/** Advances the match's PRNG until its next roll books a foul of `kind` as `booking`. */
+const nextRollBooks = (state: MatchState, kind: MatchState['foul']['kind'], booking: Booking) => {
+  for (let n = 0; n < 1000; n++) {
+    if (bookingFor(kind, nextFloat({ ...state.rng })) === booking) return
+    nextFloat(state.rng)
+  }
+  throw new Error(`no roll books ${kind} as ${booking}`)
+}
+
+/** A foul by `by` on `on` at (x, y), every player well away from both penalty areas. */
+const foulAt = (by: number, on: number, x: number, y: number, kind: MatchState['foul']['kind']) => {
+  const state = ballAt(x, y, 0, on)
+  state.players.forEach((p, i) => Object.assign(p, { x: -30 + (i % 11) * 6, y: i < 11 ? -20 : 20 }))
+  Object.assign(state.foul, { by, on, x, y, kind })
+  return state
+}
+
+describe('cards (#17)', () => {
+  it('books a yellow, and a second yellow is a red that sends the player off', () => {
+    const state = foulAt(3, 18, 0, 0, 'slide')
+    nextRollBooks(state, 'slide', 'yellow')
+    judge(state)
+    expect(state.events.at(-1)).toMatchObject({ type: 'yellowCard', side: 'home', player: 3 })
+    expect(state.players[3]!.sentOff).toBe(false)
+    Object.assign(state.foul, { by: 3, on: 18, x: 0, y: 0, kind: 'slide' })
+    state.restart.inTicks = 0
+    nextRollBooks(state, 'slide', 'yellow')
+    judge(state)
+    const cards = state.events.filter((e) => e.type === 'yellowCard' || e.type === 'redCard')
+    expect(cards).toMatchObject([
+      { type: 'yellowCard', player: 3 },
+      { type: 'yellowCard', player: 3 },
+      { type: 'redCard', side: 'home', player: 3, secondYellow: true },
+    ])
+    const p = state.players[3]!
+    expect(p.sentOff).toBe(true)
+    expect(Math.abs(p.x)).toBeGreaterThan(PITCH_HALF_WIDTH_M)
+  })
+
+  it('sends a player off with a straight red, and leaves an unbooked foul at a free kick', () => {
+    const red = foulAt(14, 5, 0, 0, 'slideFromBehind')
+    nextRollBooks(red, 'slideFromBehind', 'red')
+    judge(red)
+    expect(red.events.at(-1)).toMatchObject({ type: 'redCard', player: 14, secondYellow: false })
+    expect(red.players[14]!.sentOff).toBe(true)
+    const none = foulAt(14, 5, 0, 0, 'standing')
+    nextRollBooks(none, 'standing', 'none')
+    judge(none)
+    expect(none.events).toEqual([])
+    expect(none.restart.kind).toBe('freeKick')
+  })
+
+  it('leaves a sent-off player out of the next kickoff: the team plays a man down', () => {
+    const state = foulAt(14, 5, 0, 0, 'slideFromBehind')
+    nextRollBooks(state, 'slideFromBehind', 'red')
+    judge(state)
+    const parked = { x: state.players[14]!.x, y: state.players[14]!.y }
+    Object.assign(state.ball, { x: 0, y: PAST, z: 0, lastTouch: 9 }) // home scores: away kicks off
+    state.restart.inTicks = 0
+    judge(state)
+    judgeFor(state, AFTER_GOAL_TICKS)
+    expect(state.restart.kind).toBe('kickoff')
+    expect(state.restart.taker).not.toBe(14)
+    expect({ x: state.players[14]!.x, y: state.players[14]!.y }).toEqual(parked)
+  })
+})
+
+describe('penalties (#17; first half: home defends −y)', () => {
+  const SPOT_Y = -(PITCH_HALF_LENGTH_M - 11)
+
+  it('gives a penalty for a foul in the fouling side’s penalty area, and a free kick outside it', () => {
+    const inside = foulAt(3, 18, 15, -40, 'standing') // 12.5 m out, 15 m across: inside
+    nextRollBooks(inside, 'standing', 'none')
+    judge(inside)
+    expect(inside.events.at(-1)).toMatchObject({ type: 'penalty', side: 'away' })
+    expect(inside.restart).toMatchObject({
+      kind: 'penalty',
+      side: 'away',
+      inTicks: AFTER_PENALTY_TICKS,
+      x: 0,
+      y: SPOT_Y,
+    })
+    const outside = foulAt(3, 18, 0, -35.5, 'standing') // 17 m out: outside
+    nextRollBooks(outside, 'standing', 'none')
+    judge(outside)
+    expect(outside.restart.kind).toBe('freeKick')
+    // The away side's own area is not the place for home's penalty.
+    const theirArea = foulAt(14, 5, 0, 45, 'standing')
+    nextRollBooks(theirArea, 'standing', 'none')
+    judge(theirArea)
+    expect(theirArea.restart).toMatchObject({ kind: 'penalty', side: 'home', y: -SPOT_Y })
+  })
+
+  it('sets the ball on the spot, the keeper on the line, and everyone else out of the area and arc', () => {
+    const state = foulAt(3, 18, 0, -45, 'standing')
+    nextRollBooks(state, 'standing', 'none')
+    state.players[7]!.y = -50 // a home player deep in the area
+    judge(state)
+    judgeFor(state, AFTER_PENALTY_TICKS)
+    expect([state.ball.x, state.ball.y]).toEqual([0, SPOT_Y])
+    const { taker } = state.restart
+    expect(state.players[taker]!.side).toBe('away')
+    const keeper = state.players[0]!
+    expect(keeper.position).toBe('GK')
+    expect(keeper.x).toBe(0)
+    expect(keeper.y).toBeCloseTo(-PITCH_HALF_LENGTH_M + 0.2, 9)
+    state.players.forEach((p, i) => {
+      if (i === taker || i === 0) return
+      const inArea = Math.abs(p.x) <= 20.16 && p.y < -PITCH_HALF_LENGTH_M + 16.5
+      expect(inArea).toBe(false)
+      expect(distance(p, state.ball)).toBeGreaterThanOrEqual(9.15 - 1e-9)
+    })
+    // The taker faces the middle of the goal.
+    expect(state.players[taker]!.facing).toBe(768)
+  })
+
+  it('marks a goal straight from the penalty kick, and not one after someone else touched it', () => {
+    const state = foulAt(3, 18, 0, -45, 'standing')
+    nextRollBooks(state, 'standing', 'none')
+    judge(state)
+    judgeFor(state, AFTER_PENALTY_TICKS)
+    const { taker } = state.restart
+    state.ball.lastTouch = taker
+    judge(state) // taken
+    Object.assign(state.ball, { x: 1, y: -PAST, z: 0.5 })
+    judge(state)
+    expect(state.events.at(-1)).toMatchObject({ type: 'goal', side: 'away', penalty: true })
+
+    const saved = foulAt(3, 18, 0, -45, 'standing')
+    nextRollBooks(saved, 'standing', 'none')
+    judge(saved)
+    judgeFor(saved, AFTER_PENALTY_TICKS)
+    const kicker = saved.restart.taker
+    saved.ball.lastTouch = kicker
+    judge(saved)
+    saved.ball.lastTouch = 0 // the keeper parries
+    judge(saved)
+    saved.ball.lastTouch = kicker // and the taker scores the rebound
+    Object.assign(saved.ball, { x: 1, y: -PAST, z: 0.5 })
+    judge(saved)
+    expect(saved.events.at(-1)).toMatchObject({ type: 'goal', side: 'away', penalty: false })
   })
 })

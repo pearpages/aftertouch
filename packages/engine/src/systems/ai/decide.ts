@@ -1,5 +1,6 @@
 import type { Side } from '@aftertouch/contract'
 import { angleOf, type BinaryAngle } from '../../math/angle.ts'
+import { nextFloat } from '../../math/rng.ts'
 import { pushCommand, type Command, type CommandBuffer } from '../../model/command.ts'
 import { defendedEnd } from '../../model/ends.ts'
 import { distanceTo, nearestTo } from '../../model/nearest.ts'
@@ -7,6 +8,8 @@ import { GOAL_HALF_WIDTH_M, PITCH_HALF_LENGTH_M, PITCH_HALF_WIDTH_M } from '../.
 import type { MatchState } from '../../model/state.ts'
 import {
   AI_DIRECTION_STEP,
+  AI_PENALTY_AIM_TICKS,
+  AI_PENALTY_INSIDE_POST_M,
   AI_RESTART_DELAY_TICKS,
   AI_RESTART_POWER,
   AT_FEET_M,
@@ -23,7 +26,7 @@ import {
   SHOT_POWER,
   TACKLE_FROM_M,
 } from '../../model/tuning/ai.ts'
-import { KICK_HEIGHT_M } from '../../model/tuning/physics.ts'
+import { KICK_HEIGHT_M, STAND_TACKLE_BELOW_M_PER_TICK } from '../../model/tuning/physics.ts'
 
 /**
  * AI v0: appends to `out` the commands for every player the human does not control, the same
@@ -33,11 +36,13 @@ import { KICK_HEIGHT_M } from '../../model/tuning/physics.ts'
  * before the next call.
  *
  * - The outfield player nearest the ball goes for it, and tackles an opponent who has it
- *   within 2 m; with the ball at their feet they dribble at goal and shoot from 25 m. On
+ *   within 2 m (once booked, only standing); with the ball at their feet they dribble at goal and shoot from 25 m. On
  *   the human's side the human is that player.
  * - The others hold their kickoff spot, with the block shifted up and down with the ball.
  * - While the ball is dead (a restart pending, half-time) everyone stands. An AI taker
- *   takes the restart after 0.75 s, the way the referee set them facing.
+ *   takes the restart after 0.75 s, the way the referee set them facing; at a penalty they
+ *   first turn to just inside a post, picked on the seeded PRNG.
+ * - Sent-off players get nothing.
  * - The keeper stays just off the line, follows the ball across, runs to block a shot coming
  *   at goal, and clears the ball long when it reaches them.
  *
@@ -53,6 +58,8 @@ export function decide(state: MatchState, out: CommandBuffer): void {
   const deadBall = state.clock.phase !== 'play' || restart.inTicks > 0 || restart.waiting
   const taker = restart.waiting ? restart.taker : -1
   if (taker !== -1 && taker !== state.control.player) {
+    if (restart.kind === 'penalty' && restart.waitedTicks === AI_PENALTY_AIM_TICKS)
+      aimPenalty(state, taker, out)
     if (restart.waitedTicks >= AI_RESTART_DELAY_TICKS)
       kick(taker, AI_RESTART_POWER[restart.kind], out)
   }
@@ -69,7 +76,7 @@ function decideSide(state: MatchState, side: Side, deadBall: boolean, out: Comma
   const mirror = state.clock.half === 1 ? 1 : -1
   for (let i = 0; i < state.players.length; i++) {
     const p = state.players[i]!
-    if (p.side !== side || i === human) continue
+    if (p.side !== side || p.sentOff || i === human) continue
     if (deadBall) {
       stand(state, i, out)
       continue
@@ -93,6 +100,15 @@ function decideSide(state: MatchState, side: Side, deadBall: boolean, out: Comma
       else runTo(state, i, x, y, out)
     }
   }
+}
+
+/** The taker turns to just inside a post, the side picked on the match's seeded PRNG. */
+function aimPenalty(state: MatchState, taker: number, out: CommandBuffer): void {
+  const p = state.players[taker]!
+  const goalY = -defendedEnd(p.side, state.clock.half) * PITCH_HALF_LENGTH_M
+  const post = nextFloat(state.rng) < 0.5 ? -1 : 1
+  const x = post * (GOAL_HALF_WIDTH_M - AI_PENALTY_INSIDE_POST_M)
+  pushCommand(out, move(taker, angleOf(x - p.x, goalY - p.y)))
 }
 
 function keeper(
@@ -140,13 +156,19 @@ function move(i: number, direction: BinaryAngle | null): Command {
   return command
 }
 
-/** An opponent has the ball close to them, and the ball is within a slide of player `i`. */
+/**
+ * An opponent has the ball close to them, and the ball is within a slide of player `i`. A
+ * booked player no longer slides: they tackle only standing, when they have slowed.
+ */
 function shouldTackle(state: MatchState, i: number): boolean {
   const p = state.players[i]!
   if (p.tackleTicks > 0 || p.downTicks > 0) return false
   const { ball } = state
   const carrier = state.players[ball.lastTouch]
   if (carrier === undefined || carrier.side === p.side) return false
+  // Booked: no more slides, only a standing tackle (the mildest foul) or none.
+  const slow = STAND_TACKLE_BELOW_M_PER_TICK
+  if (p.yellowCards > 0 && p.vx * p.vx + p.vy * p.vy >= slow * slow) return false
   return (
     distanceTo(state, i, ball.x, ball.y) < TACKLE_FROM_M &&
     distanceTo(state, ball.lastTouch, ball.x, ball.y) < CARRIER_WITHIN_M

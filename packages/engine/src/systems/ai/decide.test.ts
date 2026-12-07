@@ -2,9 +2,15 @@ import { describe, expect, it } from 'vitest'
 import { aSheet } from '@aftertouch/contract/testing'
 import { commandBuffer, type Command } from '../../model/command.ts'
 import { matchInPlay as createMatch } from '../../testing.ts'
-import { PITCH_HALF_LENGTH_M } from '../../model/pitch.ts'
+import { GOAL_HALF_WIDTH_M, PITCH_HALF_LENGTH_M } from '../../model/pitch.ts'
+import { angleOf } from '../../math/angle.ts'
 import type { MatchState } from '../../model/state.ts'
-import { AI_RESTART_DELAY_TICKS, AI_RESTART_POWER } from '../../model/tuning/ai.ts'
+import {
+  AI_PENALTY_AIM_TICKS,
+  AI_PENALTY_INSIDE_POST_M,
+  AI_RESTART_DELAY_TICKS,
+  AI_RESTART_POWER,
+} from '../../model/tuning/ai.ts'
 import { decide } from './decide.ts'
 
 /** A match the AI plays on both sides, everyone on their kickoff spot (the pair at the centre too), the ball in play. */
@@ -104,5 +110,34 @@ describe('AI v0', () => {
     expect(forSlot(state, 9)).toContainEqual({ type: 'tackle', player: 9 })
     state.players[9]!.downTicks = 10
     expect(forSlot(state, 9).map((c) => c.type)).not.toContain('tackle')
+    // Booked, they no longer slide in; slowed down, they still tackle standing.
+    Object.assign(state.players[9]!, { downTicks: 0, yellowCards: 1, vx: 0.12, vy: 0 })
+    expect(forSlot(state, 9).map((c) => c.type)).not.toContain('tackle')
+    Object.assign(state.players[9]!, { vx: 0 })
+    expect(forSlot(state, 9)).toContainEqual({ type: 'tackle', player: 9 })
+  })
+
+  it('aims a penalty just inside a post before taking it (#17)', () => {
+    const state = createMatch(aSheet({ humanSide: 'none' }))
+    const goalY = PITCH_HALF_LENGTH_M // home attacks +y
+    Object.assign(state.restart, { waiting: true, taker: 9, kind: 'penalty', waitedTicks: 0 })
+    Object.assign(state.players[9]!, { x: 0, y: goalY - 11.6 })
+    state.restart.waitedTicks = AI_PENALTY_AIM_TICKS
+    const aim = decisions(state).find((c) => c.type === 'move' && c.player === 9)
+    const inside = GOAL_HALF_WIDTH_M - AI_PENALTY_INSIDE_POST_M
+    expect([angleOf(-inside, 11.6), angleOf(inside, 11.6)]).toContain(
+      aim?.type === 'move' ? aim.direction : undefined,
+    )
+    state.restart.waitedTicks = AI_RESTART_DELAY_TICKS
+    expect(decisions(state).filter((c) => c.type === 'kick')).toEqual([
+      { type: 'kick', player: 9, power: AI_RESTART_POWER.penalty },
+    ])
+  })
+
+  it('decides nothing for a sent-off player', () => {
+    const state = aiMatch()
+    Object.assign(state.ball, { x: 20, y: 0 })
+    Object.assign(state.players[9]!, { x: 10, y: 0, sentOff: true })
+    expect(forSlot(state, 9)).toEqual([])
   })
 })

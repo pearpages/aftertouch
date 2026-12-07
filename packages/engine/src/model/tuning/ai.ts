@@ -37,7 +37,11 @@ export const AI_RESTART_POWER: Readonly<Record<RestartKind, number>> = {
   corner: 0.6,
   goalKick: 0.9,
   freeKick: 0.7,
+  penalty: 0.8,
 }
+/** An AI penalty taker picks a side (seeded) a third of a second in, and aims this far inside the post. */
+export const AI_PENALTY_AIM_TICKS = 20
+export const AI_PENALTY_INSIDE_POST_M = 0.9
 
 /** The chaser tackles an opponent with the ball when the ball is this near (a slide covers about 2 m). */
 export const TACKLE_FROM_M = 2

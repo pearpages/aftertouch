@@ -14,3 +14,11 @@ export const GOAL_KICK_X_M = 5
 export const AFTER_FOUL_TICKS = 45
 /** A free kick this near the goal it attacks is aimed at goal; further out, up the pitch. */
 export const FREE_KICK_SHOOTS_WITHIN_M = 30
+/** Ticks before the ball is set down on the penalty spot (1.5 s). */
+export const AFTER_PENALTY_TICKS = 90
+/** At a penalty, the keeper stands this far off the middle of the goal line. */
+export const PENALTY_KEEPER_OFF_LINE_M = 0.2
+/** At a penalty, everyone else waits this far outside the penalty area. */
+export const PENALTY_WAIT_OUTSIDE_M = 1
+/** A sent-off player is parked this far beyond the touchline, out of every system's way. */
+export const SENT_OFF_BEYOND_M = 12

@@ -3,7 +3,9 @@ import { aSheet } from '@aftertouch/contract/testing'
 import { matchInPlay as createMatch } from '../../testing.ts'
 import type { MatchState, PlayerBody } from '../../model/state.ts'
 import { GOAL_DEPTH_M, GOAL_HALF_WIDTH_M, PITCH_HALF_LENGTH_M } from '../../model/pitch.ts'
-import { AFTERTOUCH_TICKS } from '../../model/tuning/physics.ts'
+import { AFTERTOUCH_TICKS, DIVE_GUESS, DIVE_TICKS } from '../../model/tuning/physics.ts'
+import { angleOf } from '../../math/angle.ts'
+import { nextFloat } from '../../math/rng.ts'
 import { heldDirection, type AftertouchStrategy } from './aftertouch.ts'
 import { advanceBall } from './ball.ts'
 import { advancePlayers } from './players.ts'
@@ -292,5 +294,61 @@ describe('a restart waiting for its taker', () => {
     expect(thrown.vx).toBeLessThan(kicked.vx)
     expect(thrown.vz).toBeGreaterThan(0)
     expect(thrown.aftertouch.ticksLeft).toBe(0)
+  })
+})
+
+describe('a penalty kick (#17)', () => {
+  const SPOT_Y = -(PITCH_HALF_LENGTH_M - 11)
+  /** Away's slot 14 takes a penalty at home's goal (−y), aimed at x on the line; slot 0 keeps. */
+  const penalty = (aimX: number, guess: 'left' | 'right' | 'stay') => {
+    const state = emptyPitch()
+    Object.assign(state.restart, { waiting: true, taker: 14, kind: 'penalty', x: 0, y: SPOT_Y })
+    Object.assign(state.ball, { x: 0, y: SPOT_Y, z: 0, vx: 0, vy: 0, vz: 0, lastTouch: -1 })
+    const facing = angleOf(aimX, -PITCH_HALF_LENGTH_M - SPOT_Y)
+    Object.assign(state.players[14]!, {
+      x: 0,
+      y: SPOT_Y + 0.6,
+      vx: 0,
+      vy: 0,
+      facing,
+      kickPower: 0.8,
+    })
+    Object.assign(state.players[0]!, { x: 0, y: -PITCH_HALF_LENGTH_M + 0.2, vx: 0, vy: 0 })
+    // The next roll is the keeper's guess.
+    const wanted = (roll: number) =>
+      guess === 'left'
+        ? roll < DIVE_GUESS.left
+        : guess === 'right'
+          ? roll >= DIVE_GUESS.left && roll < DIVE_GUESS.left + DIVE_GUESS.right
+          : roll >= DIVE_GUESS.left + DIVE_GUESS.right
+    while (!wanted(nextFloat({ ...state.rng }))) nextFloat(state.rng)
+    advanceBall(state, heldDirection)
+    state.restart.waiting = false
+    return state
+  }
+
+  it('makes the keeper dive as the kick is taken, then lie down', () => {
+    const state = penalty(0, 'right')
+    const keeper = state.players[0]!
+    expect(keeper.diveTicks).toBe(DIVE_TICKS)
+    expect(keeper.vx).toBeGreaterThan(0)
+    run(state, DIVE_TICKS)
+    expect(keeper.diveTicks).toBe(0)
+    expect(keeper.downTicks).toBeGreaterThan(0)
+    expect(keeper.x).toBeGreaterThan(1.5)
+  })
+
+  it('parries a kick that comes within the keeper’s dive reach', () => {
+    const state = penalty(0, 'stay')
+    run(state, 40)
+    expect(state.ball.lastTouch).toBe(0)
+    expect(state.ball.y).toBeGreaterThan(-PITCH_HALF_LENGTH_M)
+  })
+
+  it('lets a kick into the other corner past a keeper who guessed wrong', () => {
+    const state = penalty(GOAL_HALF_WIDTH_M - 0.9, 'left')
+    run(state, 40)
+    expect(state.ball.lastTouch).toBe(14)
+    expect(state.ball.y).toBeLessThan(-PITCH_HALF_LENGTH_M)
   })
 })

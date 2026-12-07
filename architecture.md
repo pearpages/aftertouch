@@ -1,9 +1,8 @@
 # Architecture
 
-How Aftertouch is built. It explains *how* things work. The rules that follow from it are in
-[principles.md](principles.md), the reasons for each choice in
-[decisions.md](decisions.md), the security surface in [security.md](security.md), and open
-work in [GitHub Issues](https://github.com/pearpages/aftertouch/issues). When code and this file
+How Aftertouch is built. Rules are in [principles.md](principles.md), reasons in
+[decisions.md](decisions.md), the security surface in [security.md](security.md), open work in
+[GitHub Issues](https://github.com/pearpages/aftertouch/issues). When code and this file
 disagree, the code is right and this file is a bug.
 
 **Status:** a match plays end to end; whatever is marked *to come* or *later* is still design.
@@ -18,18 +17,15 @@ static files. It ships two ways:
 - a **package** that Futbol Manager imports: a pure engine plus a mountable player that takes
   a match sheet and resolves to a match report.
 
-No backend. The toolchain mirrors Futbol Manager's: mise pins Node and pnpm, a pnpm workspace,
-Vitest.
+No backend. The toolchain mirrors Futbol Manager's: mise, a pnpm workspace, Vitest.
 
 ## Modules
 
 The core idea: **the engine is a pure function, `step(state, commands)`, that advances one
-tick.** Everything around it (the human, the AI, the screen, the sound, the report) either
-sends it commands or reads its state.
+tick.** Everything around it either sends it commands or reads its state.
 
-Workspace packages. Imports flow only `demo → client → engine → contract`; Futbol
-Manager imports `client` and `contract`. An ESLint `no-restricted-imports` rule enforces the
-direction.
+Imports flow only `demo → client → engine → contract` (ESLint enforces it); Futbol Manager
+imports `client` and `contract`.
 
 | Package | Owns | Constraint |
 |---|---|---|
@@ -59,7 +55,7 @@ Folders in `packages/engine/src/`: `math/`, `model/`, `systems/<system>/`, `pipe
 | 4 | facade | The engine's public API | `createMatch(sheet)`, `step(state, commands)`, `hashState(state)`, `buildReport(state)`, `matchMinute(state)`; later `simulateMatch(sheet)` |
 | 3 | pipeline | The order of systems in one tick: commands → control → AI → fatigue (to come) → physics → referee → clock | One function, no logic; picks the aftertouch strategy and the AI |
 | 2 | physics | Integration, contacts, possession, ball height, aftertouch and tackles. Each player's params live on their body | `advancePlayers`, `advanceTackles`, `advanceBall` |
-| 2 | referee | The laws as tables (`laws.ts`): which restart, who takes it, how far opponents stay. To come: fouls, free kicks, cards, penalties, shoot-out | `judge(state)` |
+| 2 | referee | The laws as tables (`laws.ts`): which restart, who takes it, how far opponents stay, the card odds. To come: the shoot-out | `judge(state)` |
 | 2 | clock | Counts the half's time and possession, announces stoppage time, blows for half-time (2 s break, ends changed, kickoff) and full time | `advanceClock(state)` |
 | 2 | control | Which player the human controls | `updateControl(state)` |
 | 2 | ai | The commands for every player the human does not control | `decide(state, out)` |
@@ -74,9 +70,8 @@ Folders in `packages/engine/src/`: `math/`, `model/`, `systems/<system>/`, `pipe
 | 0 | math | Vectors as scalars, binary angles (0–1023), trig tables, sfc32 | Pure functions |
 
 **How the layers stay deep and separate.** Each system hides a lot behind one to three
-functions; the pipeline is the one shallow module, and it is a readable list, not a place for
-logic. SRP is applied per module, as one reason to change: the laws of the game → referee, the
-feel of the ball → physics, how the AI plays → ai, the contract → contract and attributes.
+functions; the pipeline is the one shallow module, a readable list. Each module has one reason
+to change: the laws → referee, the ball's feel → physics, the AI's play → ai.
 
 **Functional core, imperative where it is hot.**
 
@@ -108,7 +103,10 @@ There are no ports or adapters inside the engine: it has no outside world.
   is a softer, lofted throw; a free kick within 30 m of goal faces a wall of three.
 - **Tackles.** Running, a tackle slides (then the player is down); standing, it pokes.
   Reaching only the ball is clean, only an opponent a foul, both a seeded roll on `tackling`
-  (`tackleOutcome`). The physics flags a foul; the referee gives the free kick.
+  (`tackleOutcome`). The physics flags a foul and how it happened; the referee books it
+  (`CARDS`; a second yellow is red, and a red parks the player off the pitch, ignored by every
+  system) and gives a penalty in the box, else a free kick. At a penalty the AI keeper guesses
+  a side as the kick is taken and parries within reach.
 - **The clock** ([ADR-0006](docs/adr/0006-match-length-and-first-release-scope.md)). A half of
   2, 3 or 4 real minutes is 45 match minutes (160, 240 or 320 ticks each). Minutes read as on
   TV: 1′ to 45′, then 45+1. The time the ball rests in the net after goals becomes stoppage
@@ -118,11 +116,11 @@ There are no ports or adapters inside the engine: it has no outside world.
 - **Report stats.** A kick is a shot when it heads for the goal the kicker attacks from within
   35 m and its straight line passes within 6 m of the posts; on target between them (curl and
   height are not counted). Possession is the ticks of live play each side was last to touch
-  the ball. Corners and fouls are counted; assists, penalties, cards and subs are not yet.
+  the ball. Corners and fouls are counted; cards and penalty goals reported; assists and subs not yet.
 - **The state is mutated inside `step`, but stays plain data.** Mutating in place is simpler
   and faster than a new state each tick, and plain data can still be cloned and hashed.
 - **AI v0**: the player nearest the ball chases it (on the human's side, the human), tackles
-  a carrier within 2 m, dribbles at goal and shoots from 25 m; the others hold their kickoff spot, shifted with the ball; the
+  a carrier within 2 m (once booked, only standing), dribbles at goal and shoots from 25 m; the others hold their kickoff spot, shifted with the ball; the
   keeper keeps the line and meets shots. A team brain from the tactic comes with #19.
 - **The event log is the source of truth** for the report, the sound and the score on screen.
 - **Floats, kept deterministic** ([ADR-0007](docs/adr/0007-deterministic-floats.md),

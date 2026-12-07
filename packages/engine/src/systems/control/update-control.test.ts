@@ -114,4 +114,14 @@ describe('who the human controls', () => {
     updateControl(state)
     expect(state.control.player).not.toBe(0)
   })
+
+  it('moves control at once off a player sent off, to the team-mate nearest the ball', () => {
+    const state = scene()
+    state.control.player = 5
+    state.control.heldTicks = SWITCH_HOLD_TICKS
+    place(state, 9, 0, 15)
+    state.players[5]!.sentOff = true
+    updateControl(state)
+    expect(state.control.player).toBe(9)
+  })
 })

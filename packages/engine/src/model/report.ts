@@ -11,10 +11,11 @@ import type { MatchState } from './state.ts'
 /**
  * The match report Futbol Manager gets back (docs/match-contract.md), folded from the event
  * log; possession comes from the clock's count. At full time every starter has played 90
- * minutes; earlier, the minutes so far. Not on the hot path: it allocates.
+ * minutes, but a player sent off played until their red card; earlier, the minutes so far.
+ * Not on the hot path: it allocates.
  *
- * Not yet in it, until their slices land: assists, penalties, cards, injuries, substitutions
- * and the shoot-out (null).
+ * Not yet in it, until their slices land: assists, injuries, substitutions and the shoot-out
+ * (null).
  *
  * @example
  * while (state.clock.phase !== 'fullTime') step(state, commands)
@@ -27,6 +28,8 @@ export function buildReport(state: MatchState, options: { simulated?: boolean } 
   const corners = { home: 0, away: 0 }
   const fouls = { home: 0, away: 0 }
   const events: MatchEvent[] = []
+  /** The match minute each sent-off player left at. */
+  const sentOffAt: Record<PlayerId, number> = {}
   for (const event of state.events) {
     if (event.type === 'goal') {
       score[event.side] += 1
@@ -38,8 +41,16 @@ export function buildReport(state: MatchState, options: { simulated?: boolean } 
         scorer: state.players[event.scorer]?.id ?? '',
         assist: null,
         ownGoal: event.ownGoal,
-        penalty: false,
+        penalty: event.penalty,
       })
+    } else if (event.type === 'yellowCard') {
+      const player = state.players[event.player]!.id
+      events.push({ type: 'yellowCard', at: event.at, side: event.side, player })
+    } else if (event.type === 'redCard') {
+      const player = state.players[event.player]!.id
+      const { secondYellow } = event
+      events.push({ type: 'redCard', at: event.at, side: event.side, player, secondYellow })
+      sentOffAt[player] = event.at.minute
     } else if (event.type === 'foul') {
       fouls[event.side] += 1
     } else if (event.type === 'corner') {
@@ -51,7 +62,7 @@ export function buildReport(state: MatchState, options: { simulated?: boolean } 
   }
   const minutes = minutesSoFar(state)
   const minutesPlayed: Record<PlayerId, number> = {}
-  for (const p of state.players) minutesPlayed[p.id] = minutes
+  for (const p of state.players) minutesPlayed[p.id] = Math.min(minutes, sentOffAt[p.id] ?? minutes)
   const { home, away } = state.possession
   const homeShare = home + away === 0 ? 50 : Math.round((100 * home) / (home + away))
   const stats = (side: 'home' | 'away', possession: number): SideStats => ({
