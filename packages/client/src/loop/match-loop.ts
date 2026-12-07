@@ -40,7 +40,7 @@ export const FULL_POWER_TICKS = 30
  * ticks as wall time owes, turning the human's input into commands for the player they
  * control (I J K L to move, shoot held then let go to kick, harder the longer it was held, shoot
  * pressed without the ball to tackle, pass held then let go to pass, further the longer it was
- * held, or pressed without the ball to steal, switch to take the next player when defending), moves the
+ * held, or pressed without the ball to steal, switch to take the next player nearest the ball), moves the
  * camera after the ball, and draws once. Pause stops and resumes the match on each press; the
  * engine knows nothing of it, since no tick runs while paused. The engine's AI plays everyone else. At full time it calls `onFullTime` once with the match report, and keeps drawing.
  * The outside world comes in through `deps`, so a test drives it with fakes.

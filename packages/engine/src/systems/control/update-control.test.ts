@@ -81,7 +81,7 @@ describe('who the human controls', () => {
     expect(state.control.player).toBe(5)
   })
 
-  it('ignores a switch while the human’s side has the ball', () => {
+  it('ignores a switch while the human’s player has the ball at their feet', () => {
     const state = scene()
     place(state, 5, 0, 19)
     place(state, 9, 0, 10)
@@ -91,6 +91,25 @@ describe('who the human controls', () => {
     updateControl(state)
     expect(state.control.player).toBe(5)
     expect(state.control.switchRequested).toBe(false)
+  })
+
+  it('switches when attacking, off the ball, and a later touch by the same player does not undo it (#55)', () => {
+    const state = scene()
+    place(state, 5, 0, 10) // just passed: the ball is on its way up the pitch
+    place(state, 7, 4, 22)
+    place(state, 9, -4, 24)
+    state.control.player = 5
+    state.ball.lastTouch = 5
+    updateControl(state) // the pass: control stays with the passer
+    expect(state.control.player).toBe(5)
+    state.control.switchRequested = true
+    updateControl(state)
+    expect(state.control.player).toBe(7) // the next one nearest the ball
+    for (let t = 0; t < SWITCH_HOLD_TICKS + 30; t++) updateControl(state)
+    expect(state.control.player).toBe(7) // not pulled back to the passer
+    state.ball.lastTouch = 9 // a team-mate receives it
+    updateControl(state)
+    expect(state.control.player).toBe(9)
   })
 
   it('controls away players when the human plays away, and nobody when there is no human', () => {

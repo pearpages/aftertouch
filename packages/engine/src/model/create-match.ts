@@ -66,6 +66,7 @@ export function createMatch(sheet: MatchSheet): MatchState {
       player: -1,
       switchRequested: false,
       heldTicks: 0,
+      received: -1,
     },
   }
   kickOff(state)
