@@ -95,4 +95,14 @@ describe('AI v0', () => {
       { type: 'kick', player: 9, power: AI_RESTART_POWER.kickoff },
     ])
   })
+
+  it('tackles an opponent who has the ball close by', () => {
+    const state = aiMatch()
+    Object.assign(state.ball, { x: 0, y: 10, lastTouch: 20 })
+    Object.assign(state.players[20]!, { x: 0, y: 10.8 })
+    Object.assign(state.players[9]!, { x: 0, y: 8.5 })
+    expect(forSlot(state, 9)).toContainEqual({ type: 'tackle', player: 9 })
+    state.players[9]!.downTicks = 10
+    expect(forSlot(state, 9).map((c) => c.type)).not.toContain('tackle')
+  })
 })

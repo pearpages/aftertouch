@@ -4,6 +4,7 @@ export { step } from './pipeline/step.ts'
 export { hashState } from './model/hash.ts'
 export { buildReport } from './model/report.ts'
 export { matchMinute, type Clock } from './model/clock.ts'
+export { hasBall } from './model/nearest.ts'
 export { ANGLES, angleOf, type BinaryAngle } from './math/angle.ts'
 export {
   PITCH_LENGTH_M,

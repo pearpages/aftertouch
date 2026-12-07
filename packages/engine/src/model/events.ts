@@ -28,6 +28,19 @@ export type EngineEvent =
       readonly onTarget: boolean
     })
   | (At & {
+      readonly type: 'tackle'
+      readonly player: number
+      /** Took the ball cleanly; otherwise it is also a `foul`. */
+      readonly won: boolean
+    })
+  | (At & {
+      readonly type: 'foul'
+      /** The side that fouled. */
+      readonly side: Side
+      readonly by: number
+      readonly on: number
+    })
+  | (At & {
       readonly type: 'corner'
       /** The side that takes it. */
       readonly side: Side

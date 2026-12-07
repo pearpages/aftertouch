@@ -60,3 +60,13 @@ export const SHOT_WIDE_M = 6
 /** A throw-in leaves the hands at 6 m/s (power 0) to 15 m/s (power 1), rising at 3 m/s. */
 export const THROW_SPEED_M_PER_TICK = { min: perTick(6), max: perTick(15) }
 export const THROW_LIFT_M_PER_TICK = perTick(3)
+
+/** A slide tackle: the player shoots forward at 7 m/s, slowing over 0.4 s, then is down 0.6 s. */
+export const SLIDE_SPEED_M_PER_TICK = perTick(7)
+export const SLIDE_TICKS = 24
+export const SLIDE_DOWN_TICKS = 36
+/** A player slower than this tackles standing: a short poke, for 0.15 s. */
+export const STAND_TACKLE_BELOW_M_PER_TICK = perTick(2)
+export const STAND_TACKLE_TICKS = 9
+/** A clean tackle knocks the ball on the way the tackler faces, at 6 m/s. */
+export const TACKLE_KNOCK_M_PER_TICK = perTick(6)

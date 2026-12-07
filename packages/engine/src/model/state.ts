@@ -20,6 +20,8 @@ export interface MatchState {
   events: EngineEvent[]
   /** A dead ball waiting to come back into play. */
   restart: Restart
+  /** A foul the physics saw this tick, for the referee to give: −1 for none. */
+  foul: Foul
   clock: Clock
   /** Ticks of live play each side was last to touch the ball, for possession. */
   possession: { home: number; away: number }
@@ -38,8 +40,17 @@ export interface Control {
   heldTicks: number
 }
 
-/** How play starts again: the kickoff, or after the ball went out. Free kicks come with #16. */
-export type RestartKind = 'kickoff' | 'throwIn' | 'corner' | 'goalKick'
+/** A foul seen by the physics and given by the referee in the same tick. */
+export interface Foul {
+  /** The slot that fouled, or −1 for none. */
+  by: number
+  on: number
+  x: number
+  y: number
+}
+
+/** How play starts again: the kickoff, after the ball went out, or after a foul. */
+export type RestartKind = 'kickoff' | 'throwIn' | 'corner' | 'goalKick' | 'freeKick'
 
 /**
  * The next or current restart (#15). While `inTicks` > 0 the ball is dead. At 0 the referee
@@ -103,4 +114,12 @@ export interface PlayerBody {
   intent: BinaryAngle | null
   /** The power of a kick asked for this tick, 0–1, or −1 for none. Set by kick commands. */
   kickPower: number
+  /** A tackle asked for this tick. Set by tackle commands. */
+  tackleAsked: boolean
+  /** Ticks left of a tackle under way: it can take the ball, or foul, while > 0. */
+  tackleTicks: number
+  /** The tackle under way is a slide (the player shoots forward, then is down). */
+  sliding: boolean
+  /** Ticks left on the ground after a slide: the player cannot move or tackle. */
+  downTicks: number
 }

@@ -153,12 +153,22 @@ function drawPlayers(ctx: CanvasRenderingContext2D, frame: Frame): void {
     const [sx, sy] = toScreen(camera, x, y)
     ctx.fillStyle = 'rgba(0, 0, 0, 0.3)'
     ctx.fillRect(sx - 2, sy, 5, 1)
-    ctx.fillStyle = kit.shorts
-    ctx.fillRect(sx - 2, sy - 2, 4, 2)
-    ctx.fillStyle = kit.shirt
-    ctx.fillRect(sx - 2, sy - 6, 4, 4)
-    ctx.fillStyle = SKIN
-    ctx.fillRect(sx - 1, sy - 8, 2, 2)
+    if (p.sliding || p.downTicks > 0) {
+      // Sliding or down: drawn lying on the ground.
+      ctx.fillStyle = kit.shorts
+      ctx.fillRect(sx - 4, sy - 2, 3, 2)
+      ctx.fillStyle = kit.shirt
+      ctx.fillRect(sx - 1, sy - 2, 4, 2)
+      ctx.fillStyle = SKIN
+      ctx.fillRect(sx + 3, sy - 2, 2, 2)
+    } else {
+      ctx.fillStyle = kit.shorts
+      ctx.fillRect(sx - 2, sy - 2, 4, 2)
+      ctx.fillStyle = kit.shirt
+      ctx.fillRect(sx - 2, sy - 6, 4, 4)
+      ctx.fillStyle = SKIN
+      ctx.fillRect(sx - 1, sy - 8, 2, 2)
+    }
     if (i === frame.controlled) {
       ctx.fillStyle = MARKER
       ctx.fillRect(sx - 2, sy - 11, 4, 1)

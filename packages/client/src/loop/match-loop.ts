@@ -2,6 +2,7 @@ import type { MatchReport, MatchSheet } from '@aftertouch/contract'
 import {
   buildReport,
   createMatch,
+  hasBall,
   step,
   type BinaryAngle,
   type Command,
@@ -33,7 +34,8 @@ export const FULL_POWER_TICKS = 30
 /**
  * Runs a match from a valid sheet: on each screen frame it steps the engine as many 60 Hz
  * ticks as wall time owes, turning the human's input into commands for the player they
- * control (arrows to move, fire held then let go to kick, harder the longer it was held, the
+ * control (arrows to move, fire held then let go to kick, harder the longer it was held, fire
+ * pressed without the ball to tackle, the
  * switch key to take the next player when defending), moves the camera after the ball, and
  * draws once. The engine's AI plays everyone else. At full time it calls `onFullTime` once with the match report, and keeps drawing.
  * The outside world comes in through `deps`, so a test drives it with fakes.
@@ -57,6 +59,8 @@ export function createMatchLoop(
   let movedSlot = state.control.player
   let switchHeld = false
   let fireTicks = 0
+  /** Fire went down without the ball: it was a tackle, so letting go kicks nothing. */
+  let fireTackled = false
   let commandsSent = 0
   let cancel: (() => void) | null = null
   let reported = false
@@ -88,9 +92,14 @@ export function createMatchLoop(
       movedSlot = controlled
       commands.push({ type: 'move', player: controlled, direction: wanted })
     }
-    if (held.fire) {
+    if (held.fire && fireTicks === 0 && !fireTackled && !hasBall(state, controlled)) {
+      commands.push({ type: 'tackle', player: controlled })
+      fireTackled = true
+    } else if (held.fire && !fireTackled) {
       fireTicks += 1
-    } else if (fireTicks > 0) {
+    } else if (!held.fire && fireTackled) {
+      fireTackled = false
+    } else if (!held.fire && fireTicks > 0) {
       const power = Math.min(1, (fireTicks - 1) / FULL_POWER_TICKS)
       commands.push({ type: 'kick', player: controlled, power })
       fireTicks = 0

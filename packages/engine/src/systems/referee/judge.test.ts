@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { aSheet } from '@aftertouch/contract/testing'
 import { matchInPlay as createMatch } from '../../testing.ts'
 import { GOAL_HALF_WIDTH_M, PITCH_HALF_LENGTH_M, PITCH_HALF_WIDTH_M } from '../../model/pitch.ts'
-import { AFTER_GOAL_TICKS, AFTER_OUT_TICKS } from '../../model/tuning/referee.ts'
+import { AFTER_FOUL_TICKS, AFTER_GOAL_TICKS, AFTER_OUT_TICKS } from '../../model/tuning/referee.ts'
 import { KICK_REACH_M } from '../../model/tuning/physics.ts'
 import { KICKOFF_PARTNER_X_M } from '../../model/kickoff.ts'
 import { cosOf } from '../../math/angle.ts'
@@ -161,5 +161,63 @@ describe('the kickoff', () => {
       if (p.side === 'home')
         expect(distance(p, { x: 0, y: 0 })).toBeGreaterThan(LAWS.kickoff.keepAwayM)
     }
+  })
+})
+
+describe('fouls (first half: home defends −y)', () => {
+  /** A foul by `by` on `on` at (x, y), seen by the physics this tick. */
+  const fouled = (by: number, on: number, x: number, y: number) => {
+    const state = ballAt(x, y, 0, on)
+    state.players.forEach((p, i) =>
+      Object.assign(p, { x: -30 + (i % 11) * 6, y: i < 11 ? -20 : 20 }),
+    )
+    Object.assign(state.foul, { by, on, x, y })
+    return state
+  }
+
+  it('gives the other side a free kick where it happened, after a pause', () => {
+    const state = fouled(14, 5, 10, -5)
+    judge(state)
+    expect(state.foul.by).toBe(-1)
+    expect(state.restart).toMatchObject({
+      kind: 'freeKick',
+      side: 'home',
+      inTicks: AFTER_FOUL_TICKS,
+    })
+    judgeFor(state, AFTER_FOUL_TICKS)
+    expect(state.restart.waiting).toBe(true)
+    expect([state.ball.x, state.ball.y]).toEqual([10, -5])
+    const taker = state.players[state.restart.taker]!
+    expect(taker.side).toBe('home')
+    for (const p of state.players) {
+      if (p.side === 'away') expect(distance(p, state.ball)).toBeGreaterThanOrEqual(9.15 - 1e-9)
+    }
+  })
+
+  it('lines up a wall of three at 9.15 m between the ball and the goal, near goal', () => {
+    const state = fouled(3, 18, 5, -30) // home fouls 22.5 m from its own goal
+    judgeFor(state, AFTER_FOUL_TICKS + 1)
+    const goal = { x: 0, y: -PITCH_HALF_LENGTH_M }
+    const wall = state.players.filter(
+      (p) => p.side === 'home' && Math.abs(distance(p, state.ball) - 9.15) < 0.2,
+    )
+    expect(wall.length).toBeGreaterThanOrEqual(3)
+    for (const p of wall) expect(distance(p, goal)).toBeLessThan(distance(state.ball, goal))
+    // The away taker faces the goal: within 30 m, a free kick is aimed at goal.
+    const taker = state.players[state.restart.taker]!
+    expect(Math.sin((taker.facing / 1024) * 2 * Math.PI)).toBeLessThan(-0.5)
+  })
+
+  it('has no wall far from goal', () => {
+    const state = fouled(3, 18, 0, 10)
+    judgeFor(state, AFTER_FOUL_TICKS + 1)
+    const near = state.players.filter((p) => p.side === 'home' && distance(p, state.ball) < 9.3)
+    expect(near.length).toBeLessThan(3)
+  })
+
+  it('keeps a free kick inside the pitch', () => {
+    const state = fouled(14, 5, PITCH_HALF_WIDTH_M + 1, 0)
+    judge(state)
+    expect(state.restart.x).toBe(PITCH_HALF_WIDTH_M - 1)
   })
 })

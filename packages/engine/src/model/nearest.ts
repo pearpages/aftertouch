@@ -1,5 +1,6 @@
 import type { Side } from '@aftertouch/contract'
 import type { MatchState } from './state.ts'
+import { KICK_HEIGHT_M, KICK_REACH_M } from './tuning/physics.ts'
 
 /**
  * The slot of `side`'s player nearest (x, y), or −1. Skips the slot `except` (−1 skips none),
@@ -37,4 +38,15 @@ export function distanceTo(state: MatchState, i: number, x: number, y: number): 
   const dx = p.x - x
   const dy = p.y - y
   return Math.sqrt(dx * dx + dy * dy)
+}
+
+/**
+ * Whether slot `i` has the ball at their feet: near and low enough to kick it. The client uses
+ * it to turn fire into a kick or, without the ball, a tackle.
+ *
+ * @example hasBall(state, state.control.player)
+ */
+export function hasBall(state: MatchState, i: number): boolean {
+  const { ball } = state
+  return ball.z < KICK_HEIGHT_M && distanceTo(state, i, ball.x, ball.y) <= KICK_REACH_M
 }

@@ -13,6 +13,10 @@ export interface PlayerParams {
   readonly accelerationMPerTick2: number
   /** How much faster than the player the ball leaves a dribbling touch, in metres per tick. */
   readonly dribblePushMPerTick: number
+  /** How far ahead a tackle reaches the ball or the player, in metres. */
+  readonly tackleReachM: number
+  /** When a tackle reaches both ball and player, the chance it takes the ball cleanly, 0–1. */
+  readonly cleanTackleChance: number
 }
 
 /** Where an attribute sits between 1 and 99, as 0–1. */
@@ -24,6 +28,10 @@ const TOP_SPEED_MPS = { at1: 6, at99: 9 }
 const TIME_TO_TOP_SPEED_S = { at1: 2.0, at99: 1.2 }
 /** Dribble push: 4.0 m/s at dribbling 1 to 1.5 m/s at dribbling 99. */
 const DRIBBLE_PUSH_MPS = { at1: 4.0, at99: 1.5 }
+/** Tackle reach: 0.8 m at tackling 1 to 1.4 m at tackling 99. */
+const TACKLE_REACH_M = { at1: 0.8, at99: 1.4 }
+/** Clean-tackle chance when both are in reach: 0.5 at tackling 1 to 0.9 at tackling 99. */
+const CLEAN_TACKLE_CHANCE = { at1: 0.5, at99: 0.9 }
 
 const along = (curve: { at1: number; at99: number }, a: number): number =>
   curve.at1 + (curve.at99 - curve.at1) * unit(a)
@@ -34,12 +42,14 @@ const along = (curve: { at1: number; at99: number }, a: number): number =>
  * @example toParams(sheet.home.starters[0]).topSpeedMPerTick // 0.13… at pace 62
  */
 export function toParams(player: PlayerSheet): PlayerParams {
-  const { pace, dribbling } = player.attributes
+  const { pace, dribbling, tackling } = player.attributes
   const topSpeedMPerTick = along(TOP_SPEED_MPS, pace) / TICKS_PER_SECOND
   const ticksToTop = along(TIME_TO_TOP_SPEED_S, pace) * TICKS_PER_SECOND
   return {
     topSpeedMPerTick,
     accelerationMPerTick2: topSpeedMPerTick / ticksToTop,
     dribblePushMPerTick: along(DRIBBLE_PUSH_MPS, dribbling) / TICKS_PER_SECOND,
+    tackleReachM: along(TACKLE_REACH_M, tackling),
+    cleanTackleChance: along(CLEAN_TACKLE_CHANCE, tackling),
   }
 }
