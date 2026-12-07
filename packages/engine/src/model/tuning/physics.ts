@@ -140,6 +140,11 @@ export const PASS_CONE_ANGLE = 128
 export const PASS_INTO_SPACE_FROM = 0.5
 /** How far a ball into space goes, from `PASS_INTO_SPACE_FROM` to full power. */
 export const PASS_INTO_SPACE_M = { min: 10, max: 55 }
+/**
+ * How many pass errors a full-power ball into space can miss by (#100): the miss grows from 0
+ * at `PASS_INTO_SPACE_FROM` to this many at full power. A pass to a team-mate never misses.
+ */
+export const PASS_SPACE_ERRORS_AT_FULL = 2
 /** A pass to a team-mate further off than this is a lofted long ball (#69). */
 export const PASS_LOFT_FROM_M = 25
 /** The lift of a lofted pass: a low, fast path, about 1.2 s before landing at the team-mate (#79). */
