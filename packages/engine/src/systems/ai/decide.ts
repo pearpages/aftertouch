@@ -12,6 +12,7 @@ import {
   AT_FEET_M,
   BLOCK_FOLLOW,
   CHASE_LOOKAHEAD_TICKS,
+  CARRIER_WITHIN_M,
   CLEARANCE_POWER,
   IN_POSITION_M,
   KEEPER_FOLLOW,
@@ -20,18 +21,20 @@ import {
   KEEPER_READS_SPEED_M_PER_TICK,
   SHOOTING_RANGE_M,
   SHOT_POWER,
+  TACKLE_FROM_M,
 } from '../../model/tuning/ai.ts'
 import { KICK_HEIGHT_M } from '../../model/tuning/physics.ts'
 
 /**
  * AI v0: appends to `out` the commands for every player the human does not control, the same
- * `move` and `kick` commands a human sends (P3). It sends a move only when a player's
+ * `move`, `kick` and `tackle` commands a human sends (P3). It sends a move only when a player's
  * direction changes, so most ticks it sends nothing. The commands come from a pool, one move
  * and one kick per slot, so deciding allocates nothing after the first ticks (P11): read them
  * before the next call.
  *
- * - The outfield player nearest the ball goes for it; with the ball at their feet they
- *   dribble at goal and shoot from 25 m. On the human's side the human is that player.
+ * - The outfield player nearest the ball goes for it, and tackles an opponent who has it
+ *   within 2 m; with the ball at their feet they dribble at goal and shoot from 25 m. On
+ *   the human's side the human is that player.
  * - The others hold their kickoff spot, with the block shifted up and down with the ball.
  * - While the ball is dead (a restart pending, half-time) everyone stands. An AI taker
  *   takes the restart after 0.75 s, the way the referee set them facing.
@@ -81,6 +84,7 @@ function decideSide(state: MatchState, side: Side, deadBall: boolean, out: Comma
       } else {
         const ahead = CHASE_LOOKAHEAD_TICKS
         runTo(state, i, ball.x + ball.vx * ahead, ball.y + ball.vy * ahead, out)
+        if (shouldTackle(state, i)) tackle(i, out)
       }
     } else {
       const x = mirror * p.kickoffX
@@ -134,6 +138,30 @@ function move(i: number, direction: BinaryAngle | null): Command {
   const command = MOVES[i]!
   command.direction = direction
   return command
+}
+
+/** An opponent has the ball close to them, and the ball is within a slide of player `i`. */
+function shouldTackle(state: MatchState, i: number): boolean {
+  const p = state.players[i]!
+  if (p.tackleTicks > 0 || p.downTicks > 0) return false
+  const { ball } = state
+  const carrier = state.players[ball.lastTouch]
+  if (carrier === undefined || carrier.side === p.side) return false
+  return (
+    distanceTo(state, i, ball.x, ball.y) < TACKLE_FROM_M &&
+    distanceTo(state, ball.lastTouch, ball.x, ball.y) < CARRIER_WITHIN_M
+  )
+}
+
+interface PooledTackle {
+  readonly type: 'tackle'
+  readonly player: number
+}
+const TACKLES: PooledTackle[] = []
+
+function tackle(i: number, out: CommandBuffer): void {
+  while (TACKLES.length <= i) TACKLES.push({ type: 'tackle', player: TACKLES.length })
+  pushCommand(out, TACKLES[i]!)
 }
 
 const clamp = (v: number, limit: number): number => Math.min(limit, Math.max(-limit, v))

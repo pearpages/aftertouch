@@ -157,6 +157,20 @@ describe('the match loop', () => {
   })
 })
 
+describe('tackling', () => {
+  it('tackles when fire goes down without the ball, and kicks nothing when it is let go', () => {
+    const { clock, input, loop } = setup()
+    loop.start()
+    Object.assign(loop.state.ball, { x: 20, y: 20 })
+    input.hold({ fire: true })
+    for (let i = 0; i < 10; i++) clock.frame(STEP_MS)
+    input.hold({})
+    clock.frame(STEP_MS)
+    expect(loop.commandsSent).toBe(1)
+    expect(loop.state.events.some((e) => e.type === 'shot')).toBe(false)
+  })
+})
+
 describe('switching player', () => {
   it('sends a switch when the switch key goes down, once per press', () => {
     const { clock, input, loop } = setup()

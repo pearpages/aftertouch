@@ -39,6 +39,7 @@ export function createMatch(sheet: MatchSheet): MatchState {
     },
     players,
     events: [],
+    foul: { by: -1, on: -1, x: 0, y: 0 },
     restart: {
       inTicks: 0,
       kind: 'kickoff',
@@ -101,6 +102,10 @@ function lineUp(team: TeamSheet, side: Side): PlayerBody[] {
       facing: side === 'home' ? 256 : 768,
       intent: null,
       kickPower: -1,
+      tackleAsked: false,
+      tackleTicks: 0,
+      sliding: false,
+      downTicks: 0,
     }
   })
 }

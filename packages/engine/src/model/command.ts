@@ -26,6 +26,15 @@ export type Command =
     }
   | {
       /**
+       * A tackle: a slide the way the player runs if they are running, a standing tackle if
+       * not. It takes the ball, or fouls the player in the way. Ignored while the player is
+       * already tackling or down after a slide, and while the ball is dead.
+       */
+      readonly type: 'tackle'
+      readonly player: number
+    }
+  | {
+      /**
        * The human asks to control another player: the next one nearest the ball. Only when
        * defending; ignored while their side has the ball. The AI never sends it.
        */

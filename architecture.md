@@ -6,8 +6,7 @@ How Aftertouch is built. It explains *how* things work. The rules that follow fr
 work in [GitHub Issues](https://github.com/pearpages/aftertouch/issues). When code and this file
 disagree, the code is right and this file is a bug.
 
-**Status:** designed, no code yet. This file describes the agreed design; each section
-becomes a description of the code as it lands.
+**Status:** a match plays end to end; whatever is marked *to come* or *later* is still design.
 
 ## Shape
 
@@ -28,7 +27,7 @@ The core idea: **the engine is a pure function, `step(state, commands)`, that ad
 tick.** Everything around it (the human, the AI, the screen, the sound, the report) either
 sends it commands or reads its state.
 
-Planned workspace packages. Imports flow only `demo → client → engine → contract`; Futbol
+Workspace packages. Imports flow only `demo → client → engine → contract`; Futbol
 Manager imports `client` and `contract`. An ESLint `no-restricted-imports` rule enforces the
 direction.
 
@@ -47,19 +46,19 @@ each other (P8, [ADR-0010](docs/adr/0010-layered-deep-modules.md)):
 ```
 4  facade     createMatch · step · simulateMatch · buildReport   ← all the client sees
 3  pipeline   step: the ordered list of systems in one tick (thin on purpose)
-2  systems    physics · referee · clock · ai · fatigue   (never import each other)
+2  systems    physics · referee · clock · control · ai · fatigue   (never import each other)
 1  model      state (types + pure queries), params (from attributes), events, tuning
 0  math       vectors, binary angles, trig tables, seeded PRNG
 ```
 
-Folders in `packages/engine/src/`: `math/` (layer 0), `model/` (1), `systems/<system>/` (2),
-`pipeline/` (3) and `index.ts` (the facade).
+Folders in `packages/engine/src/`: `math/`, `model/`, `systems/<system>/`, `pipeline/`,
+`index.ts`.
 
 | Layer | Module | Owns | Interface |
 |---|---|---|---|
 | 4 | facade | The engine's public API | `createMatch(sheet)`, `step(state, commands)`, `hashState(state)`, `buildReport(state)`, `matchMinute(state)`; later `simulateMatch(sheet)` |
 | 3 | pipeline | The order of systems in one tick: commands → control → AI → fatigue (to come) → physics → referee → clock | One function, no logic; picks the aftertouch strategy and the AI |
-| 2 | physics | Integration, contacts, possession, ball height and aftertouch. Each player's params live on their body in the state | `advancePlayers(state)`, `advanceBall(state, aftertouch)` |
+| 2 | physics | Integration, contacts, possession, ball height, aftertouch and tackles. Each player's params live on their body | `advancePlayers`, `advanceTackles`, `advanceBall` |
 | 2 | referee | The laws as tables (`laws.ts`): which restart, who takes it, how far opponents stay. To come: fouls, free kicks, cards, penalties, shoot-out | `judge(state)` |
 | 2 | clock | Counts the half's time and possession, announces stoppage time, blows for half-time (2 s break, ends changed, kickoff) and full time | `advanceClock(state)` |
 | 2 | control | Which player the human controls | `updateControl(state)` |
@@ -94,20 +93,22 @@ feel of the ball → physics, how the AI plays → ai, the contract → contract
 
 There are no ports or adapters inside the engine: it has no outside world.
 
-- **One command type** for both the human and the AI: `Move`, `Kick` and the human's
-  `Switch`; `ChangeTactic` and `Substitute` to come. The AI sends only moves and kicks, from a
-  reused buffer (P3, P11).
+- **One command type** for both the human and the AI: `Move`, `Kick`, `Tackle` and the
+  human's `Switch`; `ChangeTactic` and `Substitute` to come. The AI never switches (P3).
 - **The ball.** A kick goes the way the kicker faces, with power 0–1 from the command: a
   tap rolls along the ground, a full kick rises. For 20 ticks after it, aftertouch steers the
   ball from the kicker's held direction ([ADR-0012](docs/adr/0012-aftertouch-from-held-direction.md)).
   Running onto the ball pushes it ahead by the player's dribble push; standing traps it. The
   last player to touch it is on the ball, for the scorer. Posts and bar bounce it; the net
   absorbs it.
-- **Restarts.** After a goal or a ball out the referee sets the ball down and teleports the
-  taker beside it, opponents 9.15 m away (2 m at a throw-in). At the kickoff the taker faces a
-  partner, so an unaimed kick is a pass. Until the kick only the taker plays the ball, turning
-  on the spot: the human aims with the arrows (a goal kick is the keeper's, so the AI's); the
-  AI kicks after 0.75 s. A throw-in is a softer, lofted throw.
+- **Restarts.** The referee sets the ball down and teleports the taker beside it, opponents
+  9.15 m away (2 m at a throw-in). At the kickoff the taker faces a partner, so an unaimed
+  kick is a pass. Until the kick only the taker plays the ball, turning on the spot: the human
+  aims with the arrows (a goal kick is the AI keeper's); the AI kicks after 0.75 s. A throw-in
+  is a softer, lofted throw; a free kick within 30 m of goal faces a wall of three.
+- **Tackles.** Running, a tackle slides (then the player is down); standing, it pokes.
+  Reaching only the ball is clean, only an opponent a foul, both a seeded roll on `tackling`
+  (`tackleOutcome`). The physics flags a foul; the referee gives the free kick.
 - **The clock** ([ADR-0006](docs/adr/0006-match-length-and-first-release-scope.md)). A half of
   2, 3 or 4 real minutes is 45 match minutes (160, 240 or 320 ticks each). Minutes read as on
   TV: 1′ to 45′, then 45+1. The time the ball rests in the net after goals becomes stoppage
@@ -117,15 +118,13 @@ There are no ports or adapters inside the engine: it has no outside world.
 - **Report stats.** A kick is a shot when it heads for the goal the kicker attacks from within
   35 m and its straight line passes within 6 m of the posts; on target between them (curl and
   height are not counted). Possession is the ticks of live play each side was last to touch
-  the ball. Corners are counted; assists, penalties, cards, subs and fouls are not yet.
+  the ball. Corners and fouls are counted; assists, penalties, cards and subs are not yet.
 - **The state is mutated inside `step`, but stays plain data.** Mutating in place is simpler
   and faster than a new state each tick, and plain data can still be cloned and hashed.
-- **Attributes are read once.** Only the attributes module imports raw attributes (P4, lint).
-- **AI v0**: the player nearest the ball chases it (on the human's side, the human), dribbles
-  at goal and shoots from 25 m; the others hold their kickoff spot, shifted with the ball; the
+- **AI v0**: the player nearest the ball chases it (on the human's side, the human), tackles
+  a carrier within 2 m, dribbles at goal and shoots from 25 m; the others hold their kickoff spot, shifted with the ball; the
   keeper keeps the line and meets shots. A team brain from the tactic comes with #19.
-- **The event log is the source of truth** for the report, the sound and the on-screen
-  score; none of them reads the state to guess what happened.
+- **The event log is the source of truth** for the report, the sound and the score on screen.
 - **Floats, kept deterministic** ([ADR-0007](docs/adr/0007-deterministic-floats.md),
   [ADR-0011](docs/adr/0011-exact-math-helpers.md)): `+ − × ÷` and the exact `Math` helpers
   only. Every inexact `Math` function, `Math.random`, `Date` and `performance` are banned in
@@ -146,10 +145,11 @@ There are no ports or adapters inside the engine: it has no outside world.
   (HT and FT at the breaks, with a banner).
 - **Input → commands per tick**, for the player the engine says the human controls. The
   arrows send a move when they change or control moves; Shift sends a switch; fire sends a kick
-  when let go, with power from how long it was held (full at 0.5 s). Aftertouch is the arrow
+  when let go, with power from how long it was held (full at 0.5 s), or without the ball a
+  tackle at once. Aftertouch is the arrow
   direction still held just after the kick.
-- **A recording is the sheet, the seed and the human's commands.** It gives replays, replay
-  tests and reproducible bug reports.
+- **A recording is the sheet, the seed and the human's commands:** replays, replay tests and
+  reproducible bug reports.
 - **Menus (pause, tactic, subs) are drawn on the canvas in pixel art**, with no HTML overlay
   ([ADR-0009](docs/adr/0009-canvas-menus.md)).
 - **The outside world sits behind small interfaces** (`ports.ts`): `Renderer`, `InputSource`,
@@ -180,9 +180,8 @@ flowchart LR
 1. Futbol Manager builds a **match sheet**: both teams, the eleven and the bench, formation,
    tactic slider (0–100), every player's eight attributes, the seed, the half length and
    whether the match needs a winner. See [docs/match-contract.md](docs/match-contract.md).
-2. The client validates it and starts the engine. The human controls the manager's club;
-   the AI controls the other side. Each frame, input becomes engine commands; the engine
-   steps at 60 Hz and the renderer draws its state.
+2. The client validates it and starts the engine. The human controls the manager's club,
+   the AI the other side; input becomes commands, and the renderer draws the state.
 3. The engine maps attributes to physics and AI as written in
    [docs/attribute-mapping.md](docs/attribute-mapping.md). The formation sets each player's
    base position; the slider moves the block, and sets how direct the AI is and how hard it
@@ -226,7 +225,6 @@ its facade, on a match a simple bot plays and records (`tests/support/recorded-m
   of 1,000 ticks with a full garbage collection before each; a typical tick must leave under
   800 bytes, no window over 1,024, and a whole match must keep only its event log.
 
-The plan from here: harness tests that
-simulate many AI-vs-AI matches headless and assert distribution bands (goals per match,
-stronger side's win rate) against the manager's model. One command, run once:
+Later: harness tests that simulate many AI-vs-AI matches and assert distribution bands
+(goals per match, the stronger side's win rate) against the manager's model. One command, run once:
 `pnpm test -- --run`, never watch mode.

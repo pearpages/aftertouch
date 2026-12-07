@@ -42,3 +42,18 @@ describe('toParams: dribbling (docs/attribute-mapping.md, provisional linear cur
     )
   })
 })
+
+const withTackling = (tackling: number) =>
+  toParams(aPlayer({ attributes: { ...aPlayer().attributes, tackling } }))
+
+describe('toParams: tackling (docs/attribute-mapping.md, provisional linear curve)', () => {
+  it('reaches 0.8 m at tackling 1 and 1.4 m at 99', () => {
+    expect(withTackling(1).tackleReachM).toBeCloseTo(0.8, 10)
+    expect(withTackling(99).tackleReachM).toBeCloseTo(1.4, 10)
+  })
+
+  it('takes the ball cleanly half the time at tackling 1 and nine times in ten at 99', () => {
+    expect(withTackling(1).cleanTackleChance).toBeCloseTo(0.5, 10)
+    expect(withTackling(99).cleanTackleChance).toBeCloseTo(0.9, 10)
+  })
+})

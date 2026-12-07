@@ -36,4 +36,10 @@ export const AI_RESTART_POWER: Readonly<Record<RestartKind, number>> = {
   throwIn: 0.5,
   corner: 0.6,
   goalKick: 0.9,
+  freeKick: 0.7,
 }
+
+/** The chaser tackles an opponent with the ball when the ball is this near (a slide covers about 2 m). */
+export const TACKLE_FROM_M = 2
+/** …and the opponent has it: within this distance of the ball. */
+export const CARRIER_WITHIN_M = 1.5

@@ -52,6 +52,18 @@ describe('buildReport', () => {
     expect(report.simulated).toBe(false)
   })
 
+  it('counts each side’s corners and fouls, and keeps tackles out of the report’s events', () => {
+    const state = createMatch(aSheet())
+    emit(state, { type: 'corner', tick: 5, at: minute(1), side: 'home' })
+    emit(state, { type: 'corner', tick: 9, at: minute(2), side: 'home' })
+    emit(state, { type: 'tackle', tick: 20, at: minute(4), player: 14, won: false })
+    emit(state, { type: 'foul', tick: 20, at: minute(4), side: 'away', by: 14, on: 5 })
+    const report = buildReport(state)
+    expect(report.stats.home).toMatchObject({ corners: 2, fouls: 0 })
+    expect(report.stats.away).toMatchObject({ corners: 0, fouls: 1 })
+    expect(report.events).toEqual([])
+  })
+
   it('splits possession into percents that add up to 100, or 50–50 when nobody touched the ball', () => {
     const state = createMatch(aSheet())
     expect(buildReport(state).stats.home.possession).toBe(50)

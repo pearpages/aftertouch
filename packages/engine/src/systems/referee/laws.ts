@@ -1,8 +1,8 @@
 import type { RestartKind } from '../../model/state.ts'
 
 /**
- * The laws of the game the referee applies, as tables (#15). A new restart (a free kick, a
- * penalty) is a row here and a spot in `judge.ts`.
+ * The laws of the game the referee applies, as tables (#15, #16). A new restart (a penalty)
+ * is a row here and a spot in `judge.ts`.
  */
 
 /** Who touched the ball last, seen from the end it went out at: its attackers or defenders. */
@@ -38,7 +38,11 @@ export const LAWS: Readonly<Record<RestartKind, RestartLaw>> = {
   throwIn: { keepAwayM: 2, taker: 'nearest' },
   corner: { keepAwayM: 9.15, taker: 'nearest' },
   goalKick: { keepAwayM: 9.15, taker: 'keeper' },
+  freeKick: { keepAwayM: 9.15, taker: 'nearest' },
 }
+
+/** Near their goal, the side that fouled lines up a wall at the distance, between ball and goal. */
+export const WALL = { withinM: 30, players: 3, spacingM: 0.7 }
 
 /** The first row of `BALL_OUT` for this line and last touch. */
 export function ballOut(line: Line, lastTouch: Role): BallOut {

@@ -9,11 +9,14 @@ const LIMIT_Y = PITCH_HALF_LENGTH_M + PLAYABLE_MARGIN_M
  * leave a gap a hair over one tick's acceleration, and a stopping player creeps forever.
  */
 const ARRIVAL_SLACK_M_PER_TICK = 1e-12
+/** A slide keeps this share of its speed each tick (it is down to a third after 0.4 s). */
+const SLIDE_KEEP = 0.955
 
 /**
  * Moves every player one tick: velocity turns toward the player's intent (top speed that way,
  * or standing still) by at most their acceleration, then position follows, inside the playable
- * area. A restart's taker, while it waits, only turns. Allocates nothing (P11).
+ * area. A restart's taker, while it waits, only turns; a sliding player goes straight on,
+ * slowing, and then stays down for a moment. Allocates nothing (P11).
  */
 export function advancePlayers(state: MatchState): void {
   for (let i = 0; i < state.players.length; i++) {
@@ -23,6 +26,21 @@ export function advancePlayers(state: MatchState): void {
       if (p.vx !== 0) p.vx = 0
       if (p.vy !== 0) p.vy = 0
       if (p.intent !== null) p.facing = p.intent
+      continue
+    }
+    if (p.downTicks > 0) {
+      // Down after a slide: no running until they are up.
+      p.downTicks -= 1
+      if (p.vx !== 0) p.vx = 0
+      if (p.vy !== 0) p.vy = 0
+      continue
+    }
+    if (p.sliding) {
+      // A slide goes straight on the way it started, slowing; the intent waits.
+      p.vx *= SLIDE_KEEP
+      p.vy *= SLIDE_KEEP
+      p.x = Math.min(LIMIT_X, Math.max(-LIMIT_X, p.x + p.vx))
+      p.y = Math.min(LIMIT_Y, Math.max(-LIMIT_Y, p.y + p.vy))
       continue
     }
     const top = p.params.topSpeedMPerTick
