@@ -10,8 +10,8 @@ const perTick2 = (mps2: number): number => mps2 / (TICKS_PER_SECOND * TICKS_PER_
 /** The ball's radius (a size 5 ball). */
 export const BALL_RADIUS_M = 0.11
 export const GRAVITY_M_PER_TICK2 = perTick2(9.81)
-/** Share of speed a rolling ball keeps each tick: a 10 m/s pass rolls about 20 m. */
-export const ROLLING_KEEP = 0.992
+/** Share of speed a rolling ball keeps each tick: about 78% after a second, so a 10 m/s ball rolls about 40 m (#79). */
+export const ROLLING_KEEP = 0.996
 /** Share of speed a ball in the air keeps each tick. */
 export const AIR_KEEP = 0.998
 /** Share of its falling speed a ball keeps when it bounces. */
@@ -39,7 +39,7 @@ export const STANDING_M_PER_TICK = perTick(0.5)
 export const STAND_LEAD_M = 0.3
 /** The most the ball moves toward the carrier's feet in a tick, on top of their run: it catches up on a turn in a few ticks instead of jumping. */
 export const CONTROL_CATCH_M_PER_TICK = 0.2
-/** A ball arriving faster than this (a shot) bounces off a player instead of being controlled. */
+/** A ball arriving faster than this (a shot) bounces off a player instead of being controlled; a pass's own team-mate controls it at any pace (#79). */
 export const CONTROL_BELOW_M_PER_TICK = perTick(20)
 /** A ball bouncing off a player keeps this share of its speed, coming back the way it came. */
 export const BLOCK_KEEP = 0.4
@@ -124,7 +124,9 @@ export const PASS_INTO_SPACE_FROM = 0.5
 export const PASS_INTO_SPACE_M = { min: 10, max: 55 }
 /** A pass to a team-mate further off than this is a lofted long ball (#69). */
 export const PASS_LOFT_FROM_M = 25
-/** The lift of a lofted pass: it flies about 1.8 s before landing at the team-mate. */
-export const PASS_LOFT_LIFT_M_PER_TICK = perTick(9)
-/** A ground pass reaches its team-mate, or its spot in space, still this fast: firm, but easy to control. */
-export const PASS_ARRIVES_M_PER_TICK = perTick(8)
+/** The lift of a lofted pass: a low, fast path, about 1.2 s before landing at the team-mate (#79). */
+export const PASS_LOFT_LIFT_M_PER_TICK = perTick(5.9)
+/** A ground pass reaches its team-mate, or its spot in space, still this fast (#79). */
+export const PASS_ARRIVES_M_PER_TICK = perTick(18)
+/** A ground pass never leaves slower than this, so the ball always outruns the players (#79). */
+export const PASS_LEAVES_MIN_M_PER_TICK = perTick(22)

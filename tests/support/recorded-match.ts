@@ -2,7 +2,7 @@ import { aSheet } from '@aftertouch/contract/testing'
 import { ANGLES, createMatch, step, type Command, type MatchState } from '@aftertouch/engine'
 
 /** A known match for the replay (P2) and heap (P11) tests. */
-export const SHEET = aSheet({ seed: 1993, halfLengthMinutes: 2 })
+export const SHEET = aSheet({ seed: 1997, halfLengthMinutes: 2 })
 
 /** A recording: the commands sent at each tick, by tick. */
 export type Recording = Map<number, readonly Command[]>

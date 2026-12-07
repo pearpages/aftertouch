@@ -87,14 +87,14 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
 
 - **One command type** for both the human and the AI: `Move`, `Sprint`, `Kick`, `Pass`, `Tackle`, `Steal` and the
   human's `Switch`; `ChangeTactic` and `Substitute` to come. The AI never switches (P3).
-- **The ball.** A kick goes the way the kicker faces, with power 0–1 from the command: a
-  tap rolls along the ground, a full kick rises. For 20 ticks after it, aftertouch steers the
+- **The ball.** A kick goes the way the kicker faces, power 0–1: a
+  tap rolls, a full kick rises. For 20 ticks after it, aftertouch steers the
   ball from the kicker's held direction ([ADR-0012](docs/adr/0012-aftertouch-from-held-direction.md)).
   A pass goes to the nearest team-mate within 45° (#69), or held past 0.5 into space,
-  10–55 m (#70); it arrives at 8 m/s, or lofted beyond 25 m.
+  10–55 m (#70); it leaves at 22+ m/s, arrives at 18, or flies 1.2 s lofted beyond 25 m (#79).
   Players stop dead and turn at once; only speed builds up (#67).
   A sprint runs 25% faster while energy lasts. The carrier keeps it at their feet ([ADR-0016](docs/adr/0016-close-control.md)); a kick frees it, a nearer rival takes it. Posts and bar bounce it; the net
-  absorbs it.
+  stops it.
 - **Restarts.** The referee sets the ball down and teleports the taker beside it, opponents
   9.15 m away (2 m at a throw-in). At the kickoff the taker faces a partner, so an unaimed
   kick is a pass. Until the kick only the taker plays the ball, turning on the spot: the human
