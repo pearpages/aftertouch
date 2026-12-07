@@ -117,12 +117,12 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   full time nobody can play the ball.
 - **Report stats.** A kick is a shot when it heads for the goal the kicker attacks from within
   35 m and its straight line passes within 6 m of the posts; on target between them. Possession is the ticks of live play each side was last to touch
-  the ball. Corners and fouls are counted; cards and penalty goals reported; assists and subs not yet.
+  the ball. Corners and fouls counted; cards and penalty goals reported; assists and subs not yet.
 - **The state is mutated inside `step`, but stays plain data**, so it can be cloned and hashed.
-- **AI v0**: the player nearest the ball chases it, sprinting from 5 m (on the human's side, the human), steals
-  when locked, else tackles a carrier within 2 m (once booked or in their own box, only standing), dribbles and shoots from 25 m; the others hold their kickoff spot, shifted with the ball but no deeper than the goal area; the
-  keeper keeps the line and meets shots; with the ball, passes to the nearest team-mate 8–45 m
-  off and 8 m clear, else clears long. The tactic comes with #19.
+- **AI v0**: the player nearest the ball chases it, sprinting from 5 m (the human, on their side), steals
+  when locked, else tackles a carrier in 2 m (once booked or in their own box, only standing), dribbles, shoots from 25 m; the others hold their kickoff spot carried with the ball, 8 m beyond it in attack (defenders stop at halfway), 30% toward its side, never deeper than the goal area; the
+  keeper keeps the line, meets shots; with the ball, passes to the nearest team-mate 8–45 m
+  off, 8 m clear, else clears long. Tactics: #19.
 - **The event log is the source of truth** for the report, the sound and the score on screen.
 - **Floats, kept deterministic** ([ADR-0007](docs/adr/0007-deterministic-floats.md),
   [ADR-0011](docs/adr/0011-exact-math-helpers.md)): `+ − × ÷` and the exact `Math` helpers
