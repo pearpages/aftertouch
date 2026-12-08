@@ -8,6 +8,7 @@ import {
   paletteFor,
   spriteFor,
   type Pose,
+  type SpriteKit,
 } from './sprites.ts'
 
 /*
@@ -56,7 +57,7 @@ export const SPRITE_SHEET = {
   height: MARGIN * 2 + SHEET_ROWS.length * CELL_H + GAP + GROUND_ROW_H * 2,
 }
 
-type Kit = { readonly shirt: string; readonly shorts: string }
+type Kit = SpriteKit
 
 /**
  * Draws the sheet at 1:1 into `ctx`, `SPRITE_SHEET` in size, as it is at `tick` (60 a
@@ -70,7 +71,7 @@ export function spriteSheet(
   // One atlas per player look and kit, as in a match: each cell gets its own player id.
   const atlases = new Map<string, HTMLCanvasElement>()
   const atlasFor = (id: string, kit: Kit) => {
-    const key = `${id} ${kit.shirt}`
+    const key = `${id} ${kit.shirt} ${kit.shorts} ${kit.stripes ?? ''}`
     let atlas = atlases.get(key)
     if (atlas === undefined) {
       atlas = createCanvas()

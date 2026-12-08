@@ -7,6 +7,8 @@
 export interface KitColours {
   readonly shirt: string
   readonly shorts: string
+  /** The stripe colour of a striped shirt. Keepers and the referee wear plain shirts. */
+  readonly stripes?: string
 }
 
 /** The referee's kit: all black, so no keeper wears black. */
@@ -45,15 +47,19 @@ function pick(taken: readonly string[]): KitColours {
   return KEEPER_KITS.reduce((best, kit) => (gap(kit) > gap(best) ? kit : best))
 }
 
+/** A kit's shirt colours: the shirt, and its stripes if it has any. */
+const shirtColours = (kit: KitColours): string[] =>
+  kit.stripes === undefined ? [kit.shirt] : [kit.shirt, kit.stripes]
+
 /**
- * Each side's keeper kit: apart from both teams and the referee and, the away one, from the
- * home keeper.
+ * Each side's keeper kit: apart from both teams' shirts and stripes and the referee and, the
+ * away one, from the home keeper.
  */
 export function keeperKits(
   home: KitColours,
   away: KitColours,
 ): { home: KitColours; away: KitColours } {
-  const taken = [home.shirt, away.shirt, REFEREE_KIT.shirt]
+  const taken = [...shirtColours(home), ...shirtColours(away), REFEREE_KIT.shirt]
   const homeKeeper = pick(taken)
   return { home: homeKeeper, away: pick([...taken, homeKeeper.shirt]) }
 }

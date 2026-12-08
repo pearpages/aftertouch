@@ -21,7 +21,7 @@ export const KEY_BINDINGS: readonly (readonly [string, string])[] = [
  * goals with their minute and scorer, shots, on target and possession), and the keys. Each
  * line fits a column of `PAUSE_COLUMN_CHARS`.
  *
- * @example pauseScreen(buildReport(state), sheet).summary[0] // 'Vermells 1 - 0 Blaus'
+ * @example pauseScreen(buildReport(state), sheet).summary[0] // 'Barcelona 1 - 0 Madrid'
  */
 export function pauseScreen(
   report: MatchReport,

@@ -135,7 +135,7 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   angles), `camera/` (view size, lagged follow, clamped), `render/` (integer
   scale, sprites, ball, goal, flag, referee, lock ring, kits, moments, depth, renderer), `ports.ts`, `index.ts` (`startMatch`).
 - **Pixels:** a 384 × 216 canvas at 5 px per metre, integer-scaled, smoothing off.
-  Players: 13 × 22 px, outlined, cached per kit; eight directions,
+  Players: 13 × 22 px, outlined, cached per kit; plain or striped shirts (stripes 2 px, socks plain); eight directions,
   paced run, kicks, celebrations, throw-ins, back numbers; looks by id;
   keepers apart from both teams and the black referee.
   Ball: 7 × 7 px, rolling panels, heights at 8 px/m; score by minute.

@@ -41,7 +41,7 @@ tactics, so far). Each opens at `#/scenarios/<name>`: R plays it again, N and P
 go to the next and previous, Esc back to the list. In the tactics and team-layout scenarios, Shift with
 1 to 0 changes the rival's tactic too, and both teams start on 5. A run stops at a goal, a foul, the ball
 going out or its time limit, and the band above the pitch says how it ended.
-<http://localhost:5173/#/sprites> shows every player sprite, scaled up, in both sample kits.
+<http://localhost:5173/#/sprites> shows every player sprite, scaled up, in both sample kits: Barcelona's striped shirt and Madrid's white.
 
 The plan: a standalone demo at <https://aftertouch.pearpages.com> for friendlies, keyboard and
 gamepad on the desktop, and a package that Futbol Manager embeds.
