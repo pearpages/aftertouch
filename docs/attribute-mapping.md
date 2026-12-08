@@ -102,10 +102,31 @@ until they kick or pass it.
 
 ## Tactic
 
-- **Formation:** each player's base position, which shifts with the ball.
-- **Slider (0–100):** moves the whole block (0 = low block, 100 = all-out attack), and sets
-  how direct the AI's passing is and how hard it presses. Same meaning as in the manager:
-  a split between attack and defence, plus tempo.
+- **Formation:** each player's base position, which shifts with the ball. Defenders, then
+  midfielders, then forwards line up in banks at 66%, 38% and 15% of their half from halfway,
+  spread evenly across 56 m.
+- **Slider (0–100):** a split between attack and defence, as in the manager. With
+  `t = (slider − 50) / 50`, from −1 to +1 ([ADR-0021](adr/0021-tactics-change-in-play.md)):
+
+| What | Formula | 0 | 50 | 100 |
+|---|---|---|---|---|
+| The block's line, up the pitch from where the ball carries it | 12 × t m | −12 m | 0 | +12 m |
+| How far the block steps up when its side has the ball | 8 + 4 × t m | 4 m | 8 m | 12 m |
+| The block's width | × (1 + 0.15 × t) below 50, else × 1 | × 0.85 | × 1 | × 1 |
+| Who presses a rival carrier | 1; 2 from 70; 3 from 90 | 1 | 1 | 3 |
+| Where the second and third press | the rivals' half below 80, anywhere from 80 | | | anywhere |
+| How near our goal line a rival carrier must be before anyone presses | 25 + 25 × slider / 45 m below 50, else anywhere | 25 m | anywhere | anywhere |
+
+  A loose ball is always chased. On the human's side, the human does the pressing: the AI
+  presses only for the side it plays. The AI does not pass in open play yet, so the slider
+  sets no directness until it does.
+
+- **A change during the match** (a `tactic` command) re-forms the team: the outfield players,
+  ordered defenders first, then the deepest, then the most central, fill the new formation's
+  banks in that order. Within a bank they take its places from one touchline to the other as
+  they stand, so nobody crosses the pitch. The new places keep the team's depth: as far up or
+  back from the formation's own as the old ones were (none in a match; a scenario's layout
+  sets one). A player keeps their attributes in a new position.
 
 ## Open
 

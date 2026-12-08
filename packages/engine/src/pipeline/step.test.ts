@@ -216,7 +216,7 @@ describe('the AI and the human, together', () => {
       for (let i = 0; i < out.count; i++) {
         const c = out.items[i]!
         types.add(c.type)
-        if (c.type !== 'switch' && c.player === s.control.player) forHuman += 1
+        if ('player' in c && c.player === s.control.player) forHuman += 1
       }
     }
     while (state.clock.phase !== 'fullTime') stepWithAi(state, NONE, watched)

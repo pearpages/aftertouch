@@ -213,6 +213,59 @@ describe('the switch-cycle scenario', () => {
   })
 })
 
+describe('the tactics scenario (ADR-0021)', () => {
+  const tactics = SCENARIOS.find((s) => s.name === 'tactics')!
+
+  it('has the home eleven alone, the forward with the ball on the centre spot, and the keys on', () => {
+    const { state } = placeScenario(tactics)
+    expect(state.players.filter((p) => !p.outOfPlay).every((p) => p.side === 'home')).toBe(true)
+    expect(state.players.filter((p) => !p.outOfPlay)).toHaveLength(11)
+    expect(state.control.player).toBe(9)
+    expect(Math.abs(state.ball.x) + Math.abs(state.ball.y)).toBeLessThan(1)
+    expect(tactics.tacticKeys).toBe(true)
+  })
+
+  it('re-forms the eleven when a tactic command comes', () => {
+    const { state } = placeScenario(tactics)
+    step(state, [{ type: 'tactic', side: 'home', formation: '5-4-1', tactic: 0 }])
+    expect(state.teams.home).toEqual({ formation: '5-4-1', tactic: 0 })
+    expect(state.players.filter((p) => p.side === 'home' && p.position === 'DF')).toHaveLength(5)
+  })
+})
+
+describe('every tactic holds its formation in team-layout (ADR-0021)', () => {
+  const KEYS = [
+    ['4-2-4', 100],
+    ['3-4-3', 90],
+    ['4-3-3', 80],
+    ['3-5-2', 70],
+    ['4-4-2', 55],
+    ['4-4-2', 45],
+    ['4-5-1', 30],
+    ['5-3-2', 20],
+    ['5-4-1', 10],
+    ['5-4-1', 0],
+  ] as const
+
+  it.each(KEYS)(
+    '%s at %i: each line level and as many as the formation says',
+    (formation, tactic) => {
+      const { state } = placeScenario(SCENARIOS.find((s) => s.name === 'team-layout')!)
+      step(state, [{ type: 'tactic', side: 'home', formation, tactic }])
+      for (let k = 0; k < 600; k++) step(state, [])
+      const human = state.control.player
+      const counts = formation.split('-').map(Number)
+      ;(['DF', 'MF', 'FW'] as const).forEach((position, bank) => {
+        const line = state.players.filter((p) => p.side === 'home' && p.position === position)
+        expect(line).toHaveLength(counts[bank]!)
+        // Everyone but the human, who stands with the ball, on one line across the pitch.
+        const ys = line.filter((p) => p !== state.players[human]).map((p) => p.y)
+        expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(1.5)
+      })
+    },
+  )
+})
+
 describe('the scenario catalogue', () => {
   it('has names fit for a route, each once, and every scenario places', () => {
     const names = SCENARIOS.map((s) => s.name)

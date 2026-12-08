@@ -51,6 +51,9 @@ export function buildReport(state: MatchState, options: { simulated?: boolean } 
       const { secondYellow } = event
       events.push({ type: 'redCard', at: event.at, side: event.side, player, secondYellow })
       sentOffAt[player] = event.at.minute
+    } else if (event.type === 'tacticChange') {
+      const { side, formation, tactic } = event
+      events.push({ type: 'tacticChange', at: event.at, side, formation, tactic })
     } else if (event.type === 'foul') {
       fouls[event.side] += 1
     } else if (event.type === 'corner') {

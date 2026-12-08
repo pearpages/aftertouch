@@ -8,8 +8,10 @@ import {
   type Scenario,
   type ScenarioEnd,
 } from '@aftertouch/engine/testing'
+import type { Side } from '@aftertouch/contract'
 import { browserClock } from './browser-clock.ts'
 import { keyboardInput } from './input/keyboard.ts'
+import type { TacticKey } from './input/tactics.ts'
 import { createMatchLoop, type MatchLoop } from './loop/match-loop.ts'
 import type { InputSource, Renderer, WallClock } from './ports.ts'
 import { canvasRenderer } from './render/canvas-renderer.ts'
@@ -26,7 +28,10 @@ import { canvasRenderer } from './render/canvas-renderer.ts'
 export function createScenarioLoop(
   scenario: Scenario,
   deps: { clock: WallClock; input: InputSource; renderer: Renderer },
-  options: { onEnd?: (end: ScenarioEnd) => void } = {},
+  options: {
+    onEnd?: (end: ScenarioEnd) => void
+    onTactic?: (side: Side, key: TacticKey) => void
+  } = {},
 ): MatchLoop {
   const { sheet, state } = placeScenario(scenario)
   let ended = false
@@ -41,7 +46,15 @@ export function createScenarioLoop(
       options.onEnd?.(end)
     },
   }
-  const loop = createMatchLoop(sheet, { ...deps, renderer }, { from: state })
+  const loop = createMatchLoop(
+    sheet,
+    { ...deps, renderer },
+    {
+      from: state,
+      tacticKeys: scenario.tacticKeys === true,
+      ...(options.onTactic && { onTactic: options.onTactic }),
+    },
+  )
   return loop
 }
 
@@ -56,7 +69,10 @@ export function createScenarioLoop(
 export function startScenario(
   host: HTMLElement,
   scenario: Scenario,
-  options: { onEnd?: (end: ScenarioEnd) => void } = {},
+  options: {
+    onEnd?: (end: ScenarioEnd) => void
+    onTactic?: (side: Side, key: TacticKey) => void
+  } = {},
 ): { stop(): void; loop: MatchLoop } {
   const renderer = canvasRenderer(host)
   const input = keyboardInput(window)
@@ -73,5 +89,7 @@ export function startScenario(
 }
 
 export { SCENARIOS, slotOf, type Scenario, type ScenarioEnd } from '@aftertouch/engine/testing'
+
+export { TACTIC_KEYS, tacticLabel, type TacticKey } from './input/tactics.ts'
 
 export { SHEET_FACINGS, SHEET_ROWS, SPRITE_SHEET, spriteSheet } from './render/sprite-sheet.ts'

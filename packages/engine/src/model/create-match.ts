@@ -1,16 +1,11 @@
 import type { MatchSheet, PlayerSheet, Position, Side, TeamSheet } from '@aftertouch/contract'
 import { seedRng } from '../math/rng.ts'
 import { toParams } from './attributes.ts'
-import { PITCH_HALF_LENGTH_M } from './pitch.ts'
+import { formationSpot } from './formation.ts'
 import { kickOff } from './kickoff.ts'
 import { nearestTo } from './nearest.ts'
 import { NO_HOLD, type MatchState, type PlayerBody } from './state.ts'
 import { TICKS_PER_SECOND } from './time.ts'
-
-/** How deep each position lines up at kickoff, as a share of the own half from the halfway line. */
-const KICKOFF_DEPTH: Readonly<Record<Position, number>> = { GK: 0.95, DF: 0.66, MF: 0.38, FW: 0.15 }
-/** The width a bank spreads across at kickoff, in metres. */
-const KICKOFF_SPREAD_M = 56
 
 /**
  * A match at kickoff: both elevens lined up in their own halves by position, the ball on the
@@ -73,6 +68,10 @@ export function createMatch(sheet: MatchSheet): MatchState {
       heldTouch: NO_HOLD,
       received: -1,
     },
+    teams: {
+      home: { formation: sheet.home.formation, tactic: sheet.home.tactic },
+      away: { formation: sheet.away.formation, tactic: sheet.away.tactic },
+    },
   }
   kickOff(state)
   const { control } = state
@@ -87,15 +86,13 @@ export function createMatch(sheet: MatchSheet): MatchState {
 
 function lineUp(team: TeamSheet, side: Side): PlayerBody[] {
   // Home defends −y and faces +y; away is the mirror image.
-  const sign = side === 'home' ? -1 : 1
   const bank = (position: Position): readonly PlayerSheet[] =>
     team.starters.filter((p) => p.position === position)
+  const spot = { x: 0, y: 0 }
   return team.starters.map((player) => {
     const mates = bank(player.position)
-    const place = mates.indexOf(player)
-    const across = -KICKOFF_SPREAD_M / 2 + ((place + 1) * KICKOFF_SPREAD_M) / (mates.length + 1)
-    const x = sign * across
-    const y = sign * KICKOFF_DEPTH[player.position] * PITCH_HALF_LENGTH_M
+    formationSpot(side, player.position, mates.indexOf(player), mates.length, spot)
+    const { x, y } = spot
     return {
       id: player.id,
       side,

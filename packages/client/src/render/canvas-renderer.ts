@@ -13,6 +13,7 @@ import {
 import { PIXELS_PER_METRE, VIEW_HEIGHT_PX, VIEW_WIDTH_PX } from '../camera/camera.ts'
 import type { Camera, Charge, Frame, Renderer } from '../ports.ts'
 import { integerScale } from './scale.ts'
+import { tacticBanner } from '../input/tactics.ts'
 import { BALL_FRAMES, BALL_SIZE_PX, ballFrameOf, ballShadowOf, paintBallFrames } from './ball.ts'
 import { BALL, drawOrder } from './depth.ts'
 import {
@@ -693,8 +694,8 @@ function drawScore(ctx: CanvasRenderingContext2D, frame: Frame): void {
 const CALL_TICKS = 90
 
 /**
- * The referee's latest card or penalty, or the fourth official's stoppage board (+3), while it
- * is fresh, as banner text; otherwise null.
+ * The referee's latest card or penalty, the fourth official's stoppage board (+3), or a new
+ * tactic (ADR-0021), while it is fresh, as banner text; otherwise null.
  */
 function refereeCall(state: Frame['state']): string | null {
   for (let i = state.events.length - 1; i >= 0; i--) {
@@ -704,6 +705,7 @@ function refereeCall(state: Frame['state']): string | null {
     if (event.type === 'redCard') return 'RED CARD'
     if (event.type === 'yellowCard') return 'YELLOW CARD'
     if (event.type === 'stoppageTime') return `+${event.minutes}`
+    if (event.type === 'tacticChange') return tacticBanner(event)
   }
   return null
 }

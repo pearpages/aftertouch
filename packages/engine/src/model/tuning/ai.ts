@@ -25,6 +25,26 @@ export const CHASE_LOOKAHEAD_TICKS = 10
  * follows the ball with no push.
  */
 export const ATTACK_PUSH_M = 8
+/**
+ * The tactic slider (ADR-0021), with t = (slider − 50) / 50 from −1 to +1: the block's line
+ * moves up the pitch by this times t...
+ */
+export const TACTIC_LINE_M = 12
+/** ...its push with the ball grows by this times t... */
+export const TACTIC_PUSH_M = 4
+/** ...and below 50 it narrows by this share times −t. */
+export const TACTIC_NARROW = 0.15
+/** From this slider a second player presses a rival carrier, from the next a third... */
+export const PRESS_SECOND_FROM = 70
+export const PRESS_THIRD_FROM = 90
+/** ...in the rivals' half only, until this slider, from which they press anywhere. */
+export const PRESS_ANYWHERE_FROM = 80
+/**
+ * Below 50, nobody presses a rival carrier further from our goal line than this: 25 m at
+ * slider 0, and `PRESS_ZONE_M_PER_SLIDER` more per point of slider.
+ */
+export const PRESS_ZONE_M = 25
+export const PRESS_ZONE_M_PER_SLIDER = 25 / 45
 /** The block shifts toward the ball's side by this share of its x (#77). */
 export const BLOCK_SIDEWAYS = 0.3
 /** The block never holds a place nearer a touchline than this. */
@@ -51,6 +71,11 @@ export const LANE_CLEAR_M = 3
  */
 export const SUPPORT_NEAR_M = 8
 export const SUPPORT_FAR_M = 14
+/**
+ * They support only a carrier under pressure, a rival within 15 m of the ball; unpressed,
+ * everyone holds the formation's shape (ADR-0021).
+ */
+export const SUPPORT_PRESSED_M = 15
 /** A support spot this near another team-mate is left to them. */
 export const SUPPORT_APART_M = 5
 /** They choose again this often (0.25 s), each slot on its own tick. */
