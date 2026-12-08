@@ -1,12 +1,18 @@
+import type { Side } from '@aftertouch/contract'
 import { distanceTo, hasBall, nearestTo } from '../../model/nearest.ts'
 import type { MatchState } from '../../model/state.ts'
-import { RECEIVE_WITHIN_M, SWITCH_HOLD_TICKS, SWITCH_MARGIN_M } from '../../model/tuning/ai.ts'
+import {
+  RECEIVE_WITHIN_M,
+  SWITCH_AROUND_M,
+  SWITCH_HOLD_TICKS,
+  SWITCH_MARGIN_M,
+} from '../../model/tuning/ai.ts'
 
 /**
  * Picks the player the human controls, before the AI decides for the rest (ADR-0006). A
  * team-mate who receives the ball takes control at once, and a pass hands it over as the ball
  * nears them (#75): to its receiver within 5 m; into space, to its runner at once (#92). Defending, control follows the outfield player nearest the rival with the ball (or the
- * loose ball), when they are 1 m nearer than the controlled one, so it does not flicker. A switch command moves it to the next one nearest the ball, and control stays there for
+ * loose ball), when they are 1 m nearer than the controlled one, so it does not flicker. A switch command moves it round the outfield players within 25 m of the ball, nearest first: to the next one farther than the controlled one, and past the last back to the nearest; control stays there for
  * a second; when attacking too (#55), but never off the player with the ball at their feet. When the human's
  * side has a restart, the human takes it, a goal kick with the keeper. The keeper is the
  * human's too once they win the ball (#59) or catch it (#45), to play it out like anyone, and
@@ -47,7 +53,7 @@ export function updateControl(state: MatchState): void {
   }
   // A switch, defending or attacking (#55); never off the player with the ball at their feet.
   if (requested && !(ours && hasBall(state, control.player))) {
-    const next = nearestTo(state, control.side, ball.x, ball.y, control.player, false)
+    const next = nextAround(state, control.side, control.player)
     if (next !== -1) control.player = next
     control.heldTicks = SWITCH_HOLD_TICKS
     control.received = receivedBy
@@ -88,3 +94,33 @@ export function updateControl(state: MatchState): void {
   const gain = distanceTo(state, control.player, x, y) - distanceTo(state, nearest, x, y)
   if (gain > SWITCH_MARGIN_M) control.player = nearest
 }
+
+/**
+ * The next player a switch goes to: of `side`'s outfield players within SWITCH_AROUND_M of the
+ * ball, the nearest one farther from it than `current` (a tie goes by slot); past the farthest,
+ * the nearest of all but `current`. So pressing switch goes round everyone near the ball, not
+ * back and forth between two. Allocates nothing (P11).
+ */
+function nextAround(state: MatchState, side: Side, current: number): number {
+  const { ball } = state
+  const cur = state.players[current]
+  const curD2 = cur === undefined ? -1 : d2(cur.x - ball.x, cur.y - ball.y)
+  const around2 = SWITCH_AROUND_M * SWITCH_AROUND_M
+  let best = -1
+  let bestD2 = Infinity
+  for (let i = 0; i < state.players.length; i++) {
+    const p = state.players[i]!
+    if (p.side !== side || p.outOfPlay || p.position === 'GK' || i === current) continue
+    const pd2 = d2(p.x - ball.x, p.y - ball.y)
+    if (pd2 > around2) continue
+    const farther = pd2 > curD2 || (pd2 === curD2 && i > current)
+    if (farther && pd2 < bestD2) {
+      best = i
+      bestD2 = pd2
+    }
+  }
+  if (best !== -1) return best
+  return nearestTo(state, side, ball.x, ball.y, current, false)
+}
+
+const d2 = (dx: number, dy: number): number => dx * dx + dy * dy

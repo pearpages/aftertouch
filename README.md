@@ -56,7 +56,7 @@ keep the shape of the team around the ball, and when your side has it they step 
 way to give you a clear pass; the two nearest the ball move to stay 8–14 m from it with a clear
 line, so after a pass you still have one back. When you pass, the team-mate it is for waits for it, and you
 take over as the ball reaches them; defending, you control the player
-nearest the rival with the ball. S switches to the next one nearest it, attacking or defending
+nearest the rival with the ball. S goes round the team-mates within 25 m of the ball, nearest first, attacking or defending
 (never off the player with the ball). Right on the player
 with the ball you lock on (a mark at their feet) and follow them; D tries to steal it, never a
 foul. A little further off, F tackles (a slide when running); with nobody near, F does

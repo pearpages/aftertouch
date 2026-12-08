@@ -193,7 +193,7 @@ flowchart LR
    minute, minutes played, basic stats), and the manager applies it.
 
 First-release rules: restarts, fouls, cards, penalties, five subs; offside later. The controlled player switches
-to a pass's receiver as the ball nears, defending to the one nearest the carrier; S by hand.
+to a pass's receiver as the ball nears, defending to the carrier's nearest; S cycles players within 25 m.
 
 ## Build, test, deploy
 
