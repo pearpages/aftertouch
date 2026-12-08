@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { aSheet } from '@aftertouch/contract/testing'
 import { matchInPlay as createMatch } from '../../testing.ts'
 import type { MatchState } from '../../model/state.ts'
-import { SWITCH_HOLD_TICKS } from '../../model/tuning/ai.ts'
 import { updateControl } from './update-control.ts'
 
 /** A home match with every player far away, so each test places only the ones it needs. */
@@ -143,7 +142,7 @@ describe('who the human controls', () => {
     expect(state.control.player).toBe(5)
   })
 
-  it('switches on request when defending, to the next one nearest the ball, and stays there', () => {
+  it('switches on request when defending, to the next one nearest the ball, and stays there until another touch', () => {
     const state = scene()
     place(state, 5, 0, 19)
     place(state, 9, 0, 10)
@@ -153,9 +152,10 @@ describe('who the human controls', () => {
     updateControl(state)
     expect(state.control.player).toBe(9)
     expect(state.control.switchRequested).toBe(false)
-    state.ball.lastTouch = -1
-    for (let t = 0; t < SWITCH_HOLD_TICKS; t++) updateControl(state)
+    // However long, until someone else touches the ball: then it follows the ball again.
+    for (let t = 0; t < 600; t++) updateControl(state)
     expect(state.control.player).toBe(9)
+    state.ball.lastTouch = 13
     updateControl(state)
     expect(state.control.player).toBe(5)
   })
@@ -176,6 +176,19 @@ describe('who the human controls', () => {
       seen.push(state.control.player)
     }
     expect(seen).toEqual([9, 7, 3, 5, 9])
+  })
+
+  it('stops the player it leaves: they drop the human’s run and sprint', () => {
+    const state = scene()
+    place(state, 5, 0, 19)
+    place(state, 9, 0, 15)
+    state.control.player = 5
+    Object.assign(state.players[5]!, { intent: 256, sprinting: true })
+    state.control.switchRequested = true
+    updateControl(state)
+    expect(state.control.player).toBe(9)
+    expect(state.players[5]!.intent).toBe(null)
+    expect(state.players[5]!.sprinting).toBe(false)
   })
 
   it('ignores a switch while the human’s player has the ball at their feet', () => {
@@ -202,7 +215,7 @@ describe('who the human controls', () => {
     state.control.switchRequested = true
     updateControl(state)
     expect(state.control.player).toBe(7) // the next one nearest the ball
-    for (let t = 0; t < SWITCH_HOLD_TICKS + 30; t++) updateControl(state)
+    for (let t = 0; t < 90; t++) updateControl(state)
     expect(state.control.player).toBe(7) // not pulled back to the passer
     state.ball.lastTouch = 9 // a team-mate receives it
     updateControl(state)
@@ -234,7 +247,7 @@ describe('who the human controls', () => {
   it('moves control at once off a player sent off, to the team-mate nearest the ball', () => {
     const state = scene()
     state.control.player = 5
-    state.control.heldTicks = SWITCH_HOLD_TICKS
+    state.control.heldTouch = -1
     place(state, 9, 0, 15)
     state.players[5]!.outOfPlay = true
     updateControl(state)

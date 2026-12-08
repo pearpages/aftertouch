@@ -1,19 +1,14 @@
 import type { Side } from '@aftertouch/contract'
 import { distanceTo, hasBall, nearestTo } from '../../model/nearest.ts'
-import type { MatchState } from '../../model/state.ts'
-import {
-  RECEIVE_WITHIN_M,
-  SWITCH_AROUND_M,
-  SWITCH_HOLD_TICKS,
-  SWITCH_MARGIN_M,
-} from '../../model/tuning/ai.ts'
+import { NO_HOLD, type MatchState } from '../../model/state.ts'
+import { RECEIVE_WITHIN_M, SWITCH_AROUND_M, SWITCH_MARGIN_M } from '../../model/tuning/ai.ts'
 
 /**
  * Picks the player the human controls, before the AI decides for the rest (ADR-0006). A
  * team-mate who receives the ball takes control at once, and a pass hands it over as the ball
  * nears them (#75): to its receiver within 5 m; into space, to its runner at once (#92). Defending, control follows the outfield player nearest the rival with the ball (or the
- * loose ball), when they are 1 m nearer than the controlled one, so it does not flicker. A switch command moves it round the outfield players within 25 m of the ball, nearest first: to the next one farther than the controlled one, and past the last back to the nearest; control stays there for
- * a second; when attacking too (#55), but never off the player with the ball at their feet. When the human's
+ * loose ball), when they are 1 m nearer than the controlled one, so it does not flicker. A switch command moves it round the outfield players within 25 m of the ball, nearest first: to the next one farther than the controlled one, and past the last back to the nearest; control stays there until
+ * someone else touches the ball; when attacking too (#55), but never off the player with the ball at their feet. When the human's
  * side has a restart, the human takes it, a goal kick with the keeper. The keeper is the
  * human's too once they win the ball (#59) or catch it (#45), to play it out like anyone, and
  * the AI's again the moment the other side has it; a parry stays the AI's. A player
@@ -23,19 +18,33 @@ import {
 export function updateControl(state: MatchState): void {
   const control = state.control
   if (control.side === 'none') return
+  const before = control.player
+  pickControlled(state)
+  // The player left behind drops the human's last move, so they do not run on by themselves:
+  // the AI, or nothing for a scenario's still player, decides for them from now on.
+  const left = state.players[before]
+  if (left !== undefined && control.player !== before) {
+    left.intent = null
+    left.sprinting = false
+  }
+}
+
+function pickControlled(state: MatchState): void {
+  const control = state.control
+  if (control.side === 'none') return
   const requested = control.switchRequested
   control.switchRequested = false
   const { ball, restart } = state
   if (state.players[control.player]?.outOfPlay === true) {
     // Sent off: control goes at once to the team-mate nearest the ball.
     control.player = nearestTo(state, control.side, ball.x, ball.y, -1, false)
-    control.heldTicks = 0
+    control.heldTouch = NO_HOLD
   }
   // The human's side has a restart: they take it, a goal kick with the keeper (#59).
   const taker = state.players[restart.taker]
   if (restart.waiting && taker !== undefined && taker.side === control.side) {
     control.player = restart.taker
-    control.heldTicks = 0
+    control.heldTouch = NO_HOLD
     return
   }
   const toucher = state.players[ball.lastTouch]
@@ -49,25 +58,26 @@ export function updateControl(state: MatchState): void {
     // The side lost the ball: the keeper goes back to the AI, to guard the goal (#59).
     const outfield = nearestTo(state, control.side, ball.x, ball.y, -1, false)
     if (outfield !== -1) control.player = outfield
-    control.heldTicks = 0
+    control.heldTouch = NO_HOLD
   }
   // A switch, defending or attacking (#55); never off the player with the ball at their feet.
   if (requested && !(ours && hasBall(state, control.player))) {
     const next = nextAround(state, control.side, control.player)
     if (next !== -1) control.player = next
-    control.heldTicks = SWITCH_HOLD_TICKS
+    control.heldTouch = ball.lastTouch
     control.received = receivedBy
     return
   }
   if (receivedBy !== -1 && receivedBy !== control.received) {
     control.player = receivedBy
     control.received = receivedBy
-    control.heldTicks = 0
+    control.heldTouch = NO_HOLD
     return
   }
-  if (control.heldTicks > 0) {
-    control.heldTicks -= 1
-    return
+  // A switch holds until someone else touches the ball: the human's choice is not undone.
+  if (control.heldTouch !== NO_HOLD) {
+    if (ball.lastTouch === control.heldTouch) return
+    control.heldTouch = NO_HOLD
   }
   if (ours) {
     // The side has the ball. On its way, a pass hands control to who it is for, or into space
