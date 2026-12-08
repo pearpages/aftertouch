@@ -1,7 +1,7 @@
 # 0023. Striped kits: an optional stripe colour in contract version 2
 
 - **Date:** 2026-12-08
-- **Status:** Proposed
+- **Status:** Accepted
 
 ## Context
 
