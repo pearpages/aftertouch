@@ -1,4 +1,5 @@
 import {
+  buildReport,
   matchMinute,
   GOAL_AREA_HALF_WIDTH_M,
   GOAL_DEPTH_M,
@@ -13,6 +14,8 @@ import {
 import { PIXELS_PER_METRE, VIEW_HEIGHT_PX, VIEW_WIDTH_PX } from '../camera/camera.ts'
 import type { Camera, Charge, Frame, Renderer } from '../ports.ts'
 import { integerScale } from './scale.ts'
+import { tossCoin, tossWinner } from './toss.ts'
+import { pauseScreen } from './pause-screen.ts'
 import { tacticBanner } from '../input/tactics.ts'
 import { BALL_FRAMES, BALL_SIZE_PX, ballFrameOf, ballShadowOf, paintBallFrames } from './ball.ts'
 import { BALL, drawOrder } from './depth.ts'
@@ -102,11 +105,18 @@ export function canvasRenderer(host: HTMLElement): Renderer & { dispose(): void 
   return {
     draw(frame) {
       drawPitch(ctx, frame.camera)
+      // During the toss, only the empty pitch under the coin: the line-ups would give it away.
+      if (frame.toss !== null) {
+        drawToss(ctx, frame, frame.toss)
+        screenCtx.drawImage(view, 0, 0, screen.width, screen.height)
+        return
+      }
       const { ball, tick } = frame.state
       const ref = referee.update(ball.x, ball.y, tick + frame.alpha)
       drawBodies(ctx, frame, players, ballSprite, goals, flag, ref)
       drawMinimap(ctx, frame)
       drawScore(ctx, frame)
+      if (frame.paused) drawPauseScreen(ctx, frame)
       screenCtx.drawImage(view, 0, 0, screen.width, screen.height)
     },
     dispose() {
@@ -681,14 +691,95 @@ function drawScore(ctx: CanvasRenderingContext2D, frame: Frame): void {
   ctx.fillRect(4, 4, ctx.measureText(text).width + 6, 11)
   ctx.fillStyle = LINE
   ctx.fillText(text, 7, 6)
-  if (frame.paused) banner(ctx, 'PAUSED')
-  else if (state.clock.phase !== 'play')
+  if (frame.paused) return
+  if (state.clock.phase !== 'play')
     banner(ctx, state.clock.phase === 'halfTime' ? 'HALF TIME' : 'FULL TIME')
   else {
     const call = refereeCall(state)
     if (call !== null) banner(ctx, call)
   }
 }
+
+/**
+ * The coin toss before kickoff, `progress` 0–1 through it: the coin, home's shirt on one face
+ * and away's on the other, rises spinning and lands on the team that attacks up the screen in
+ * the first half; then the screen says so.
+ */
+function drawToss(ctx: CanvasRenderingContext2D, frame: Frame, progress: number): void {
+  const { sheet, state } = frame
+  const upTeam = tossWinner(state.homeEnd)
+  const coin = tossCoin(progress, upTeam)
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.55)'
+  ctx.fillRect(0, 0, VIEW_WIDTH_PX, VIEW_HEIGHT_PX)
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.font = '16px monospace'
+  ctx.fillStyle = MARKER
+  ctx.fillText('COIN TOSS', VIEW_WIDTH_PX / 2, 22)
+  const team = sheet[coin.face]
+  const cx = VIEW_WIDTH_PX / 2
+  const cy = VIEW_HEIGHT_PX / 2 + 4 - coin.liftPx
+  ctx.beginPath()
+  ctx.ellipse(cx, cy, Math.max(1, TOSS_COIN_PX * coin.width), TOSS_COIN_PX, 0, 0, 2 * Math.PI)
+  ctx.fillStyle = team.kit.shirt
+  ctx.fill()
+  ctx.lineWidth = 2
+  ctx.strokeStyle = MARKER
+  ctx.stroke()
+  if (coin.width > 0.5) {
+    ctx.fillStyle = team.kit.shorts
+    ctx.fillText(team.name.slice(0, 1).toUpperCase(), cx, cy + 1)
+  }
+  if (coin.landed) {
+    const other = upTeam === 'home' ? 'away' : 'home'
+    ctx.font = '8px monospace'
+    ctx.fillStyle = LINE
+    ctx.fillText(`${sheet[upTeam].name.toUpperCase()} ATTACK UP`, cx, VIEW_HEIGHT_PX - 40)
+    ctx.fillText(`${sheet[other].name.toUpperCase()} ATTACK DOWN`, cx, VIEW_HEIGHT_PX - 28)
+  }
+  ctx.textAlign = 'start'
+}
+
+/** The coin's radius, in pixels. */
+const TOSS_COIN_PX = 22
+
+/** The pause screen's text, kept while the match stands still on one tick. */
+let paused: { state: Frame['state']; tick: number; text: ReturnType<typeof pauseScreen> } | null =
+  null
+
+/**
+ * Paused, the whole view darkens under PAUSED, the match so far (as the report sums it up at
+ * full time) on the left and the keys on the right.
+ */
+function drawPauseScreen(ctx: CanvasRenderingContext2D, frame: Frame): void {
+  const { tick } = frame.state
+  if (paused === null || paused.state !== frame.state || paused.tick !== tick) {
+    paused = { state: frame.state, tick, text: pauseScreen(buildReport(frame.state), frame.sheet) }
+  }
+  const { summary, keys } = paused.text
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.8)'
+  ctx.fillRect(0, 0, VIEW_WIDTH_PX, VIEW_HEIGHT_PX)
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.font = '16px monospace'
+  ctx.fillStyle = MARKER
+  ctx.fillText('PAUSED', VIEW_WIDTH_PX / 2, 16)
+  ctx.textAlign = 'start'
+  ctx.textBaseline = 'top'
+  ctx.font = '8px monospace'
+  const column = (lines: readonly string[], x: number, heading: string) => {
+    ctx.fillStyle = MARKER
+    ctx.fillText(heading, x, PAUSE_TOP_PX)
+    ctx.fillStyle = LINE
+    lines.forEach((line, i) => ctx.fillText(line, x, PAUSE_TOP_PX + (i + 2) * PAUSE_LINE_PX))
+  }
+  column(summary, 12, 'MATCH')
+  column(keys, VIEW_WIDTH_PX / 2 + 24, 'KEYS')
+}
+
+/** Where the pause screen's columns start, and its line height, in pixels. */
+const PAUSE_TOP_PX = 34
+const PAUSE_LINE_PX = 10
 
 /** How long a card, a penalty or the stoppage board stays on screen (1.5 s). */
 const CALL_TICKS = 90

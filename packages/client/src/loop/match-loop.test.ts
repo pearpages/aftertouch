@@ -16,6 +16,7 @@ import {
   FULL_FORCE_TICKS,
   FULL_PASS_POWER_TICKS,
   FULL_POWER_TICKS,
+  TOSS_MS,
 } from './match-loop.ts'
 
 /** A wall clock the test drives: `frame(ms)` advances time and runs the frame callback. */
@@ -416,5 +417,38 @@ describe('the tactic keys (ADR-0021)', () => {
     input.hold({ digit: 1 })
     clock.frame(STEP_MS)
     expect(loop.state.teams.home.tactic).toBe(50)
+  })
+})
+
+describe('the coin toss before kickoff', () => {
+  it('plays out first: no tick and no key until it is over, then the match starts', () => {
+    const clock = fakeClock()
+    const input = fakeInput()
+    const render = fakeRenderer()
+    const loop = createMatchLoop(
+      aSheet(),
+      { clock: clock.clock, input: input.input, renderer: render.renderer },
+      { toss: true },
+    )
+    loop.start()
+    input.hold({ up: true, pause: true })
+    clock.frame(STEP_MS)
+    clock.frame(TOSS_MS / 2)
+    expect(loop.state.tick).toBe(0)
+    expect(render.frames.at(-1)!.toss).toBeCloseTo(0.5, 1)
+    input.hold({})
+    clock.frame(TOSS_MS / 2)
+    expect(render.frames.at(-1)!.toss).toBeNull()
+    clock.frame(STEP_MS)
+    expect(loop.state.tick).toBeGreaterThan(0)
+    expect(render.frames.at(-1)!.paused).toBe(false)
+  })
+
+  it('has none without the option: a scenario starts at once', () => {
+    const { clock, render, loop } = setup()
+    loop.start()
+    clock.frame(STEP_MS)
+    expect(render.frames.at(-1)!.toss).toBeNull()
+    expect(loop.state.tick).toBe(1)
   })
 })

@@ -5,7 +5,8 @@ import { createMatchLoop, type MatchLoop } from './loop/match-loop.ts'
 import { canvasRenderer } from './render/canvas-renderer.ts'
 
 /**
- * Plays a match in `host`: adds the screen, listens to the keyboard and runs the loop. The
+ * Plays a match in `host`: adds the screen, listens to the keyboard and runs the loop, after a
+ * coin toss that shows which way each team plays. The
  * sheet must already be valid (`validateSheet`). `onFullTime` gets the match report once, at
  * full time; the screen stays until `stop`, which removes it and the listeners.
  *
@@ -22,7 +23,11 @@ export function startMatch(
 ): { stop(): void; loop: MatchLoop } {
   const renderer = canvasRenderer(host)
   const input = keyboardInput(window)
-  const loop = createMatchLoop(sheet, { clock: browserClock, input, renderer }, options)
+  const loop = createMatchLoop(
+    sheet,
+    { clock: browserClock, input, renderer },
+    { ...options, toss: true },
+  )
   loop.start()
   return {
     loop,

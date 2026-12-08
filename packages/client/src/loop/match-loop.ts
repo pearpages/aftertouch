@@ -32,6 +32,8 @@ const NONE: readonly Command[] = []
 const BODIES = 23 // 22 players and the ball
 /** Ticks shoot must be held for full power (0.5 s), the hardest shot; a one-tick tap is power 0. */
 export const FULL_POWER_TICKS = 30
+/** How long the coin toss before kickoff lasts, in milliseconds: the spin, then the result. */
+export const TOSS_MS = 3000
 /**
  * Ticks pass must be held for full power (0.8 s), the longest ball into space. Slower than a
  * shot, so half the bar, where a pass stops going to a team-mate, is about 0.4 s (#100).
@@ -97,6 +99,11 @@ export function createMatchLoop(
      * sheet's tactic, since the manager decides the other side's (P3).
      */
     tacticKeys?: boolean
+    /**
+     * Before kickoff, a coin toss shows which way each team plays (the engine's toss); the
+     * match starts once it is over. A match has one; a scenario does not.
+     */
+    toss?: boolean
     /** Called when a number key sends a tactic, with the side and the key's tactic. */
     onTactic?: (side: Side, key: TacticKey) => void
   } = {},
@@ -113,6 +120,8 @@ export function createMatchLoop(
   let pauseHeld = false
   let paused = false
   let digitHeld = -1
+  /** When the coin toss began: −2 before its first frame, −1 with no toss or once it is over. */
+  let tossFromMs = options.toss ? -2 : -1
   /** Tactics picked by a number key, sent with the next tick's commands. */
   const tacticCommands: Command[] = []
   let shootTicks = 0
@@ -214,6 +223,17 @@ export function createMatchLoop(
   }
 
   const frame = (nowMs: number) => {
+    // The toss plays out before anything else: no tick, no key, until it is over.
+    if (tossFromMs !== -1) {
+      if (tossFromMs === -2) tossFromMs = nowMs
+      const toss = (nowMs - tossFromMs) / TOSS_MS
+      lastMs = nowMs
+      if (toss < 1) {
+        drawFrame(0, toss)
+        return
+      }
+      tossFromMs = -1
+    }
     const held = deps.input.read()
     if (held.pause && !pauseHeld) paused = !paused
     pauseHeld = held.pause
@@ -228,17 +248,21 @@ export function createMatchLoop(
       reported = true
       options.onFullTime?.(buildReport(state))
     }
+    drawFrame(due.alpha, null)
+  }
+
+  const drawFrame = (alpha: number, toss: number | null) =>
     deps.renderer.draw({
       state,
       previous,
-      alpha: due.alpha,
+      alpha,
       camera,
       controlled: state.control.player,
       sheet,
       paused,
       charge: chargeOf(shootTicks, passTicks, tackling, stealing),
+      toss,
     })
-  }
 
   // Scenario tactics start both sides on key 5, the human's last so its banner shows.
   if (options.tacticKeys) {

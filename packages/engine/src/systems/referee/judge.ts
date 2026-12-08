@@ -141,7 +141,7 @@ function restartAfterFoul(state: MatchState): void {
   const { foul } = state
   const fouling = state.players[foul.by]!.side
   const side = other(fouling)
-  const end = defendedEnd(fouling, state.clock.half)
+  const end = defendedEnd(state, fouling)
   if (inPenaltyArea(foul.x, foul.y, end)) {
     emit(state, { type: 'penalty', tick: state.tick, at: matchMinute(state), side })
     const y = end * (PITCH_HALF_LENGTH_M - PENALTY_SPOT_M)
@@ -277,7 +277,7 @@ const WALL_SLOTS: number[] = []
 function wall(state: MatchState): void {
   const { restart } = state
   const defenders = other(restart.side)
-  const goalY = defendedEnd(defenders, state.clock.half) * PITCH_HALF_LENGTH_M
+  const goalY = defendedEnd(state, defenders) * PITCH_HALF_LENGTH_M
   const dx = -restart.x
   const dy = goalY - restart.y
   const toGoal = Math.sqrt(dx * dx + dy * dy)
@@ -324,7 +324,7 @@ function nearestOutfield(state: MatchState, side: Side, x: number, y: number): n
  */
 function aim(state: MatchState): number {
   const { restart } = state
-  const attacks = -defendedEnd(restart.side, state.clock.half)
+  const attacks = -defendedEnd(state, restart.side)
   if (restart.kind === 'throwIn') return angleOf(-Math.sign(restart.x), attacks * 0.5)
   if (restart.kind === 'corner') {
     const end = Math.sign(restart.y)
@@ -350,7 +350,7 @@ function keeperOf(state: MatchState, side: Side): number {
 
 /** The side defending `end` in this half. */
 function sideDefending(state: MatchState, end: End): Side {
-  return defendedEnd('home', state.clock.half) === end ? 'home' : 'away'
+  return defendedEnd(state, 'home') === end ? 'home' : 'away'
 }
 
 const other = (side: Side): Side => (side === 'home' ? 'away' : 'home')

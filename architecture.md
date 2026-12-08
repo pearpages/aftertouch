@@ -93,7 +93,7 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   A pass goes to the nearest team-mate within 22.5°, else 45° (#69, #105), or held past half power into space,
   10–55 m (#70), run onto by the team-mate there first, controlled (#92); it leaves at 33+ m/s,
   arrives at 27, or flies 1 s lofted past 25 m (#101).
-  Players stop dead, turn at once (#67).
+  Players stop, turn at once (#67).
   Sprinting is 25% faster while energy lasts. The carrier keeps it at their feet ([ADR-0016](docs/adr/0016-close-control.md)); a kick frees it, a nearer rival takes it. Posts and bar bounce it; nets stop it.
 - **Restarts.** The referee sets the ball down and teleports the taker beside it, opponents
   9.15 m away (2 m at a throw-in). At the kickoff the taker faces a partner, so an unaimed
@@ -111,10 +111,10 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
 - **The keeper** (#45): after their reaction time they dive at a shot out of standing reach;
   in their box it is caught (by `keeping` and pace), held beyond any rival until kicked, or parried wide.
 - **The clock** ([ADR-0006](docs/adr/0006-match-length-and-first-release-scope.md)). A half of
-  2, 3 or 4 real minutes is 45 match minutes (160, 240 or 320 ticks each). Minutes read as on
-  TV: 1′ to 45′, then 45+1. Goals, fouls, cards, penalties and slow restarts add match seconds (`STOPPAGE_SECONDS`), announced at 45′ and 90′ rounded up, at
-  most +5. Home
-  defends −y in half 1, then +y. After full time nobody plays the ball.
+  2, 3 or 4 real minutes is 45 match minutes (160, 240 or 320 ticks each). Minutes read
+  1′ to 45′, then 45+1. Goals, fouls, cards, penalties and slow restarts add match seconds (`STOPPAGE_SECONDS`), announced at 45′ and 90′ rounded up, at
+  most +5. A seeded
+  toss, shown as a coin, picks home's first-half end. After full time nobody plays the ball.
 - **Report stats.** A shot heads for goal from within 35 m, its line within 6 m of the
   posts; on target between them. Possession: live ticks by last touch. Corners, fouls, cards and penalty goals counted; assists, subs later.
 - **The event log is the source of truth**: report, sound, on-screen score.
@@ -138,13 +138,13 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   Players: 13 × 22 px, outlined, cached per kit; eight directions,
   paced run, kicks, celebrations, throw-ins, back numbers; looks by id;
   keepers apart from both teams and the black referee.
-  Ball: 7 × 7 px, rolling panels, heights at 8 px/m; camera on it; score by minute.
+  Ball: 7 × 7 px, rolling panels, heights at 8 px/m; score by minute.
   Goals, flags: depth-sorted (#109).
 - **Input → commands per tick**, for the human's player. I J K
   L send a move when they change or control moves; S sends a switch; F a kick and D a pass
   when let go, with power from how long it was held (full at 0.5 s, a pass 0.8 s; a bar shows it); without the ball F
   tackles and D steals at once. Aftertouch is the
-  direction still held just after a kick, never after a pass. Space pauses. 1–0 set
+  direction still held just after a kick, never after a pass. Space pauses, showing summary and keys. 1–0 set
   our tactic (in scenarios: Shift, rival's).
 - **A recording is the sheet, the seed and the human's commands:** replays, tests, bug reports.
 - **Menus (pause, tactic, subs) are drawn on the canvas in pixel art**, no HTML overlay

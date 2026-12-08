@@ -69,7 +69,7 @@ export function advancePlayers(state: MatchState): void {
       p.vy = sinOf(p.intent) * speed
     } else if (carrier !== undefined) {
       // Locked and holding no direction: shadow the carrier, a step goal-side of them (#57).
-      const goalSide = defendedEnd(p.side, state.clock.half) * LOCK_GOAL_SIDE_M
+      const goalSide = defendedEnd(state, p.side) * LOCK_GOAL_SIDE_M
       let vx = carrier.vx + (carrier.x - p.x) * LOCK_CLOSE_PER_TICK
       let vy = carrier.vy + (carrier.y + goalSide - p.y) * LOCK_CLOSE_PER_TICK
       const speed = Math.sqrt(vx * vx + vy * vy)

@@ -35,7 +35,10 @@ if (import.meta.env.DEV) {
 }
 
 function playMatch(host: HTMLElement): void {
-  const result = validateSheet(sampleSheet)
+  // A fresh seed for every friendly, so the toss, and everything else left to chance, differs
+  // each time. Futbol Manager sends its own.
+  const seed = crypto.getRandomValues(new Uint32Array(1))[0]!
+  const result = validateSheet({ ...sampleSheet, seed })
   if (!result.ok) {
     const report = document.createElement('pre')
     report.className = 'demo__errors'
