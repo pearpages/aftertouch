@@ -42,7 +42,7 @@ export interface ScenarioPlayer extends PlayerRef {
 export interface Scenario {
   /** Lower-case words joined by hyphens: the route, `#/scenarios/<name>`. */
   readonly name: string
-  /** The group it is listed under: Formation, Passing, Winning the ball back, Fouls, Shots, The keeper. */
+  /** The group it is listed under: Formation, Controls, Passing, Winning the ball back, Fouls, Shots, The keeper. */
   readonly group: string
   /** One line on what to try. */
   readonly tryThis: string
