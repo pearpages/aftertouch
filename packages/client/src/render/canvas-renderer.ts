@@ -48,6 +48,8 @@ import {
 const GRASS = ['#2e7d32', '#338a37']
 const LINE = '#e8f5e9'
 const MARKER = '#ffeb3b'
+/** The arrow over the rival with the ball: the one to win it back from. */
+const RIVAL_MARKER = '#ff3d3d'
 /** The power bar's fill (#98): orange for a shot, cyan for a pass. */
 const SHOT_POWER = '#ff7a1a'
 const PASS_POWER = '#4dd0e1'
@@ -377,6 +379,11 @@ function drawBodies(
   const { restart } = state
   // The carrier the human's player is locked on (#57), marked at their feet.
   const locked = state.players[frame.controlled]?.lockedOn ?? -1
+  // The rival with the ball at their feet or in their hands, marked over their head.
+  const humanSide = state.control.side
+  const held = state.ball.carrier !== -1 ? state.ball.carrier : state.ball.hands
+  const rivalWithBall =
+    humanSide !== 'none' && held >= 0 && state.players[held]!.side !== humanSide ? held : -1
   art.kicks.observe(state.ball, state.tick)
   const scored = {
     home: scoredAgoTicks(state.events, 'home', state.tick, CELEBRATE_TICKS),
@@ -445,12 +452,10 @@ function drawBodies(
       sprite.width,
       sprite.height,
     )
+    if (i === rivalWithBall) drawArrow(ctx, sx, sy - SPRITE_HEIGHT_PX + 1, RIVAL_MARKER)
     if (i === frame.controlled) {
       const head = sy - SPRITE_HEIGHT_PX + 1
-      ctx.fillStyle = MARKER
-      ctx.fillRect(sx - 2, head - 4, 5, 1)
-      ctx.fillRect(sx - 1, head - 3, 3, 1)
-      ctx.fillRect(sx, head - 2, 1, 1)
+      drawArrow(ctx, sx, head, MARKER)
       const barLeft = sx - Math.floor(SPRITE_WIDTH_PX / 2)
       let barTop = head - 7
       if (p.energy < 1) {
@@ -496,6 +501,14 @@ function drawReferee(
     sprite.width,
     sprite.height,
   )
+}
+
+/** A 5-pixel arrow pointing down at the head of the player standing at `sx`, in `colour`. */
+function drawArrow(ctx: CanvasRenderingContext2D, sx: number, head: number, colour: string) {
+  ctx.fillStyle = colour
+  ctx.fillRect(sx - 2, head - 4, 5, 1)
+  ctx.fillRect(sx - 1, head - 3, 3, 1)
+  ctx.fillRect(sx, head - 2, 1, 1)
 }
 
 /** A bar the width of a sprite, 2 px tall, filled `full` (0–1) of the way in `colour`. */

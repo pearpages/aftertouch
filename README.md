@@ -31,7 +31,7 @@ pnpm build             # the demo into packages/demo/dist
 ```
 
 In `pnpm dev`, <http://localhost:5173/#/scenarios> lists prepared situations to try over and
-over (a short pass, the whole team's layout and switching with S, so far). Each opens at `#/scenarios/<name>`: R plays it again, N and P
+over (a short pass, winning the ball back, the whole team's layout and switching with S, so far). Each opens at `#/scenarios/<name>`: R plays it again, N and P
 go to the next and previous, Esc back to the list. A run stops at a goal, a foul, the ball
 going out or its time limit, and the band above the pitch says how it ended.
 <http://localhost:5173/#/sprites> shows every player sprite, scaled up, in both sample kits.
@@ -56,7 +56,7 @@ keep the shape of the team around the ball, and when your side has it they step 
 way to give you a clear pass; the two nearest the ball move to stay 8–14 m from it with a clear
 line, so after a pass you still have one back. When you pass, the team-mate it is for waits for it, and you
 take over as the ball reaches them; defending, you control the player
-nearest the rival with the ball. S goes round the team-mates within 25 m of the ball, nearest first, and keeps the one you pick until someone else touches the ball; the one you leave stops and goes back to their place. It works attacking or defending
+nearest the rival with the ball, who has a red arrow over their head. S goes round the team-mates within 25 m of the ball, nearest first, and keeps the one you pick until someone else touches the ball; the one you leave stops and goes back to their place. It works attacking or defending
 (never off the player with the ball). Right on the player
 with the ball you lock on (a mark at their feet) and follow them; D tries to steal it, never a
 foul. A little further off, F tackles (a slide when running); with nobody near, F does
