@@ -40,6 +40,17 @@ describe('keeperKits', () => {
     }
   })
 
+  it('dresses keepers apart from a team’s stripes as well as its shirt', () => {
+    // Yellow stripes on a blue shirt: the first keeper kit, yellow, would clash.
+    const striped = { ...BLUE, stripes: YELLOW.shirt }
+    const keepers = keeperKits(striped, RED)
+    for (const keeper of [keepers.home, keepers.away]) {
+      expect(colourDistance(keeper.shirt, YELLOW.shirt)).toBeGreaterThanOrEqual(
+        KEEPER_CLASH_DISTANCE,
+      )
+    }
+  })
+
   it('skips the first keeper kit when a team already wears it', () => {
     expect(keeperKits(RED, BLUE).home).toBe(KEEPER_KITS[0])
     expect(keeperKits(YELLOW, BLUE).home).not.toBe(KEEPER_KITS[0])

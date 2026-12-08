@@ -42,6 +42,7 @@ import {
   poseOf,
   runDistances,
   spriteFor,
+  type SpriteKit,
 } from './sprites.ts'
 
 /*
@@ -235,8 +236,8 @@ function playerArt() {
   return {
     run: strides.advance,
     kicks,
-    atlas(id: string, kit: { shirt: string; shorts: string }, number?: number): HTMLCanvasElement {
-      const key = `${id} ${kit.shirt} ${kit.shorts}`
+    atlas(id: string, kit: SpriteKit, number?: number): HTMLCanvasElement {
+      const key = `${id} ${kit.shirt} ${kit.shorts} ${kit.stripes ?? ''}`
       let atlas = atlases.get(key)
       if (atlas === undefined) {
         atlas = document.createElement('canvas')

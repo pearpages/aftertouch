@@ -10,11 +10,13 @@ import { TICKS_PER_SECOND } from '@aftertouch/engine'
  *   S  shirt (also the socks)      U  shirt, lit     T  shirt, shaded
  *   P  shorts (also the collar and cuffs)            Q  shorts, shaded
  *   b  boot
+ *   V  stripe                      W  stripe, lit   R  stripe, shaded
  *
  * `outline` adds the outline on the shaded bottom and right edges only, each pixel a dark tone
  * of what it borders: o (hair, boots), X (shirt), Y (shorts), Z (skin). The lit top and left
  * edges have none, so the line stays thin. N is the shirt number, painted on the back by
- * `paintAtlas`.
+ * `paintAtlas`. The shirt's stripe columns are lettered V, W and R by `striped`: a plain kit
+ * colours them as the shirt, a striped one in its stripe colour. The socks stay plain.
  *
  * A standing sprite is drawn 13 × 22 px, a lying one 22 × 5 across the pitch, 11 × 10 up or
  * down it and 16 × 13 on a diagonal; the outline adds a pixel all round. Only the right-facing sides are drawn; the left ones are their mirror. The renderer
@@ -22,7 +24,7 @@ import { TICKS_PER_SECOND } from '@aftertouch/engine'
  */
 
 /** The letters a sprite may hold, in the order a `Palette` lists their colours. */
-export const LETTERS = 'hHslkeSUTPQboXYZN'
+export const LETTERS = 'hHslkeSUTPQboXYZNVWR'
 
 type Rows = readonly string[]
 
@@ -78,8 +80,27 @@ const HEAD = {
 const SHORTS = ['...PPPPPPQ...', '...PPPPPPQ...', '...PPQ.PPQ...']
 const SIDE_SHORTS = ['....PPPPPP...', '....PPPPPQ...', '....PPPPPQ...']
 
+/** A shirt letter and its stripe letter. */
+const STRIPE_OF: Readonly<Record<string, string>> = { S: 'V', U: 'W', T: 'R' }
+
+/**
+ * A table with its shirt pixels in the stripe columns relettered as stripes: two columns on,
+ * two off, a stripe either side of the middle of the chest. Two pixels wide, so the colours
+ * do not blur into one at the game's scale.
+ */
+export function striped(rows: Rows): Rows {
+  return rows.map((row) =>
+    [...row].map((c, x) => (((x + 1) & 3) < 2 ? (STRIPE_OF[c] ?? c) : c)).join(''),
+  )
+}
+
+/** Each table striped, keys kept. */
+function stripedEach<T extends Record<string, Rows>>(tables: T): T {
+  return Object.fromEntries(Object.entries(tables).map(([key, rows]) => [key, striped(rows)])) as T
+}
+
 /** Shirt, arms and shorts, 9 rows. */
-const BODY = {
+const BODY = stripedEach({
   frontStand: [
     '....USPST....',
     '..UUUSSSSTT..',
@@ -155,7 +176,7 @@ const BODY = {
     '....TTTTTT...',
     ...SIDE_SHORTS,
   ],
-} satisfies Record<string, Rows>
+} satisfies Record<string, Rows>)
 
 /** Legs and boots, 6 rows: thighs, knees, sock tops, socks, boots. */
 const LEGS = {
@@ -321,7 +342,7 @@ const overlay = (rows: Rows, over: Rows): Rows =>
   )
 
 /** Both arms raised either side of the head, down to the shoulders. */
-const ARMS_UP: Rows = [
+const ARMS_UP: Rows = striped([
   '.l.........k.',
   '.l.........k.',
   '.l.........k.',
@@ -329,10 +350,10 @@ const ARMS_UP: Rows = [
   '.U.........T.',
   '..U.......T..',
   '..U.......T..',
-]
+])
 
 /** An arm raised behind a side-facing head, for a throw-in. */
-const ARM_UP_SIDE: Rows = [
+const ARM_UP_SIDE: Rows = striped([
   '..l..........',
   '..l..........',
   '..P..........',
@@ -341,7 +362,7 @@ const ARM_UP_SIDE: Rows = [
   '..U..........',
   '..UU.........',
   '...U.........',
-]
+])
 
 /** One direction's frames. */
 interface Direction {
@@ -513,6 +534,9 @@ const OUTLINE_OF: Readonly<Record<string, string>> = {
   S: 'X',
   U: 'X',
   T: 'X',
+  V: 'X',
+  W: 'X',
+  R: 'X',
   P: 'Y',
   Q: 'Y',
   s: 'Z',
@@ -577,13 +601,16 @@ export function compile(rows: Rows, atlasX = 0, numberTop = -1, spotY = rows.len
   return { width, height: rows.length, runs, atlasX, numberTop, spotY }
 }
 
+/** A row with its stripe letters read as the shirt's. */
+const plain = (row: string): string => row.replace(/[VWR]/g, (c) => 'SUT'['VWR'.indexOf(c)]!)
+
 /** Every sprite, outlined and laid side by side in the atlas. */
 const ALL: Sprite[] = []
 const add = (rows: Rows, back = false, ground = false): Sprite => {
   const last = ALL[ALL.length - 1]
   const outlined = outline(rows)
   // The number sits on the shirt's back, its top on the first full row of torso.
-  const numberTop = back ? outlined.findIndex((r) => r.slice(4, 11) === 'TUSSSST') : -1
+  const numberTop = back ? outlined.findIndex((r) => plain(r.slice(4, 11)) === 'TUSSSST') : -1
   // Lying across the pitch the bottom row is on the spot, as standing; a taller body lying up
   // or down it sits on the spot nearer its middle.
   const bottom = outlined.length - 1
@@ -895,11 +922,16 @@ export const shade = (hex: string): string => mix(hex, 0, 0.3)
 /** A `#rrggbb` colour lightened 30% toward white. */
 export const light = (hex: string): string => mix(hex, 255, 0.3)
 
+/** A kit as the sprites need it: `stripes` is the stripe colour, absent for a plain shirt. */
+export interface SpriteKit {
+  readonly shirt: string
+  readonly shorts: string
+  readonly stripes?: string
+}
+
 /** The palette for a kit and a player's looks. */
-export function paletteFor(
-  kit: { readonly shirt: string; readonly shorts: string },
-  looks: Looks,
-): Palette {
+export function paletteFor(kit: SpriteKit, looks: Looks): Palette {
+  const stripe = kit.stripes ?? kit.shirt
   const [skinLit, skin, skinShade] = looks.skin
   const [hair, hairLit] = looks.hair
   return [
@@ -920,6 +952,9 @@ export function paletteFor(
     outlineOf(kit.shorts),
     outlineOf(skin),
     numberColour(kit),
+    stripe,
+    light(stripe),
+    shade(stripe),
   ]
 }
 
@@ -932,11 +967,16 @@ function brightness(hex: string): number {
   return (0.299 * ((n >> 16) & 0xff) + 0.587 * ((n >> 8) & 0xff) + 0.114 * (n & 0xff)) / 255
 }
 
-/** The shirt number's colour: the shorts' when they stand out on the shirt, else white or black. */
-export function numberColour(kit: { readonly shirt: string; readonly shorts: string }): string {
+/**
+ * The shirt number's colour: the shorts' when they stand out on the shirt and its stripes,
+ * else white or black, whichever stands out on the two on average.
+ */
+export function numberColour(kit: SpriteKit): string {
   const shirt = brightness(kit.shirt)
-  if (Math.abs(brightness(kit.shorts) - shirt) > 0.35) return kit.shorts
-  return shirt > 0.5 ? '#141414' : '#ffffff'
+  const stripe = kit.stripes === undefined ? shirt : brightness(kit.stripes)
+  const shorts = brightness(kit.shorts)
+  if (Math.abs(shorts - shirt) > 0.35 && Math.abs(shorts - stripe) > 0.35) return kit.shorts
+  return (shirt + stripe) / 2 > 0.5 ? '#141414' : '#ffffff'
 }
 
 /** The canvas calls a sprite needs: only `fillStyle` and `fillRect`. */

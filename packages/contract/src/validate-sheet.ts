@@ -10,6 +10,7 @@ import {
   type Formation,
   type MatchSheet,
   type Position,
+  type SheetVersion,
 } from './sheet.ts'
 
 /** One problem in a match sheet: where it is, as a path like `home.starters[3].attributes.pace`, and what is wrong. */
@@ -34,8 +35,8 @@ export function validateSheet(input: unknown): Result<MatchSheet, readonly Sheet
   if (!isObject(input)) {
     return fail([{ path: '', message: `must be a match sheet object, got ${shown(input)}` }])
   }
-  if (!SUPPORTED_VERSIONS.includes(input['version'] as number)) {
-    const supported = SUPPORTED_VERSIONS.join(', ')
+  if (!SUPPORTED_VERSIONS.includes(input['version'] as SheetVersion)) {
+    const supported = SUPPORTED_VERSIONS.join(' or ')
     return fail([
       {
         path: 'version',
@@ -83,7 +84,7 @@ export function validateSheet(input: unknown): Result<MatchSheet, readonly Sheet
       continue
     }
     if (side === 'home') homeId = team['id']
-    checkTeam(team, side, check, playerIds)
+    checkTeam(team, side, check, playerIds, input['version'] as SheetVersion)
     if (side === 'away' && isText(team['id']) && team['id'] === homeId) {
       check(false, 'away.id', `must differ from the home team's id, both are ${shown(team['id'])}`)
     }
@@ -99,6 +100,7 @@ function checkTeam(
   side: string,
   check: Check,
   playerIds: Map<string, string>,
+  version: SheetVersion,
 ): void {
   check(isText(team['id']), `${side}.id`, `must be a non-empty string, got ${shown(team['id'])}`)
   check(
@@ -114,6 +116,18 @@ function checkTeam(
         typeof kit[part] === 'string' && /^#[0-9a-f]{6}$/i.test(kit[part]),
         `${side}.kit.${part}`,
         `must be a colour as #rrggbb, got ${shown(kit[part])}`,
+      )
+    }
+    if (kit['stripes'] !== undefined) {
+      check(
+        typeof kit['stripes'] === 'string' && /^#[0-9a-f]{6}$/i.test(kit['stripes']),
+        `${side}.kit.stripes`,
+        `must be a colour as #rrggbb, or left out for a plain shirt, got ${shown(kit['stripes'])}`,
+      )
+      check(
+        version !== 1,
+        `${side}.kit.stripes`,
+        'stripes need contract version 2: send version 2, or leave stripes out',
       )
     }
   } else {

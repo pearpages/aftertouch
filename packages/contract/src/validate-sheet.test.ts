@@ -53,16 +53,20 @@ describe('validateSheet', () => {
 
   describe('the contract version', () => {
     it('refuses a version this Aftertouch does not support, and says what to do', () => {
-      const errors = errorsOf(aSheet({ version: 2 as 1 }))
+      const errors = errorsOf(aSheet({ version: 3 as 2 }))
       expect(errors).toHaveLength(1)
       expect(errors[0]?.path).toBe('version')
-      expect(errors[0]?.message).toContain('version 2')
-      expect(errors[0]?.message).toContain('supports 1')
+      expect(errors[0]?.message).toContain('version 3')
+      expect(errors[0]?.message).toContain('supports 1 or 2')
+    })
+
+    it('still accepts a version 1 sheet, which is a version 2 sheet without stripes', () => {
+      expect(errorsOf(aSheet({ version: 1 }))).toEqual([])
     })
 
     it('checks the version before anything else, so a newer sheet is not reported field by field', () => {
       const newer = breaking((s) => {
-        s.version = 2
+        s.version = 3
         s.home.starters = []
         s.seed = -1
       })
@@ -108,6 +112,20 @@ describe('validateSheet', () => {
     it('needs kit colours as #rrggbb', () => {
       const sheet = aSheet({ home: aTeam({ kit: { shirt: 'red', shorts: '#FFFFFF' } }) })
       expect(pathsOf(sheet)).toEqual(['home.kit.shirt'])
+    })
+
+    it('takes an optional stripes colour, as #rrggbb', () => {
+      const striped = { shirt: '#9b1c3c', shorts: '#1d3f8f', stripes: '#1d3f8f' }
+      expect(errorsOf(aSheet({ home: aTeam({ kit: striped }) }))).toEqual([])
+      const bad = { ...striped, stripes: 'blue' }
+      expect(pathsOf(aSheet({ home: aTeam({ kit: bad }) }))).toEqual(['home.kit.stripes'])
+    })
+
+    it('refuses stripes on a version 1 sheet, which had none', () => {
+      const striped = { shirt: '#9b1c3c', shorts: '#1d3f8f', stripes: '#1d3f8f' }
+      const errors = errorsOf(aSheet({ version: 1, away: aTeam({ id: 'b', kit: striped }) }))
+      expect(errors.map((e) => e.path)).toEqual(['away.kit.stripes'])
+      expect(errors[0]?.message).toContain('version 2')
     })
 
     it('plays one of the manager’s formations', () => {

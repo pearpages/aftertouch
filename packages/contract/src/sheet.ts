@@ -4,10 +4,13 @@
  */
 
 /** The contract version this package writes and reads. */
-export const CONTRACT_VERSION = 1
+export const CONTRACT_VERSION = 2
+
+/** A version `validateSheet` accepts: a version 1 sheet is a version 2 sheet without stripes. */
+export type SheetVersion = 1 | 2
 
 /** Versions `validateSheet` accepts. A new version is added here when it is supported. */
-export const SUPPORTED_VERSIONS: readonly number[] = [CONTRACT_VERSION]
+export const SUPPORTED_VERSIONS: readonly SheetVersion[] = [1, CONTRACT_VERSION]
 
 export type Position = 'GK' | 'DF' | 'MF' | 'FW'
 
@@ -83,6 +86,8 @@ export interface Kit {
   readonly shirt: string
   /** `#rrggbb` */
   readonly shorts: string
+  /** `#rrggbb`: vertical stripes of this colour on the shirt; none when absent. Since version 2. */
+  readonly stripes?: string
 }
 
 export interface TeamSheet {
@@ -99,7 +104,7 @@ export interface TeamSheet {
 }
 
 export interface MatchSheet {
-  readonly version: typeof CONTRACT_VERSION
+  readonly version: SheetVersion
   /** Seeds the engine's PRNG: an unsigned 32-bit integer. */
   readonly seed: number
   readonly halfLengthMinutes: HalfLengthMinutes

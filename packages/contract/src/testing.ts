@@ -74,7 +74,7 @@ export function aTeam(overrides: Partial<TeamSheet> = {}): TeamSheet {
   }
 }
 
-/** A valid friendly: version 1, seed 42, 3 + 3 minutes, the human at home, `home` against `away`. */
+/** A valid friendly: the current version, seed 42, 3 + 3 minutes, the human at home, `home` against `away`. */
 export function aSheet(overrides: Partial<MatchSheet> = {}): MatchSheet {
   return {
     version: CONTRACT_VERSION,

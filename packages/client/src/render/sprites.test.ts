@@ -233,6 +233,49 @@ describe('palettes', () => {
     expect(palette[LETTERS.indexOf('S')]).toBe('#c62828')
     expect(palette[LETTERS.indexOf('P')]).toBe('#ffffff')
   })
+
+  it('a plain kit colours the stripe letters as the shirt', () => {
+    const palette = paletteFor({ shirt: '#c62828', shorts: '#ffffff' }, looksFor('home-1'))
+    for (const [stripe, shirt] of [
+      ['V', 'S'],
+      ['W', 'U'],
+      ['R', 'T'],
+    ] as const) {
+      expect(palette[LETTERS.indexOf(stripe)]).toBe(palette[LETTERS.indexOf(shirt)])
+    }
+  })
+
+  it('a striped kit colours them in the stripe colour, lit and shaded', () => {
+    const kit = { shirt: '#9b1c3c', shorts: '#1d3f8f', stripes: '#1d3f8f' }
+    const palette = paletteFor(kit, looksFor('home-1'))
+    expect(palette[LETTERS.indexOf('S')]).toBe('#9b1c3c')
+    expect(palette[LETTERS.indexOf('V')]).toBe('#1d3f8f')
+    expect(palette[LETTERS.indexOf('W')]).toBe(light('#1d3f8f'))
+    expect(palette[LETTERS.indexOf('R')]).toBe(shade('#1d3f8f'))
+  })
+})
+
+describe('striped shirts', () => {
+  it('stripe the chest in columns two wide, and leave the socks plain', () => {
+    for (const facing of [DOWN, UP, RIGHT, LEFT]) {
+      const rows = render({ kind: 'stand' }, facing)
+      const chest = rows.slice(9, 13).join('')
+      expect(chest).toMatch(/[VWR]/)
+      expect(chest).toMatch(/[SUT]/)
+      // Below the shorts: the legs and socks.
+      expect(rows.slice(17).join('')).not.toMatch(/[VWR]/)
+    }
+  })
+
+  it('stripe a run, a kick and the raised arms of a celebration too', () => {
+    for (const pose of [
+      { kind: 'run', distanceM: 0.6 },
+      { kind: 'kick' },
+      { kind: 'celebrate', frame: 0 },
+    ] as Pose[]) {
+      expect(render(pose, DOWN).join('')).toMatch(/[VWR]/)
+    }
+  })
 })
 
 describe('compile', () => {
@@ -244,7 +287,7 @@ describe('compile', () => {
 
   it('refuses ragged rows and unknown letters', () => {
     expect(() => compile(['SS', 'S'])).toThrow(/row 1/)
-    expect(() => compile(['SW'])).toThrow(/'W'/)
+    expect(() => compile(['Sq'])).toThrow(/'q'/)
   })
 })
 
@@ -350,5 +393,18 @@ describe('the shirt number', () => {
     expect(numberColour({ shirt: '#c62828', shorts: '#ffffff' })).toBe('#ffffff')
     expect(numberColour({ shirt: '#1565c0', shorts: '#0d1b2a' })).toBe('#ffffff')
     expect(numberColour({ shirt: '#ffeb3b', shorts: '#fff59d' })).toBe('#141414')
+  })
+
+  it('on stripes, takes the shorts only when they stand out on both colours', () => {
+    // Blue shorts on garnet and blue stripes: white stands out on both.
+    expect(numberColour({ shirt: '#9b1c3c', shorts: '#1d3f8f', stripes: '#1d3f8f' })).toBe(
+      '#ffffff',
+    )
+    expect(numberColour({ shirt: '#9b1c3c', shorts: '#ffffff', stripes: '#1d3f8f' })).toBe(
+      '#ffffff',
+    )
+    expect(numberColour({ shirt: '#f4f4f4', shorts: '#14213d', stripes: '#e0e0e0' })).toBe(
+      '#14213d',
+    )
   })
 })
