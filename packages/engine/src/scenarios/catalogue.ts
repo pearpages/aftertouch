@@ -23,18 +23,20 @@ export const SCENARIOS: readonly Scenario[] = [
     group: 'Winning the ball back',
     tryThis:
       'Chase down the blue forward running at your goal and win the ball back: steal it with D up close, or tackle with F.',
-    // The blue forward breaks from their own half towards the home goal (−y), which has no
-    // keeper. You start a step behind them; a team-mate is out wide and a defender stands in
-    // their path, to switch to with S. Only the player you control goes for the ball.
+    // The blue forward breaks from the far end of the pitch, by their own goal, towards the
+    // home goal (−y), which has no keeper. You start beside them, a step goal-side; a team-mate
+    // waits in the middle and a defender holds the halfway line in their path, still until you
+    // switch to them with S: on the AI, their place, set back by the ball's start, would pull
+    // them into our goal. Only the player you control goes for the ball.
     players: [
-      { side: 'away', n: 9, x: 0, y: 15 },
-      { side: 'home', n: 6, x: -3, y: 17 },
-      { side: 'home', n: 7, x: 15, y: 0 },
-      { side: 'home', n: 3, x: -2, y: -15 },
+      { side: 'away', n: 9, x: 0, y: 45 },
+      { side: 'home', n: 6, x: -3, y: 44 },
+      { side: 'home', n: 7, x: 5, y: 25 },
+      { side: 'home', n: 3, x: -2, y: -3, does: 'still' },
     ],
     human: { side: 'home', n: 6 },
     withBall: { side: 'away', n: 9 },
-    limitSeconds: 20,
+    limitSeconds: 30,
   },
   {
     name: 'team-layout',
