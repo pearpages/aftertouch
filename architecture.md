@@ -200,9 +200,9 @@ to a pass's receiver as the ball nears, defending to the carrier's nearest; S cy
 A pnpm workspace of four packages under `packages/`, with Node and pnpm pinned in `mise.toml`.
 Versions are decided only in [docs/stack.md](docs/stack.md). Every package is consumed from
 source: nothing is compiled, `noEmit` is on and relative imports carry `.ts`. `pnpm build`
-runs Vite on the demo only, into static files for GitHub Pages; packaging the library for
-Futbol Manager comes with the integration (#28). `contract` and `engine` have no DOM lib in
-their tsconfig (P2). Prettier formats code, not Markdown: prose is wrapped by hand. CI is #7.
+runs Vite on the demo only, into static files for GitHub Pages; packaging for Futbol
+Manager comes with #28. `contract` and `engine` have no DOM lib in their tsconfig (P2).
+Prettier formats code, not Markdown: prose is wrapped by hand.
 
 ### How it's tested
 
@@ -212,14 +212,15 @@ The principles a lint rule can guard (P2, P4, P7, P8, P10, P11) are in `eslint.c
 Vitest, with one named project per package plus `workspace` (repo-level tests in `tests/`,
 e.g. that `contract` and `engine` have no runtime dependencies). Tests sit next
 to the code, one file per engine module. Two repo-level tests guard the engine whole, through
-its facade, on a match a simple bot plays and records (`tests/support/recorded-match.ts`):
+its facade, on a match a bot plays and records (`tests/support/recorded-match.ts`):
 
 - `tests/engine-replay.test.ts` (P2): the recording replays to the same state hash and match
-  report, also from a copy of the state taken at half-time, and the hash is pinned. A change
-  to how the engine plays changes it on purpose: check the report, then update it.
+  report, also from a half-time copy of the state, and the hash is pinned. Engine
+  changes change it on purpose: check the report, then update it.
 - `tests/engine-heap.test.ts` (P11): after two warm-up matches, a third is stepped in windows
   of 1,000 ticks with a full garbage collection before each; a typical tick must leave under
   800 bytes, no window over 1,024, and a whole match must keep only its event log.
 
-Later: AI-vs-AI harness bands (#5). One command, run once:
-`pnpm test -- --run`, never watch mode.
+Later: AI-vs-AI harness bands (#5). Locally, `pnpm test -- --run`, never watch mode. CI
+runs lint, typecheck, format, build, tests and `pnpm coverage` (per-package floors, ADR-0022)
+on every push and PR.
