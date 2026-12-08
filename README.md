@@ -58,7 +58,7 @@ line, so after a pass you still have one back. When you pass, the team-mate it i
 take over as the ball reaches them; defending, you control the player
 nearest the rival with the ball, who has a red arrow over their head. S goes round the team-mates within 25 m of the ball, nearest first, and keeps the one you pick until someone else touches the ball; the one you leave stops and goes back to their place. It works attacking or defending
 (never off the player with the ball). Right on the player
-with the ball you lock on (a mark at their feet) and follow them; D tries to steal it, never a
+with the ball you lock on (a pulsing yellow ring round their feet) and follow them; D tries to steal it, never a
 foul. A little further off, F tackles (a slide when running); with nobody near, F does
 nothing. A foul gives a free kick, or a penalty in the box,
 and may earn a card: a slide from behind most of all, and a second yellow sends the player

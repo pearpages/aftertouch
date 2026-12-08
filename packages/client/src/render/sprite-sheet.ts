@@ -13,9 +13,9 @@ import {
 /*
  * Every player sprite on one sheet, for looking at the art (#95): the demo's dev-only
  * `#/sprites` page draws it, scaled up. Two kits side by side; in each, a column per direction
- * and a row per pose, the run and the celebration animated. Lying sprites along the bottom, a row
- * per kit: down, sliding and diving, each facing right then left; beside them the ball's four
- * frames, then the ball rolling.
+ * and a row per pose, the run and the celebration animated. Along the bottom, a row per kit: a
+ * slide each way, in the columns' order (a fall is the same art turned round), then a dive right
+ * and left; beside them the ball's four frames, then the ball rolling.
  */
 
 /** The facings of the sheet's columns: down, down-right, right, up-right, up, then the left. */
@@ -35,8 +35,9 @@ const CELL_W = 17
 const CELL_H = 26
 const MARGIN = 4
 const GAP = 8
-const LYING_CELL_W = 27
-const LYING_ROW_H = 10
+const SLIDE_CELL_W = 20
+const DIVE_CELL_W = 27
+const GROUND_ROW_H = 18
 
 /** Shirt numbers for the sheet's players, one and two digits. */
 const SHEET_NUMBERS = [1, 4, 7, 9, 10, 11, 14, 23, 5, 8]
@@ -52,7 +53,7 @@ const BLOCK_W = SHEET_FACINGS.length * CELL_W
 /** The sheet's size in pixels, before scaling. */
 export const SPRITE_SHEET = {
   width: MARGIN * 2 + BLOCK_W * 2 + GAP,
-  height: MARGIN * 2 + SHEET_ROWS.length * CELL_H + GAP + LYING_ROW_H * 2,
+  height: MARGIN * 2 + SHEET_ROWS.length * CELL_H + GAP + GROUND_ROW_H * 2,
 }
 
 type Kit = { readonly shirt: string; readonly shorts: string }
@@ -85,8 +86,18 @@ export function spriteSheet(
     }
     return atlas
   }
-  const draw = (pose: Pose, facing: number, id: string, kit: Kit, x: number, y: number) => {
+  /** Draws a pose at (x, y), its top left, or with `bottom` its bottom row on y. */
+  const draw = (
+    pose: Pose,
+    facing: number,
+    id: string,
+    kit: Kit,
+    x: number,
+    y: number,
+    bottom = false,
+  ) => {
     const { sprite, mirror } = spriteFor(pose, facing)
+    if (bottom) y -= sprite.height - 1
     ctx.drawImage(
       atlasFor(id, kit),
       sprite.atlasX,
@@ -132,18 +143,27 @@ export function spriteSheet(
         })
       })
     })
-    const lyingTop = MARGIN + SHEET_ROWS.length * CELL_H + GAP
-    const lying: Pose[] = [{ kind: 'lying' }, { kind: 'sliding' }, { kind: 'diving' }]
+    const groundTop = MARGIN + SHEET_ROWS.length * CELL_H + GAP
     kits.forEach((kit, k) => {
-      lying.forEach((pose, p) => {
-        ;[0, 512].forEach((facing, m) => {
-          const x = MARGIN + (p * 2 + m) * LYING_CELL_W
-          draw(pose, facing, `sheet-lying-${p}`, kit, x, lyingTop + k * LYING_ROW_H)
-        })
+      const bottom = groundTop + (k + 1) * GROUND_ROW_H - 2
+      SHEET_FACINGS.forEach((facing, col) => {
+        draw(
+          { kind: 'sliding' },
+          facing,
+          `sheet-slide-${k}`,
+          kit,
+          MARGIN + col * SLIDE_CELL_W,
+          bottom,
+          true,
+        )
+      })
+      ;[0, 512].forEach((facing, m) => {
+        const x = MARGIN + SHEET_FACINGS.length * SLIDE_CELL_W + m * DIVE_CELL_W
+        draw({ kind: 'diving' }, facing, `sheet-dive-${k}`, kit, x, bottom, true)
       })
     })
     // The ball (#97): its four frames, then rolling at a pass's pace.
-    const ballLeft = MARGIN + 6 * LYING_CELL_W + GAP
+    const ballLeft = MARGIN + SHEET_FACINGS.length * SLIDE_CELL_W + 2 * DIVE_CELL_W + GAP
     const frameOf = (k: number) =>
       k < BALL_FRAMES.length ? k : ballFrameOf(tick * BALL_ROLL_M_PER_TICK)
     for (let k = 0; k <= BALL_FRAMES.length; k++) {
@@ -154,7 +174,7 @@ export function spriteSheet(
         BALL_SIZE_PX,
         BALL_SIZE_PX,
         ballLeft + k * (BALL_SIZE_PX + 4) + (k === BALL_FRAMES.length ? 4 : 0),
-        lyingTop + 4,
+        groundTop + 4,
         BALL_SIZE_PX,
         BALL_SIZE_PX,
       )

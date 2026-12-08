@@ -16,8 +16,8 @@ import { TICKS_PER_SECOND } from '@aftertouch/engine'
  * edges have none, so the line stays thin. N is the shirt number, painted on the back by
  * `paintAtlas`.
  *
- * A standing sprite is drawn 13 × 22 px, a lying one 22 × 5; the outline adds a pixel all
- * round. Only the right-facing sides are drawn; the left ones are their mirror. The renderer
+ * A standing sprite is drawn 13 × 22 px, a lying one 22 × 5 across the pitch, 11 × 10 up or
+ * down it and 16 × 13 on a diagonal; the outline adds a pixel all round. Only the right-facing sides are drawn; the left ones are their mirror. The renderer
  * paints each sprite once per palette into an atlas (`ATLAS`) and copies from it after that.
  */
 
@@ -422,7 +422,7 @@ const DIRECTIONS = {
   up: front(HEAD.back),
 } satisfies Record<string, Direction>
 
-/** Lying on the ground, head to the right: down after a slide or a fall. */
+/** Lying on the ground, head to the right. */
 const LYING: Rows = [
   '..............UUl.....',
   'bbSSSlsPPPUUSSSSShhh..',
@@ -430,6 +430,74 @@ const LYING: Rows = [
   'bbTTTkkQQQTTTTTTThhs..',
   '.b...........TTk......',
 ]
+
+/** A table turned left to right. */
+const mirrored = (rows: Rows): Rows => rows.map((row) => [...row].reverse().join(''))
+
+/**
+ * A slide, feet first the way it goes, on the right-facing side; the left is the mirror. Seen
+ * from the stand, a body lying up or down the pitch is shorter than one lying across it. A
+ * fall lies head first, so it is the slide the other way round.
+ */
+const SLIDES = {
+  right: mirrored(LYING),
+  /** Boots leading up the pitch, legs apart, arms out, the back of the head nearest. */
+  up: [
+    '..bb.......',
+    '..SS....bb.',
+    '..SS....SS.',
+    '...ls..sk..',
+    '...PPPPPQ..',
+    '...USSSST..',
+    'lUUUSSSSTTk',
+    '...hhhhh...',
+    '...hHHhh...',
+    '....hhh....',
+  ],
+  /** Boots leading down the pitch, legs apart, arms out, the face behind them. */
+  down: [
+    '....hhh....',
+    '...hHHhh...',
+    '...hlesk...',
+    'lUUUSSSSTTk',
+    '...USSSST..',
+    '...PPPPPQ..',
+    '...ls..sk..',
+    '..SS....SS.',
+    '..SS....bb.',
+    '..bb.......',
+  ],
+  upRight: [
+    '............bbb.',
+    '...........SSb..',
+    '..........SSS...',
+    '.........lss....',
+    '........PPPQ....',
+    '.......PPPQ.....',
+    '....lUUSSST.....',
+    '.....USSSSTk....',
+    '....USSSTT......',
+    '...TTTTT........',
+    '..hhhhh.........',
+    '.hHHhh..........',
+    '..hhh...........',
+  ],
+  downRight: [
+    '...hhh..........',
+    '..hHHhh.........',
+    '..hlesk.........',
+    '...UUSST........',
+    '..lUUSSSST......',
+    '....USSSSTk.....',
+    '.....USSSTT.....',
+    '.......PPPQ.....',
+    '........PPPQ....',
+    '.........lss....',
+    '..........SSS...',
+    '...........SSb..',
+    '............bbb.',
+  ],
+} satisfies Record<string, Rows>
 
 /** A keeper's dive, head and hands to the right. */
 const DIVING: Rows = [
@@ -483,10 +551,12 @@ export interface Sprite {
   readonly atlasX: number
   /** The top row of the shirt number on its back, or −1 when the back is not shown. */
   readonly numberTop: number
+  /** The row drawn on the player's spot: the feet standing, about the middle lying. */
+  readonly spotY: number
 }
 
 /** Turns a table into runs, so a row of one colour is one `fillRect`. */
-export function compile(rows: Rows, atlasX = 0, numberTop = -1): Sprite {
+export function compile(rows: Rows, atlasX = 0, numberTop = -1, spotY = rows.length - 1): Sprite {
   const width = rows[0]?.length ?? 0
   const runs: number[] = []
   rows.forEach((row, y) => {
@@ -504,17 +574,26 @@ export function compile(rows: Rows, atlasX = 0, numberTop = -1): Sprite {
       x = end
     }
   })
-  return { width, height: rows.length, runs, atlasX, numberTop }
+  return { width, height: rows.length, runs, atlasX, numberTop, spotY }
 }
 
 /** Every sprite, outlined and laid side by side in the atlas. */
 const ALL: Sprite[] = []
-const add = (rows: Rows, back = false): Sprite => {
+const add = (rows: Rows, back = false, ground = false): Sprite => {
   const last = ALL[ALL.length - 1]
   const outlined = outline(rows)
   // The number sits on the shirt's back, its top on the first full row of torso.
   const numberTop = back ? outlined.findIndex((r) => r.slice(4, 11) === 'TUSSSST') : -1
-  const sprite = compile(outlined, last === undefined ? 0 : last.atlasX + last.width, numberTop)
+  // Lying across the pitch the bottom row is on the spot, as standing; a taller body lying up
+  // or down it sits on the spot nearer its middle.
+  const bottom = outlined.length - 1
+  const spotY = ground ? bottom - Math.floor((outlined.length - LYING.length - 2) / 2) : bottom
+  const sprite = compile(
+    outlined,
+    last === undefined ? 0 : last.atlasX + last.width,
+    numberTop,
+    spotY,
+  )
   ALL.push(sprite)
   return sprite
 }
@@ -555,13 +634,31 @@ const OCTANTS = (() => {
   ]
 })()
 
-const LYING_SPRITE = add(LYING)
-const DIVING_SPRITE = add(DIVING)
+/** A slide by octant, feet first that way, with the mirror for the left side. */
+const SLIDE_OCTANTS = (() => {
+  const right = add(SLIDES.right, false, true)
+  const upRight = add(SLIDES.upRight, false, true)
+  const up = add(SLIDES.up, false, true)
+  const down = add(SLIDES.down, false, true)
+  const downRight = add(SLIDES.downRight, false, true)
+  return [
+    { sprite: right, mirror: false },
+    { sprite: upRight, mirror: false },
+    { sprite: up, mirror: false },
+    { sprite: upRight, mirror: true },
+    { sprite: right, mirror: true },
+    { sprite: downRight, mirror: true },
+    { sprite: down, mirror: false },
+    { sprite: downRight, mirror: false },
+  ]
+})()
+
+const DIVING_SPRITE = add(DIVING, false, true)
 
 /** Standing sprites, outline included. */
 export const SPRITE_WIDTH_PX = 15
 export const SPRITE_HEIGHT_PX = 24
-/** Lying sprites, outline included. */
+/** Lying across the pitch, outline included. */
 export const LYING_WIDTH_PX = 24
 export const LYING_HEIGHT_PX = 7
 
@@ -692,13 +789,16 @@ export interface PoseContext {
   readonly scoredAgoTicks: number
   /** The player waits to take a throw-in. */
   readonly throwingIn: boolean
+  /** A keeper: down after a dive, not a slide. */
+  readonly keeper: boolean
 }
 
 /** A player's pose. */
 export function poseOf(p: PoseSource, at: PoseContext): Pose {
   if (p.diveTicks > 0) return { kind: 'diving' }
   if (p.sliding) return { kind: 'sliding' }
-  if (p.downTicks > 0) return { kind: 'lying' }
+  // Down after a slide, a player lies on as they slid; a keeper down after a dive, head first.
+  if (p.downTicks > 0) return at.keeper ? { kind: 'lying' } : { kind: 'sliding' }
   if (at.throwingIn) return { kind: 'throwIn' }
   if (at.kickAgoTicks < KICK_TICKS) return { kind: 'kick' }
   if (at.scoredAgoTicks < CELEBRATE_TICKS) {
@@ -712,12 +812,11 @@ export function poseOf(p: PoseSource, at: PoseContext): Pose {
 /** The sprite for a pose and a facing, and whether to draw it mirrored. */
 export function spriteFor(pose: Pose, facing: number): { sprite: Sprite; mirror: boolean } {
   const octant = octantOf(facing)
-  // Lying sprites face right; the ones facing left of the vertical are mirrored.
-  const leftward = octant >= 3 && octant <= 5
-  if (pose.kind === 'lying') return { sprite: LYING_SPRITE, mirror: leftward }
-  // A slide goes feet first: the head trails.
-  if (pose.kind === 'sliding') return { sprite: LYING_SPRITE, mirror: !leftward }
-  if (pose.kind === 'diving') return { sprite: DIVING_SPRITE, mirror: leftward }
+  // A slide goes feet first, the head trailing; a fall lies head first, the slide turned round.
+  if (pose.kind === 'sliding') return SLIDE_OCTANTS[octant]!
+  if (pose.kind === 'lying') return SLIDE_OCTANTS[(octant + 4) & 7]!
+  // A keeper dives sideways; the ones facing left of the vertical are mirrored.
+  if (pose.kind === 'diving') return { sprite: DIVING_SPRITE, mirror: octant >= 3 && octant <= 5 }
   const { frames, mirror } = OCTANTS[octant]!
   switch (pose.kind) {
     case 'run':

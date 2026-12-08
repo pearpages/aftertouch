@@ -22,12 +22,11 @@ import {
 import { FLAG_SPRITE, paintCornerFlag } from './flag.ts'
 import { REFEREE_KIT, keeperKits } from './kits.ts'
 import { refereeTracker, type RefereeBody } from './referee.ts'
+import { ringAt } from './lock-ring.ts'
 import { kickWatch, scoredAgoTicks } from './moments.ts'
 import {
   ATLAS,
   CELEBRATE_TICKS,
-  LYING_HEIGHT_PX,
-  LYING_WIDTH_PX,
   SPRITE_HEIGHT_PX,
   SPRITE_WIDTH_PX,
   looksFor,
@@ -262,16 +261,37 @@ function keeperKitsOf(sheet: Frame['sheet']): ReturnType<typeof keeperKits> {
   return kits
 }
 
-/**
- * A soft oval shadow at a player's feet, cast a pixel to the bottom right (the light is top
- * left); longer under a player lying down.
- */
-function drawShadow(ctx: CanvasRenderingContext2D, sx: number, sy: number, lying: boolean) {
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.25)'
-  const half = lying ? Math.floor(LYING_WIDTH_PX / 2) : 7
+const SHADOW = 'rgba(0, 0, 0, 0.25)'
+
+/** A soft oval shadow at a standing player's feet, cast a pixel to the bottom right (the light is top left). */
+function drawShadow(ctx: CanvasRenderingContext2D, sx: number, sy: number) {
+  ctx.fillStyle = SHADOW
+  const half = 7
   ctx.fillRect(sx - half + 3, sy - 1, half * 2 - 3, 1)
   ctx.fillRect(sx - half + 1, sy, half * 2 + 1, 1)
   ctx.fillRect(sx - half + 3, sy + 1, half * 2 - 3, 1)
+}
+
+/**
+ * The shadow under a player on the ground: an oval filling the sprite drawn at (`left`, `top`),
+ * `width` × `height`, a pixel to the bottom right, so it lies along the body whichever way it lies.
+ */
+function drawGroundShadow(
+  ctx: CanvasRenderingContext2D,
+  left: number,
+  top: number,
+  width: number,
+  height: number,
+) {
+  ctx.fillStyle = SHADOW
+  const rx = (width - 2) / 2
+  const ry = Math.max(1, (height - 4) / 2)
+  const cx = left + width / 2
+  const cy = top + height / 2 + 1
+  for (let dy = -Math.floor(ry); dy <= Math.floor(ry); dy++) {
+    const half = Math.round(rx * Math.sqrt(1 - (dy / (ry + 0.5)) ** 2))
+    ctx.fillRect(Math.round(cx - half) + 1, Math.round(cy) + dy, half * 2, 1)
+  }
 }
 
 /** Each goal's net and frame (#109), painted once into a canvas of their own. */
@@ -429,18 +449,16 @@ function drawBodies(
       kickAgoTicks: art.kicks.agoTicks(i, state.tick),
       scoredAgoTicks: p.setAside ? Infinity : scored[p.side],
       throwingIn: restart.kind === 'throwIn' && restart.waiting && restart.taker === i,
+      keeper: p.position === 'GK',
     })
     const { sprite, mirror } = spriteFor(pose, p.facing)
-    const lying = sprite.height === LYING_HEIGHT_PX
-    drawShadow(ctx, sx, sy, lying)
-    if (i === locked) {
-      ctx.fillStyle = MARKER
-      ctx.fillRect(sx - 9, sy, 2, 1)
-      ctx.fillRect(sx + 8, sy, 2, 1)
-    }
     // Centred over the player's spot, the feet (or the body, lying) on it.
     const left = sx - Math.floor(sprite.width / 2)
-    const top = sy - sprite.height + 1
+    const top = sy - sprite.spotY
+    const ground = pose.kind === 'sliding' || pose.kind === 'lying' || pose.kind === 'diving'
+    if (ground) drawGroundShadow(ctx, left, top, sprite.width, sprite.height)
+    else drawShadow(ctx, sx, sy)
+    if (i === locked) drawLockRing(ctx, sx, sy, state.tick, false)
     ctx.drawImage(
       art.atlas(p.id, kit, shirtNumbers(sheet).get(p.id)),
       sprite.atlasX,
@@ -452,6 +470,7 @@ function drawBodies(
       sprite.width,
       sprite.height,
     )
+    if (i === locked) drawLockRing(ctx, sx, sy, state.tick, true)
     if (i === rivalWithBall) drawArrow(ctx, sx, sy - SPRITE_HEIGHT_PX + 1, RIVAL_MARKER)
     if (i === frame.controlled) {
       const head = sy - SPRITE_HEIGHT_PX + 1
@@ -485,11 +504,12 @@ function drawReferee(
       kickAgoTicks: Infinity,
       scoredAgoTicks: Infinity,
       throwingIn: false,
+      keeper: false,
     },
   )
   const { sprite, mirror } = spriteFor(pose, referee.facing)
   const [sx, sy] = toScreen(frame.camera, referee.x, referee.y)
-  drawShadow(ctx, sx, sy, false)
+  drawShadow(ctx, sx, sy)
   ctx.drawImage(
     art.atlas('referee', REFEREE_KIT),
     sprite.atlasX,
@@ -501,6 +521,27 @@ function drawReferee(
     sprite.width,
     sprite.height,
   )
+}
+
+/** Dark under the ring's pixels, so it shows on light and dark grass alike. */
+const RING_EDGE = 'rgba(0, 0, 0, 0.55)'
+
+/**
+ * The lock-on ring round the feet of the rival at (`sx`, `sy`): the far half (`near` false)
+ * before the rival is drawn, the near half after, each pixel yellow over a dark one below it.
+ */
+function drawLockRing(
+  ctx: CanvasRenderingContext2D,
+  sx: number,
+  sy: number,
+  tick: number,
+  near: boolean,
+): void {
+  const ring = ringAt(tick)
+  ctx.fillStyle = RING_EDGE
+  for (const px of ring) if (px.near === near) ctx.fillRect(sx + px.dx, sy + px.dy + 1, 1, 1)
+  ctx.fillStyle = MARKER
+  for (const px of ring) if (px.near === near) ctx.fillRect(sx + px.dx, sy + px.dy, 1, 1)
 }
 
 /** A 5-pixel arrow pointing down at the head of the player standing at `sx`, in `colour`. */
