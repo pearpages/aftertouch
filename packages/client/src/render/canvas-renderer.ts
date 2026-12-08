@@ -19,6 +19,7 @@ import {
   paintGoalFrame,
   paintGoalNet,
 } from './goal.ts'
+import { FLAG_SPRITE, paintCornerFlag } from './flag.ts'
 import { keeperKits } from './kits.ts'
 import { kickWatch, scoredAgoTicks } from './moments.ts'
 import {
@@ -37,7 +38,7 @@ import {
 } from './sprites.ts'
 
 /*
- * The players, the ball and the goals are pixel art (#95, #97, #109); the pitch and HUD are
+ * The players, the ball, the goals and the corner flags are pixel art (#95, #97, #109); the pitch and HUD are
  * still placeholder shapes (#31). Everything is drawn on a 384 × 216 canvas, then
  * copied onto the visible one at a whole-number scale with smoothing off, so pixels stay
  * square without any CSS.
@@ -56,6 +57,7 @@ const PENALTY_AREA = { halfWidth: PENALTY_AREA_HALF_WIDTH_M, depth: 16.5 }
 const GOAL_AREA = { halfWidth: GOAL_AREA_HALF_WIDTH_M, depth: 5.5 }
 const CENTRE_CIRCLE_R = 9.15
 const PENALTY_SPOT = 11
+const CORNER_ARC_R = 1
 
 const MINIMAP_PX_PER_M = 0.5
 
@@ -77,6 +79,7 @@ export function canvasRenderer(host: HTMLElement): Renderer & { dispose(): void 
   const players = playerArt()
   const ballSprite = ballArt()
   const goals = goalArt()
+  const flag = flagArt()
 
   const resize = () => {
     const scale = integerScale(host.clientWidth || innerWidth, host.clientHeight || innerHeight)
@@ -90,7 +93,7 @@ export function canvasRenderer(host: HTMLElement): Renderer & { dispose(): void 
   return {
     draw(frame) {
       drawPitch(ctx, frame.camera)
-      drawBodies(ctx, frame, players, ballSprite, goals)
+      drawBodies(ctx, frame, players, ballSprite, goals, flag)
       drawMinimap(ctx, frame)
       drawScore(ctx, frame)
       screenCtx.drawImage(view, 0, 0, screen.width, screen.height)
@@ -165,6 +168,33 @@ function drawPitch(ctx: CanvasRenderingContext2D, camera: Camera): void {
     const [sx, sy] = toScreen(camera, 0, line + inward * PENALTY_SPOT)
     ctx.fillStyle = LINE
     ctx.fillRect(sx, sy, 1, 1)
+    // Screen y runs down, so the pitch lies down the screen from the top end (end 1).
+    const intoPitch = end > 0 ? Math.PI / 2 : -Math.PI / 2
+    // The penalty arc: the part of the circle round the spot outside the area.
+    const outside = Math.acos((PENALTY_AREA.depth - PENALTY_SPOT) / CENTRE_CIRCLE_R)
+    ctx.beginPath()
+    ctx.arc(
+      sx + 0.5,
+      sy + 0.5,
+      CENTRE_CIRCLE_R * PIXELS_PER_METRE,
+      intoPitch - outside,
+      intoPitch + outside,
+    )
+    ctx.stroke()
+    // The corner arcs: a quarter circle into the pitch at each corner.
+    for (const side of [-1, 1]) {
+      const [kx, ky] = toScreen(camera, side * W, line)
+      const middle = Math.atan2(end, -side)
+      ctx.beginPath()
+      ctx.arc(
+        kx + 0.5,
+        ky + 0.5,
+        CORNER_ARC_R * PIXELS_PER_METRE,
+        middle - Math.PI / 4,
+        middle + Math.PI / 4,
+      )
+      ctx.stroke()
+    }
   }
 }
 
@@ -254,40 +284,89 @@ function goalArt() {
   return { top: of(1), bottom: of(-1) }
 }
 
-/** A part of a goal to draw at its depth among the bodies: its pitch y, its end, its canvas. */
-interface GoalPart {
-  readonly y: number
-  readonly end: number
-  readonly art: HTMLCanvasElement
+/** A corner flag, painted once into a canvas of its own. */
+function flagArt(): HTMLCanvasElement {
+  const canvas = document.createElement('canvas')
+  canvas.width = FLAG_SPRITE.width
+  canvas.height = FLAG_SPRITE.height
+  paintCornerFlag(context(canvas))
+  return canvas
 }
 
 /**
- * The goals' parts by depth, farthest up the screen first. At the top end the net is beyond
- * the frame; at the bottom end it is nearer the camera, so it is drawn over whatever is in the
- * goal, and the frame behind it.
+ * Something standing on the pitch to draw at its depth among the bodies: a goal's net or
+ * frame, or a corner flag. `depth` is the pitch y it sorts by; its pixel (`footX`, `footY`)
+ * goes on the pitch spot (x, y); `mirror` flips it left to right about that pixel.
  */
-function goalParts(goals: ReturnType<typeof goalArt>): GoalPart[] {
+interface PitchPart {
+  readonly depth: number
+  readonly x: number
+  readonly y: number
+  readonly art: HTMLCanvasElement
+  readonly footX: number
+  readonly footY: number
+  readonly mirror: boolean
+}
+
+/**
+ * The goals' parts and the corner flags by depth, farthest up the screen first. At the top end
+ * the net is beyond the frame; at the bottom end it is nearer the camera, so it is drawn over
+ * whatever is in the goal, and the frame behind it. Each flag blows out of the pitch.
+ */
+function pitchParts(goals: ReturnType<typeof goalArt>, flag: HTMLCanvasElement): PitchPart[] {
   const L = PITCH_HALF_LENGTH_M
+  const W = PITCH_HALF_WIDTH_M
+  const goal = (depth: number, end: number, art: HTMLCanvasElement): PitchPart => ({
+    depth,
+    x: 0,
+    y: end * L,
+    art,
+    footX: Math.floor(GOAL_SPRITE.width / 2),
+    footY: goalLineRow(end),
+    mirror: false,
+  })
+  const flags = (end: number): PitchPart[] =>
+    [-1, 1].map((side) => ({
+      depth: end * L,
+      x: side * W,
+      y: end * L,
+      art: flag,
+      footX: FLAG_SPRITE.footX,
+      footY: FLAG_SPRITE.footY,
+      mirror: side < 0,
+    }))
   return [
-    { y: L + GOAL_DEPTH_M, end: 1, art: goals.top.net },
-    { y: L, end: 1, art: goals.top.frame },
-    { y: -L, end: -1, art: goals.bottom.frame },
-    { y: -L - GOAL_DEPTH_M, end: -1, art: goals.bottom.net },
+    goal(L + GOAL_DEPTH_M, 1, goals.top.net),
+    ...flags(1),
+    goal(L, 1, goals.top.frame),
+    goal(-L, -1, goals.bottom.frame),
+    ...flags(-1),
+    goal(-L - GOAL_DEPTH_M, -1, goals.bottom.net),
   ]
 }
 
-function drawGoalPart(ctx: CanvasRenderingContext2D, camera: Camera, part: GoalPart): void {
-  const [cx, gy] = toScreen(camera, 0, part.end * PITCH_HALF_LENGTH_M)
-  ctx.drawImage(part.art, cx - Math.floor(GOAL_SPRITE.width / 2), gy - goalLineRow(part.end))
+function drawPitchPart(ctx: CanvasRenderingContext2D, camera: Camera, part: PitchPart): void {
+  const [sx, sy] = toScreen(camera, part.x, part.y)
+  if (!part.mirror) {
+    ctx.drawImage(part.art, sx - part.footX, sy - part.footY)
+    return
+  }
+  // Column `footX` lands on pixel sx, the rest to its left.
+  ctx.save()
+  ctx.translate(sx + 1, 0)
+  ctx.scale(-1, 1)
+  ctx.drawImage(part.art, -part.footX, sy - part.footY)
+  ctx.restore()
 }
 
-/** The players, the ball and the goals, each in its place in depth. */
+/** The players, the ball, the goals and the corner flags, each in its place in depth. */
 function drawBodies(
   ctx: CanvasRenderingContext2D,
   frame: Frame,
   art: ReturnType<typeof playerArt>,
   ballSprite: ReturnType<typeof ballArt>,
   goals: ReturnType<typeof goalArt>,
+  flag: HTMLCanvasElement,
 ): void {
   const { state, previous, alpha, camera, sheet } = frame
   const { restart } = state
@@ -304,13 +383,14 @@ function drawBodies(
     state.ball.y,
     state.ball.hands,
   )
-  // A goal's part goes before every body nearer the bottom of the screen than it (#109).
-  const parts = goalParts(goals)
+  // A goal's part or a flag goes before every body nearer the bottom of the screen (#109).
+  const parts = pitchParts(goals, flag)
   let part = 0
   const ballDepth = state.ball.hands >= 0 ? state.players[state.ball.hands]!.y : state.ball.y
   for (const i of order) {
     const depth = i === BALL ? ballDepth : state.players[i]!.y
-    while (part < parts.length && parts[part]!.y >= depth) drawGoalPart(ctx, camera, parts[part++]!)
+    while (part < parts.length && parts[part]!.depth >= depth)
+      drawPitchPart(ctx, camera, parts[part++]!)
     if (i === BALL) {
       drawBall(ctx, frame, ballSprite)
       continue
@@ -370,7 +450,7 @@ function drawBodies(
       if (frame.charge !== null) drawCharge(ctx, barLeft, barTop, frame.charge)
     }
   }
-  while (part < parts.length) drawGoalPart(ctx, camera, parts[part++]!)
+  while (part < parts.length) drawPitchPart(ctx, camera, parts[part++]!)
 }
 
 /** A bar the width of a sprite, 2 px tall, filled `full` (0–1) of the way in `colour`. */
