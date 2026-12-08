@@ -72,7 +72,10 @@ A harder steal wins the ball more often, and only a full one can foul. A soft ta
 its feet and is the cleanest; a firm one slides when running; a full one always slides,
 reaches furthest, fouls most and can be a straight red. A foul gives a free kick, or a
 penalty in the box, and may earn a card: a full tackle from behind most of all, and a second
-yellow sends the player off. Kickoffs, penalties,
+yellow sends the player off. A booked player keeps a small yellow card over their head to the
+final whistle, so you can see who is one foul from a red. A team's red cards show beside its
+name in the score bar, stacked when there is more than one. The player you control has a
+magenta arrow over their head. Kickoffs, penalties,
 throw-ins, corners and goal kicks wait for you when they are yours: aim with I J K L and
 kick with F; your kickoff starts facing the team-mate beside you. The goals are drawn to the
 players' scale, twice as wide as real ones, and the keepers reach further to match. The pitch has its corner flags, corner arcs and penalty arcs. A referee in black follows the play, for the look only: they never decide anything, and no keeper wears black. Keepers dive at shots on

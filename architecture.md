@@ -133,12 +133,16 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   renderer interpolates the last two states, ≤ 5 steps a frame.
 - **Folders:** `loop/` (fixed step, match), `input/` (keyboard, I J K L to binary
   angles), `camera/` (view size, lagged follow, clamped), `render/` (integer
-  scale, sprites, ball, goal, flag, referee, lock ring, kits, moments, depth, renderer), `ports.ts`, `index.ts` (`startMatch`).
+  scale, sprites, ball, goal, flag, referee, lock ring, kits, markers, red cards, moments, depth, renderer), `ports.ts`, `index.ts` (`startMatch`).
 - **Pixels:** a 384 × 216 canvas at 5 px per metre, integer-scaled, smoothing off.
   Players: 13 × 22 px, outlined, cached per kit; plain or striped shirts (stripes 2 px, socks plain); eight directions,
   paced run, kicks, celebrations, throw-ins, back numbers; looks by id;
   keepers apart from both teams and the black referee.
-  Ball: 7 × 7 px, rolling panels, heights at 8 px/m; score by minute.
+  Over the head (`markers.ts`): the human's magenta arrow, the rival-with-the-ball's red
+  one, the energy and power bars, and a booked player's yellow card to the final whistle,
+  beside the arrow and under the bars; a test checks the colours stand apart and nothing overlaps (#120).
+  Ball: 7 × 7 px, rolling panels, heights at 8 px/m; score by minute, each side's red cards
+  beside its name, stacked front card leftmost (`red-cards.ts`, #121).
   Goals, flags: depth-sorted (#109).
 - **Input → commands per tick**, for the human's player. I J K
   L send a move when they change or control moves; S sends a switch; F a kick and D a pass

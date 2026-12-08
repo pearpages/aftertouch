@@ -28,6 +28,23 @@ import {
 } from './goal.ts'
 import { FLAG_SPRITE, paintCornerFlag } from './flag.ts'
 import { REFEREE_KIT, keeperKits } from './kits.ts'
+import {
+  BAR_STEP,
+  CARD_EDGE,
+  CARD_YELLOW,
+  CONTROLLED_ARROW,
+  FIRST_BAR_ABOVE_HEAD,
+  FORCE_BANDS,
+  GRASS,
+  MARKER,
+  PASS_POWER,
+  RIVAL_MARKER,
+  SHOT_POWER,
+  arrowRows,
+  cardRect,
+  type Rect,
+} from './markers.ts'
+import { RED_CARD, RED_CARD_EDGE, redCardStack, stackWidth } from './red-cards.ts'
 import { refereeTracker, type RefereeBody } from './referee.ts'
 import { ringAt } from './lock-ring.ts'
 import { kickWatch, scoredAgoTicks } from './moments.ts'
@@ -52,16 +69,7 @@ import {
  * square without any CSS.
  */
 
-const GRASS = ['#2e7d32', '#338a37']
 const LINE = '#e8f5e9'
-const MARKER = '#ffeb3b'
-/** The arrow over the rival with the ball: the one to win it back from. */
-const RIVAL_MARKER = '#ff3d3d'
-/** The power bar's fill (#98): orange for a shot, cyan for a pass. */
-const SHOT_POWER = '#ff7a1a'
-const PASS_POWER = '#4dd0e1'
-/** A tackle's or steal's force by band (ADR-0020): soft, firm, full. */
-const FORCE_BANDS = ['#66bb6a', '#ffca28', '#ef3b2c']
 const STRIPE_M = 5.25
 
 /** Pitch markings, in metres (Laws of the Game). */
@@ -488,16 +496,18 @@ function drawBodies(
       sprite.height,
     )
     if (i === locked) drawLockRing(ctx, sx, sy, state.tick, true)
-    if (i === rivalWithBall) drawArrow(ctx, sx, sy - SPRITE_HEIGHT_PX + 1, RIVAL_MARKER)
+    const head = sy - SPRITE_HEIGHT_PX + 1
+    // Booked (#120): the card stays over the player to the final whistle.
+    if (p.yellowCards > 0 && !p.setAside) drawCard(ctx, sx, head)
+    if (i === rivalWithBall) drawArrow(ctx, sx, head, RIVAL_MARKER)
     if (i === frame.controlled) {
-      const head = sy - SPRITE_HEIGHT_PX + 1
-      drawArrow(ctx, sx, head, MARKER)
+      drawArrow(ctx, sx, head, CONTROLLED_ARROW)
       const barLeft = sx - Math.floor(SPRITE_WIDTH_PX / 2)
-      let barTop = head - 7
+      let barTop = head - FIRST_BAR_ABOVE_HEAD
       if (p.energy < 1) {
         // The sprint energy left (#56), shown only once some is spent.
         drawBar(ctx, barLeft, barTop, p.energy, MARKER)
-        barTop -= 3
+        barTop -= BAR_STEP
       }
       if (frame.charge !== null) drawCharge(ctx, barLeft, barTop, frame.charge)
     }
@@ -561,12 +571,31 @@ function drawLockRing(
   for (const px of ring) if (px.near === near) ctx.fillRect(sx + px.dx, sy + px.dy, 1, 1)
 }
 
+const fill = (ctx: CanvasRenderingContext2D, r: Rect) => ctx.fillRect(r.x, r.y, r.w, r.h)
+
 /** A 5-pixel arrow pointing down at the head of the player standing at `sx`, in `colour`. */
 function drawArrow(ctx: CanvasRenderingContext2D, sx: number, head: number, colour: string) {
   ctx.fillStyle = colour
-  ctx.fillRect(sx - 2, head - 4, 5, 1)
-  ctx.fillRect(sx - 1, head - 3, 3, 1)
-  ctx.fillRect(sx, head - 2, 1, 1)
+  for (const row of arrowRows(sx, head)) fill(ctx, row)
+}
+
+/** A team's red cards in the score bar, stacked, their left edge at `left`. */
+function drawRedCards(ctx: CanvasRenderingContext2D, count: number, left: number) {
+  for (const card of redCardStack(count, left, 6)) {
+    ctx.fillStyle = RED_CARD
+    fill(ctx, card.face)
+    ctx.fillStyle = RED_CARD_EDGE
+    fill(ctx, card.edge)
+  }
+}
+
+/** The yellow card over a booked player's head, edged on its shaded side. */
+function drawCard(ctx: CanvasRenderingContext2D, sx: number, head: number) {
+  const { face, edge } = cardRect(sx, head)
+  ctx.fillStyle = CARD_EDGE
+  for (const part of edge) fill(ctx, part)
+  ctx.fillStyle = CARD_YELLOW
+  fill(ctx, face)
 }
 
 /** A bar the width of a sprite, 2 px tall, filled `full` (0–1) of the way in `colour`. */
@@ -675,23 +704,47 @@ function drawMinimap(ctx: CanvasRenderingContext2D, frame: Frame): void {
   ctx.fillRect(bx, by, 1, 1)
 }
 
-/** The score, counted from the event log, and the match minute (HT and FT at the breaks). */
+/**
+ * The score and the red cards, counted from the event log, and the match minute (HT and FT at
+ * the breaks). Each side's red cards sit beside its name, stacked (#121):
+ * `▮▮ Barcelona 3 - 0 Madrid ▮▮▮  75'`.
+ */
 function drawScore(ctx: CanvasRenderingContext2D, frame: Frame): void {
   const { state, sheet } = frame
   let home = 0
   let away = 0
+  let homeReds = 0
+  let awayReds = 0
   for (const event of state.events) {
-    if (event.type !== 'goal') continue
-    if (event.side === 'home') home += 1
-    else away += 1
+    if (event.type === 'goal') {
+      if (event.side === 'home') home += 1
+      else away += 1
+    } else if (event.type === 'redCard') {
+      if (event.side === 'home') homeReds += 1
+      else awayReds += 1
+    }
   }
-  const text = `${sheet.home.name} ${home} - ${away} ${sheet.away.name}  ${clockText(frame)}`
+  const score = `${sheet.home.name} ${home} - ${away} ${sheet.away.name}`
+  const clock = `  ${clockText(frame)}`
   ctx.font = '8px monospace'
   ctx.textBaseline = 'top'
+  const gap = 3
+  const homeCardsW = homeReds > 0 ? stackWidth(homeReds) + gap : 0
+  const awayCardsW = awayReds > 0 ? gap + stackWidth(awayReds) : 0
+  const scoreW = ctx.measureText(score).width
+  const width = homeCardsW + scoreW + awayCardsW + ctx.measureText(clock).width
   ctx.fillStyle = 'rgba(0, 0, 0, 0.45)'
-  ctx.fillRect(4, 4, ctx.measureText(text).width + 6, 11)
+  ctx.fillRect(4, 4, width + 6, 11)
+  let x = 7
+  drawRedCards(ctx, homeReds, x)
+  x += homeCardsW
   ctx.fillStyle = LINE
-  ctx.fillText(text, 7, 6)
+  ctx.fillText(score, x, 6)
+  x += scoreW
+  drawRedCards(ctx, awayReds, x + gap)
+  x += awayCardsW
+  ctx.fillStyle = LINE
+  ctx.fillText(clock, x, 6)
   if (frame.paused) return
   if (state.clock.phase !== 'play')
     banner(ctx, state.clock.phase === 'halfTime' ? 'HALF TIME' : 'FULL TIME')
