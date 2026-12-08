@@ -1,0 +1,19 @@
+# Update PRs for the npm packages and the pinned GitHub Actions, once a week. Each bump is still
+# a deliberate commit that updates docs/stack.md too, where versions are decided.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      dev-dependencies:
+        dependency-type: development
+    ignore:
+      # docs/stack.md: TypeScript stays below 6.1, where typescript-eslint's peers stop.
+      - dependency-name: typescript
+        versions: ['>=6.1.0']
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

@@ -32,8 +32,10 @@ Small: a static site with no backend, no accounts and no network calls of its ow
 ## Dependencies
 
 Minimal runtime dependencies: the engine and contract have none, the client needs none beyond
-the browser. Lockfile committed, CI actions pinned. Dependabot comes with CI
-([#7](https://github.com/pearpages/aftertouch/issues/7)).
+the browser. Lockfile committed. CI (`.github/workflows/ci.yml`) runs with read-only
+permissions, its actions pinned by full commit SHA. @vitest/coverage-v8 is a dev dependency only, never shipped. Dependabot (`.github/dependabot.yml`) opens
+weekly update PRs for npm packages and those actions; each bump still updates
+[docs/stack.md](docs/stack.md).
 
 ## Known risks
 
