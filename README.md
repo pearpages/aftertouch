@@ -25,7 +25,7 @@ mise trust && mise install && pnpm install
 ## Usage
 
 ```sh
-pnpm dev               # the demo: I J K L run, F shoot, D pass, E sprint, S switch, Space pause
+pnpm dev               # the demo: I J K L run, F shoot, D pass, W sprint, S switch, Space pause
 pnpm test -- --run     # every test, once
 pnpm build             # the demo into packages/demo/dist
 ```
@@ -65,13 +65,13 @@ and may earn a card: a slide from behind most of all, and a second yellow sends 
 off. Kickoffs, penalties,
 throw-ins, corners and goal kicks wait for you when they are yours: aim with I J K L and
 kick with F; your kickoff starts facing the team-mate beside you. The goals are drawn to the
-players' scale, twice as wide as real ones, and the keepers reach further to match. The pitch has its corner flags, corner arcs and penalty arcs. Keepers dive at shots on
+players' scale, twice as wide as real ones, and the keepers reach further to match. The pitch has its corner flags, corner arcs and penalty arcs. A referee in black follows the play, for the look only: they never decide anything, and no keeper wears black. Keepers dive at shots on
 their own, and catch or parry them. When your keeper catches the ball, wins it or takes a
 goal kick, they are yours: a caught ball is safe in their hands inside the box until you pass
 or kick it (after 6 s they kick it long); run with them anywhere and pass or kick it out;
 once the other side has the ball, the keeper goes back to guarding the goal. A match is two
 halves of 3 minutes; the ends change at half-time, and the report shows at full time. Space
-pauses and resumes. Players stop dead and turn at once when you let go or change direction. Hold E to sprint, 25% faster, while the energy bar over your player
+pauses and resumes. Players stop dead and turn at once when you let go or change direction. Hold W to sprint, 25% faster, while the energy bar over your player
 lasts; it refills when you stop sprinting, faster standing still.
 
 ## Documentation

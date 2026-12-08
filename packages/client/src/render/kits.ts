@@ -1,13 +1,16 @@
 /**
  * Goalkeepers' kits. The match sheet gives each team one kit; a keeper wears their own, picked
- * here from a fixed list so it stands apart from both teams' shirts and from the other keeper's.
- * No green: it would sink into the pitch.
+ * here from a fixed list so it stands apart from both teams' shirts, from the other keeper's
+ * and from the referee's black. No green: it would sink into the pitch.
  */
 
 export interface KitColours {
   readonly shirt: string
   readonly shorts: string
 }
+
+/** The referee's kit: all black, so no keeper wears black. */
+export const REFEREE_KIT: KitColours = { shirt: '#161616', shorts: '#161616' }
 
 /** Tried in order; the first far enough from every shirt already on the pitch wins. */
 export const KEEPER_KITS: readonly KitColours[] = [
@@ -16,7 +19,7 @@ export const KEEPER_KITS: readonly KitColours[] = [
   { shirt: '#8a5cc4', shorts: '#2a2238' },
   { shirt: '#2fb8c8', shorts: '#1d3a40' },
   { shirt: '#e86aa8', shorts: '#3a2430' },
-  { shirt: '#2a2a2a', shorts: '#2a2a2a' },
+  { shirt: '#f2f2f2', shorts: '#3a3a3a' },
 ]
 
 /** How far apart two shirts must be, as a straight-line distance in RGB (0–441). */
@@ -42,11 +45,15 @@ function pick(taken: readonly string[]): KitColours {
   return KEEPER_KITS.reduce((best, kit) => (gap(kit) > gap(best) ? kit : best))
 }
 
-/** Each side's keeper kit: apart from both teams and, the away one, from the home keeper. */
+/**
+ * Each side's keeper kit: apart from both teams and the referee and, the away one, from the
+ * home keeper.
+ */
 export function keeperKits(
   home: KitColours,
   away: KitColours,
 ): { home: KitColours; away: KitColours } {
-  const homeKeeper = pick([home.shirt, away.shirt])
-  return { home: homeKeeper, away: pick([home.shirt, away.shirt, homeKeeper.shirt]) }
+  const taken = [home.shirt, away.shirt, REFEREE_KIT.shirt]
+  const homeKeeper = pick(taken)
+  return { home: homeKeeper, away: pick([...taken, homeKeeper.shirt]) }
 }
