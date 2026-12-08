@@ -72,8 +72,6 @@ export const SWITCH_MARGIN_M = 1
 export const RECEIVE_WITHIN_M = 5
 /** A switch goes round the outfield players within this distance of the ball, nearest first. */
 export const SWITCH_AROUND_M = 25
-/** After a switch, control stays with the chosen player this long before following the ball again. */
-export const SWITCH_HOLD_TICKS = 60
 
 /** The AI takes a restart after this pause (0.75 s), with this power, the way its taker faces. */
 export const AI_RESTART_DELAY_TICKS = 45

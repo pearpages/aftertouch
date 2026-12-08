@@ -139,7 +139,7 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   paced run, kicks, celebrations, throw-ins, back numbers; looks by id;
   keepers in a kit apart from both teams.
   Ball: 7 × 7 px, rolling panels, heights at 8 px/m; camera on it; score by minute.
-  Goals: posts, bar, net, depth-sorted (#109).
+  Goals, corner flags: depth-sorted (#109).
 - **Input → commands per tick**, for the human's player. I J K
   L send a move when they change or control moves; S sends a switch; F a kick and D a pass
   when let go, with power from how long it was held (full at 0.5 s, a pass 0.8 s; a bar shows it); without the ball F
@@ -192,8 +192,8 @@ flowchart LR
 5. On the final whistle the engine emits a **match report** (score, events with their match
    minute, minutes played, basic stats), and the manager applies it.
 
-First-release rules: restarts, fouls, cards, penalties, five subs; offside later. The controlled player switches
-to a pass's receiver as the ball nears, defending to the carrier's nearest; S cycles players within 25 m.
+First-release rules: restarts, fouls, cards, penalties, five subs; offside later. Control moves
+to a pass's receiver as the ball nears, defending to the carrier's nearest; S cycles those within 25 m, until another touch.
 
 ## Build, test, deploy
 

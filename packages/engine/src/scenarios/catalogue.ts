@@ -41,4 +41,29 @@ export const SCENARIOS: readonly Scenario[] = [
     withBall: { side: 'home', n: 6 },
     limitSeconds: 60,
   },
+  {
+    name: 'switch-cycle',
+    group: 'Controls',
+    tryThis:
+      'Press S again and again: control goes round the ten, from the nearest the ball outwards, then back.',
+    // A spiral round the loose ball: each one 2 m farther from it and 36° further round, so
+    // every press of S moves one step along it. Each spot is the player's place in the shape:
+    // a player you leave goes back to it and holds it with the rest.
+    players: [
+      { side: 'home', n: 0, x: 0, y: -49.9 },
+      { side: 'home', n: 1, x: 0, y: -11 },
+      { side: 'home', n: 2, x: -3.5, y: -10.1 },
+      { side: 'home', n: 3, x: -7.6, y: -12.5 },
+      { side: 'home', n: 4, x: -9.5, y: -18.1 },
+      { side: 'home', n: 5, x: -7.1, y: -24.7 },
+      { side: 'home', n: 6, x: 0, y: -29 },
+      { side: 'home', n: 7, x: 9.4, y: -27.9 },
+      { side: 'home', n: 8, x: 17.1, y: -20.6 },
+      { side: 'home', n: 9, x: 19, y: -8.8 },
+      { side: 'home', n: 10, x: 12.9, y: 2.8 },
+    ],
+    human: { side: 'home', n: 1 },
+    ball: { x: 0, y: -15 },
+    limitSeconds: 60,
+  },
 ]

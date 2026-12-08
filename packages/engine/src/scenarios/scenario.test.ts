@@ -167,6 +167,18 @@ describe('scenarioEnd: how a run ended, from the state and the event log', () =>
   })
 })
 
+describe('the switch-cycle scenario', () => {
+  it('takes S round all ten outfield players along the spiral, then back to the nearest', () => {
+    const { state } = placeScenario(SCENARIOS.find((s) => s.name === 'switch-cycle')!)
+    const seen: number[] = [state.control.player]
+    for (let k = 0; k < 10; k++) {
+      step(state, [{ type: 'switch' }])
+      seen.push(state.control.player)
+    }
+    expect(seen).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 1])
+  })
+})
+
 describe('the scenario catalogue', () => {
   it('has names fit for a route, each once, and every scenario places', () => {
     const names = SCENARIOS.map((s) => s.name)

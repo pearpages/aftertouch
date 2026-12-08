@@ -28,6 +28,9 @@ export interface MatchState {
   control: Control
 }
 
+/** `Control.heldTouch` when no switch holds control. */
+export const NO_HOLD = -2
+
 /** Which player the human controls; the AI plays everyone else. */
 export interface Control {
   /** The human's side, or 'none' when the AI plays both (a simulated match). */
@@ -36,8 +39,12 @@ export interface Control {
   player: number
   /** A switch command asked to change player this tick. */
   switchRequested: boolean
-  /** Ticks left in which control stays where a switch put it, not following the ball. */
-  heldTicks: number
+  /**
+   * After a switch, the ball's last touch when it was made (−1 a loose ball): control stays
+   * with the chosen player, not following the ball, until someone else touches it. −2 when no
+   * switch holds control.
+   */
+  heldTouch: number
   /**
    * The team-mate whose touch last took control, or −1 (#55): a touch hands control over once,
    * so a switch made while the side keeps the ball is not undone by the same touch.

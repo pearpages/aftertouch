@@ -4,7 +4,7 @@ import { toParams } from './attributes.ts'
 import { PITCH_HALF_LENGTH_M } from './pitch.ts'
 import { kickOff } from './kickoff.ts'
 import { nearestTo } from './nearest.ts'
-import type { MatchState, PlayerBody } from './state.ts'
+import { NO_HOLD, type MatchState, type PlayerBody } from './state.ts'
 import { TICKS_PER_SECOND } from './time.ts'
 
 /** How deep each position lines up at kickoff, as a share of the own half from the halfway line. */
@@ -70,7 +70,7 @@ export function createMatch(sheet: MatchSheet): MatchState {
       side: sheet.humanSide,
       player: -1,
       switchRequested: false,
-      heldTicks: 0,
+      heldTouch: NO_HOLD,
       received: -1,
     },
   }
