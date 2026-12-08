@@ -84,6 +84,20 @@ export const SPRINT_BOOST = 1.25
 export const ENERGY_REFILL_PER_TICK = { moving: 1 / 600, standing: 1 / 300 }
 /** Once empty, a sprint starts again only from this much energy, so it does not flicker. */
 export const SPRINT_RESUME_ENERGY = 0.2
+/**
+ * A steal's or a tackle's force (ADR-0020), 0–1, falls in a band: soft below this, then firm...
+ */
+export const FORCE_FIRM_FROM = 0.4
+/** ...then full from this. */
+export const FORCE_FULL_FROM = 0.8
+/** A steal's chance is `stealChance` times this, by band: soft, firm, full. */
+export const STEAL_FORCE_SHARE: readonly number[] = [0.4, 0.7, 1]
+/** A full-force steal fouls the carrier on a roll in this top share. */
+export const STEAL_FOUL_SHARE_FULL = 0.05
+/** A tackle reaches this times the player's reach, by band. */
+export const TACKLE_REACH_SHARE: readonly number[] = [0.8, 1, 1.25]
+/** Added to the player's clean-tackle chance, by band (the sum kept within 0–1). */
+export const TACKLE_CLEAN_SHIFT: readonly number[] = [0.1, 0, -0.25]
 /** A tackle starts only with an opponent this near, a slide's length (#57); else nothing. */
 export const TACKLE_OPPONENT_WITHIN_M = 4
 /** A defender this near the opposing carrier locks on (#57)... */

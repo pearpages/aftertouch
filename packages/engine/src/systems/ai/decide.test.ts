@@ -323,14 +323,14 @@ describe('AI v0, the keeper', () => {
     Object.assign(state.ball, { x: 0, y: 10, lastTouch: 20 })
     Object.assign(state.players[20]!, { x: 0, y: 10.8 })
     Object.assign(state.players[9]!, { x: 0, y: 8.5 })
-    expect(forSlot(state, 9)).toContainEqual({ type: 'tackle', player: 9 })
+    expect(forSlot(state, 9)).toContainEqual({ type: 'tackle', player: 9, power: 0.6 })
     state.players[9]!.downTicks = 10
     expect(forSlot(state, 9).map((c) => c.type)).not.toContain('tackle')
     // Booked, they no longer slide in; slowed down, they still tackle standing.
     Object.assign(state.players[9]!, { downTicks: 0, yellowCards: 1, vx: 0.12, vy: 0 })
     expect(forSlot(state, 9).map((c) => c.type)).not.toContain('tackle')
     Object.assign(state.players[9]!, { vx: 0 })
-    expect(forSlot(state, 9)).toContainEqual({ type: 'tackle', player: 9 })
+    expect(forSlot(state, 9)).toContainEqual({ type: 'tackle', player: 9, power: 0.6 })
   })
 
   it('never slides in their own box, where a foul is a penalty, only tackles standing (#67)', () => {
@@ -340,7 +340,7 @@ describe('AI v0, the keeper', () => {
     Object.assign(state.players[9]!, { x: 0, y: -46.5, vx: 0.12, vy: 0 })
     expect(forSlot(state, 9).map((c) => c.type)).not.toContain('tackle')
     Object.assign(state.players[9]!, { vx: 0 })
-    expect(forSlot(state, 9)).toContainEqual({ type: 'tackle', player: 9 })
+    expect(forSlot(state, 9)).toContainEqual({ type: 'tackle', player: 9, power: 0.6 })
   })
 
   it('steals instead of tackling once locked on the carrier, and waits after a failed steal (#57)', () => {

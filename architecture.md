@@ -102,11 +102,11 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   is softer, lofted; a free kick within 30 m of goal faces a wall of three.
 - **Tackles**, only with an opponent within 4 m: running, a slide (then down); standing, a
   poke. Within 1.5 m of the carrier a defender locks on (shadowing them when idle) and may
-  steal (`stealChance`), never a foul.
-  Reaching only the ball is clean, only an opponent a foul, both a seeded roll on `tackling`
+  steal. Force bands scale odds, reach and cards ([ADR-0020](docs/adr/0020-force-on-steal-and-tackle.md)).
+  Only the ball is clean, only an opponent a foul, both a roll on `tackling`
   (`tackleOutcome`). The physics flags a foul and how it happened; the referee books it
-  (`CARDS`; a second yellow is red, and a red puts the player out of play, ignored by every
-  system) and gives a penalty in the box, else a free kick. At a penalty the keeper guesses a side.
+  (`CARDS`; a second yellow is red; a red puts the player out of play, ignored by every
+  system), giving a penalty in the box, else a free kick. At a penalty the keeper guesses a side.
 - **The goal** is 14.64 × 3.66 m, scaled to the players; so are keepers' reach and dive ([ADR-0019](docs/adr/0019-goal-at-player-scale.md)).
 - **The keeper** (#45): after their reaction time they dive at a shot out of standing reach;
   in their box it is caught (by `keeping` and pace), held beyond any rival until kicked, or parried wide.

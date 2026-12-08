@@ -3,7 +3,15 @@ import { matchMinute } from '../../model/clock.ts'
 import { emit } from '../../model/events.ts'
 import { nextFloat } from '../../math/rng.ts'
 import type { FoulKind, MatchState, PlayerBody } from '../../model/state.ts'
-import { stealChance, tackleOutcome } from '../../model/tackle.ts'
+import {
+  FULL,
+  SOFT,
+  cleanChanceAt,
+  stealChance,
+  stealOutcome,
+  tackleOutcome,
+  tackleReachM,
+} from '../../model/tackle.ts'
 import {
   FROM_BEHIND_COS,
   KICK_CLEAR_TICKS,
@@ -29,8 +37,9 @@ import {
  * referee's cards) for the referee. Either ends the
  * tackle. A tackle starts only with an opponent within 4 m (#57): further away it does
  * nothing, and nobody goes to ground. A steal by a player locked on the carrier is a roll of
- * `stealChance`, never a foul. Nothing starts while the ball is dead or a restart waits. Allocates nothing but
- * those rare events (P11).
+ * `stealOutcome`. Each comes with a force band (ADR-0020) that scales its odds, its reach and
+ * how it is booked. Nothing starts while the ball is dead or a restart waits. Allocates nothing
+ * but those rare events (P11).
  */
 export function advanceTackles(state: MatchState): void {
   const live = state.clock.phase === 'play' && state.restart.inTicks === 0 && !state.restart.waiting
@@ -53,15 +62,27 @@ export function advanceTackles(state: MatchState): void {
 }
 
 /**
- * A steal by a player locked on the carrier (#57): on the roll of `stealChance` the ball is
- * taken to the stealer's feet, rolling away from the carrier, with a won `tackle` event; otherwise the
- * stealer waits `STEAL_COOLDOWN_TICKS`. Never a foul.
+ * A steal by a player locked on the carrier (#57), rolled by `stealOutcome` at its force: won,
+ * the ball is taken to the stealer's feet, rolling away from the carrier, with a won `tackle`
+ * event; a foul (only at full force) is booked as a standing one; a miss waits
+ * `STEAL_COOLDOWN_TICKS`.
  */
 function steal(state: MatchState, i: number): void {
   const p = state.players[i]!
-  const carrier = state.players[p.lockedOn]!
+  const victim = p.lockedOn
+  const carrier = state.players[victim]!
   // Nobody steals from a keeper's hands (#45).
-  if (state.ball.hands !== -1 || nextFloat(state.rng) >= stealChance(p.params, carrier.params)) {
+  const outcome =
+    state.ball.hands !== -1
+      ? 'none'
+      : stealOutcome(stealChance(p.params, carrier.params), p.stealForce, nextFloat(state.rng))
+  if (outcome === 'foul') {
+    emit(state, { type: 'tackle', tick: state.tick, at: matchMinute(state), player: i, won: false })
+    foul(state, i, victim, 'standing')
+    p.lockedOn = -1
+    return
+  }
+  if (outcome === 'none') {
     p.stealCooldownTicks = STEAL_COOLDOWN_TICKS
     return
   }
@@ -85,9 +106,11 @@ function steal(state: MatchState, i: number): void {
   emit(state, { type: 'tackle', tick: state.tick, at: matchMinute(state), player: i, won: true })
 }
 
+/** A soft tackle is always standing, a full one always a slide; a firm one slides if running. */
 function start(p: PlayerBody): void {
   const speed = Math.sqrt(p.vx * p.vx + p.vy * p.vy)
-  p.sliding = speed >= STAND_TACKLE_BELOW_M_PER_TICK
+  p.sliding =
+    p.tackleForce === FULL || (p.tackleForce !== SOFT && speed >= STAND_TACKLE_BELOW_M_PER_TICK)
   p.tackleTicks = p.sliding ? SLIDE_TICKS : STAND_TACKLE_TICKS
   if (p.sliding) {
     const slide = Math.max(speed, SLIDE_SPEED_M_PER_TICK)
@@ -99,7 +122,7 @@ function start(p: PlayerBody): void {
 function resolve(state: MatchState, i: number): void {
   const p = state.players[i]!
   const { ball } = state
-  const reach = p.params.tackleReachM
+  const reach = tackleReachM(p.params, p.tackleForce)
   const bx = ball.x - p.x
   const by = ball.y - p.y
   // A ball in a keeper's hands cannot be tackled away (#45).
@@ -108,7 +131,12 @@ function resolve(state: MatchState, i: number): void {
   const victim = opponentInReach(state, i, reach)
   // Roll only when it decides something, so the PRNG's sequence depends on real contests.
   const roll = reachesBall && victim !== -1 ? nextFloat(state.rng) : 0
-  const outcome = tackleOutcome(reachesBall, victim !== -1, roll, p.params.cleanTackleChance)
+  const outcome = tackleOutcome(
+    reachesBall,
+    victim !== -1,
+    roll,
+    cleanChanceAt(p.params, p.tackleForce),
+  )
   if (outcome === 'none') {
     p.tackleTicks -= 1
     if (p.tackleTicks === 0) end(p)
@@ -131,32 +159,41 @@ function resolve(state: MatchState, i: number): void {
     ball.passTo = -1
     ball.aftertouch.ticksLeft = 0
   } else {
-    const fouled = state.players[victim]!
-    emit(state, {
-      type: 'foul',
-      tick: state.tick,
-      at: matchMinute(state),
-      side: p.side,
-      by: i,
-      on: victim,
-    })
-    state.foul.by = i
-    state.foul.on = victim
-    state.foul.x = fouled.x
-    state.foul.y = fouled.y
-    state.foul.kind = foulKind(p, fouled)
+    foul(state, i, victim, foulKind(p, state.players[victim]!))
   }
   p.tackleTicks = 0
   end(p)
 }
 
-/** How a foul by `p` on `fouled` happened: standing, a slide, or a slide from behind. */
+/** Slot `i` fouled slot `victim`: a `foul` event, and `state.foul` for the referee. */
+function foul(state: MatchState, i: number, victim: number, kind: FoulKind): void {
+  const fouled = state.players[victim]!
+  emit(state, {
+    type: 'foul',
+    tick: state.tick,
+    at: matchMinute(state),
+    side: state.players[i]!.side,
+    by: i,
+    on: victim,
+  })
+  state.foul.by = i
+  state.foul.on = victim
+  state.foul.x = fouled.x
+  state.foul.y = fouled.y
+  state.foul.kind = kind
+}
+
+/**
+ * How a foul by `p` on `fouled` happened: standing, a slide, or a slide from behind; at full
+ * force (always a slide), reckless, from behind or not.
+ */
 function foulKind(p: PlayerBody, fouled: PlayerBody): FoulKind {
   if (!p.sliding) return 'standing'
   const dx = p.x - fouled.x
   const dy = p.y - fouled.y
   const ahead = cosOf(fouled.facing) * dx + sinOf(fouled.facing) * dy
   const behind = ahead < -FROM_BEHIND_COS * Math.sqrt(dx * dx + dy * dy)
+  if (p.tackleForce === FULL) return behind ? 'recklessFromBehind' : 'reckless'
   return behind ? 'slideFromBehind' : 'slide'
 }
 

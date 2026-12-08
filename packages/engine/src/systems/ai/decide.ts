@@ -406,11 +406,19 @@ function shouldTackle(state: MatchState, i: number): boolean {
 interface PooledTackle {
   readonly type: 'tackle'
   readonly player: number
+  readonly power: number
 }
 const TACKLES: PooledTackle[] = []
 
+/** The AI tackles firm, never at full force (ADR-0020), for both sides alike (P3). */
+const AI_TACKLE_POWER = 0.6
+/** The AI steals at full force (ADR-0020). */
+const AI_STEAL_POWER = 1
+
 function tackle(i: number, out: CommandBuffer): void {
-  while (TACKLES.length <= i) TACKLES.push({ type: 'tackle', player: TACKLES.length })
+  while (TACKLES.length <= i) {
+    TACKLES.push({ type: 'tackle', player: TACKLES.length, power: AI_TACKLE_POWER })
+  }
   pushCommand(out, TACKLES[i]!)
 }
 
@@ -492,11 +500,14 @@ function sprintCommand(i: number, on: boolean): Command {
 interface PooledSteal {
   readonly type: 'steal'
   readonly player: number
+  readonly power: number
 }
 const STEALS: PooledSteal[] = []
 
 function steal(i: number, out: CommandBuffer): void {
-  while (STEALS.length <= i) STEALS.push({ type: 'steal', player: STEALS.length })
+  while (STEALS.length <= i) {
+    STEALS.push({ type: 'steal', player: STEALS.length, power: AI_STEAL_POWER })
+  }
   pushCommand(out, STEALS[i]!)
 }
 

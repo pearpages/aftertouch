@@ -192,7 +192,7 @@ describe('the win-it-back scenario', () => {
       step(state, [
         { type: 'move', player: me, direction },
         { type: 'sprint', player: me, on: true },
-        ...(Math.hypot(dx, dy) < 2 ? [{ type: 'steal' as const, player: me }] : []),
+        ...(Math.hypot(dx, dy) < 2 ? [{ type: 'steal' as const, player: me, power: 1 }] : []),
       ])
       const carrier = state.players[state.ball.carrier]
       if (carrier?.side === 'home') wonAtTick = state.tick

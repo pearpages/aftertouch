@@ -5,7 +5,10 @@ import {
   PENALTY_AREA_HALF_WIDTH_M,
   PITCH_HALF_LENGTH_M,
   PITCH_HALF_WIDTH_M,
+  FORCE_FIRM_FROM,
+  FORCE_FULL_FROM,
   PASS_INTO_SPACE_FROM,
+  forceBand,
 } from '@aftertouch/engine'
 import { PIXELS_PER_METRE, VIEW_HEIGHT_PX, VIEW_WIDTH_PX } from '../camera/camera.ts'
 import type { Camera, Charge, Frame, Renderer } from '../ports.ts'
@@ -52,6 +55,8 @@ const RIVAL_MARKER = '#ff3d3d'
 /** The power bar's fill (#98): orange for a shot, cyan for a pass. */
 const SHOT_POWER = '#ff7a1a'
 const PASS_POWER = '#4dd0e1'
+/** A tackle's or steal's force by band (ADR-0020): soft, firm, full. */
+const FORCE_BANDS = ['#66bb6a', '#ffca28', '#ef3b2c']
 const STRIPE_M = 5.25
 
 /** Pitch markings, in metres (Laws of the Game). */
@@ -568,13 +573,24 @@ function drawBar(
 
 /**
  * The power of a shot or pass being held (#98): it fills as the key is held. A pass has a
- * white notch where it stops going to a team-mate and goes into space (#70).
+ * white notch where it stops going to a team-mate and goes into space (#70). A tackle's or
+ * steal's force (ADR-0020) fills green, then amber, then red, with a notch where each band
+ * starts.
  */
 function drawCharge(ctx: CanvasRenderingContext2D, left: number, top: number, charge: Charge) {
+  const notch = (at: number) => ctx.fillRect(left + Math.round(SPRITE_WIDTH_PX * at), top - 1, 1, 4)
+  if (charge.kind === 'tackle' || charge.kind === 'steal') {
+    const colour = FORCE_BANDS[forceBand(charge.power)]!
+    drawBar(ctx, left, top, Math.max(charge.power, 1 / SPRITE_WIDTH_PX), colour)
+    ctx.fillStyle = '#ffffff'
+    notch(FORCE_FIRM_FROM)
+    notch(FORCE_FULL_FROM)
+    return
+  }
   drawBar(ctx, left, top, charge.power, charge.kind === 'shoot' ? SHOT_POWER : PASS_POWER)
   if (charge.kind === 'pass') {
     ctx.fillStyle = '#ffffff'
-    ctx.fillRect(left + Math.round(SPRITE_WIDTH_PX * PASS_INTO_SPACE_FROM), top - 1, 1, 4)
+    notch(PASS_INTO_SPACE_FROM)
   }
 }
 

@@ -18,4 +18,12 @@ describe('bookingFor (#17)', () => {
     expect(CARDS.slideFromBehind.red).toBeGreaterThan(CARDS.slide.red)
     expect(CARDS.standing.red).toBe(0)
   })
+
+  it('books a full-force tackle hardest of all (ADR-0020)', () => {
+    const cardChance = (kind: keyof typeof CARDS) => CARDS[kind].red + CARDS[kind].yellow
+    expect(cardChance('reckless')).toBeGreaterThan(cardChance('slide'))
+    expect(cardChance('recklessFromBehind')).toBeGreaterThan(cardChance('slideFromBehind'))
+    expect(CARDS.reckless.red).toBeGreaterThan(CARDS.slideFromBehind.red)
+    expect(CARDS.recklessFromBehind.red).toBeGreaterThan(CARDS.reckless.red)
+  })
 })

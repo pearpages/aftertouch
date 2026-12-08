@@ -65,9 +65,24 @@ A tackle that reaches the ball but not the player is clean, and one that reaches
 not the ball is a foul, whatever the attribute; tackling makes the reach longer, and when the
 tackle reaches both, it decides the odds (rolled on the match's seeded PRNG).
 
+A steal and a tackle each come with a force, 0–1: how long the key was held, the bar full in
+0.5 s ([ADR-0020](adr/0020-force-on-steal-and-tackle.md)). It falls in one of three bands, soft
+below 0.4, full from 0.8, firm between, and the band scales what the attributes give:
+
+| Force | Steal chance | Steal foul | Tackle reach | Clean chance | Tackle | Card odds on a foul |
+|---|---|---|---|---|---|---|
+| Soft | × 0.4 | never | × 0.8 | + 0.1 | always standing | standing |
+| Firm | × 0.7 | never | × 1 | as is | a slide if running | standing or slide |
+| Full | × 1 | top 5% of the roll | × 1.25 | − 0.25 | always a slide | reckless: yellow 40%, red 10%; from behind 50%, 25% |
+
+The clean chance stays within 0–1. A steal rolls once: under its chance it takes the ball; at
+full force, a roll in the top 5% fouls the carrier, booked as a standing foul. The AI steals at
+full force and tackles firm, on both sides alike (P3).
+
 A defender locked on the carrier (#57) may try to steal the ball: the chance is 0.5 plus the
-stealer's steal skill minus the carrier's hold skill, 0.2 to 0.8, rolled on the seeded PRNG.
-A steal is never a foul; a failed one waits 0.5 s before the next.
+stealer's steal skill minus the carrier's hold skill, 0.2 to 0.8, times the force's share,
+rolled on the seeded PRNG. A failed one waits 0.5 s before the next. A tackle needs no lock,
+only an opponent within 4 m.
 
 A sprint (#56) runs 25% over top speed while the player has energy, a bar from 0 to 1 that
 stamina makes last longer. It refills in 10 s running or walking, 5 s standing, whatever the
