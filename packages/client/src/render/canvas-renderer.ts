@@ -20,7 +20,8 @@ import {
   paintGoalNet,
 } from './goal.ts'
 import { FLAG_SPRITE, paintCornerFlag } from './flag.ts'
-import { keeperKits } from './kits.ts'
+import { REFEREE_KIT, keeperKits } from './kits.ts'
+import { refereeTracker, type RefereeBody } from './referee.ts'
 import { kickWatch, scoredAgoTicks } from './moments.ts'
 import {
   ATLAS,
@@ -80,6 +81,7 @@ export function canvasRenderer(host: HTMLElement): Renderer & { dispose(): void 
   const ballSprite = ballArt()
   const goals = goalArt()
   const flag = flagArt()
+  const referee = refereeTracker()
 
   const resize = () => {
     const scale = integerScale(host.clientWidth || innerWidth, host.clientHeight || innerHeight)
@@ -93,7 +95,9 @@ export function canvasRenderer(host: HTMLElement): Renderer & { dispose(): void 
   return {
     draw(frame) {
       drawPitch(ctx, frame.camera)
-      drawBodies(ctx, frame, players, ballSprite, goals, flag)
+      const { ball, tick } = frame.state
+      const ref = referee.update(ball.x, ball.y, tick + frame.alpha)
+      drawBodies(ctx, frame, players, ballSprite, goals, flag, ref)
       drawMinimap(ctx, frame)
       drawScore(ctx, frame)
       screenCtx.drawImage(view, 0, 0, screen.width, screen.height)
@@ -359,7 +363,7 @@ function drawPitchPart(ctx: CanvasRenderingContext2D, camera: Camera, part: Pitc
   ctx.restore()
 }
 
-/** The players, the ball, the goals and the corner flags, each in its place in depth. */
+/** The players, the referee, the ball, the goals and the corner flags, each in its place in depth. */
 function drawBodies(
   ctx: CanvasRenderingContext2D,
   frame: Frame,
@@ -367,6 +371,7 @@ function drawBodies(
   ballSprite: ReturnType<typeof ballArt>,
   goals: ReturnType<typeof goalArt>,
   flag: HTMLCanvasElement,
+  referee: RefereeBody,
 ): void {
   const { state, previous, alpha, camera, sheet } = frame
   const { restart } = state
@@ -378,8 +383,10 @@ function drawBodies(
     away: scoredAgoTicks(state.events, 'away', state.tick, CELEBRATE_TICKS),
   }
   // Nearest the bottom of the screen drawn last, so they stand in front; the ball among them.
+  // The referee sorts as one more body, after the players' slots.
+  const REFEREE = state.players.length
   const order = drawOrder(
-    state.players.map((p) => p.y),
+    [...state.players.map((p) => p.y), referee.y],
     state.ball.y,
     state.ball.hands,
   )
@@ -388,11 +395,15 @@ function drawBodies(
   let part = 0
   const ballDepth = state.ball.hands >= 0 ? state.players[state.ball.hands]!.y : state.ball.y
   for (const i of order) {
-    const depth = i === BALL ? ballDepth : state.players[i]!.y
+    const depth = i === BALL ? ballDepth : i === REFEREE ? referee.y : state.players[i]!.y
     while (part < parts.length && parts[part]!.depth >= depth)
       drawPitchPart(ctx, camera, parts[part++]!)
     if (i === BALL) {
       drawBall(ctx, frame, ballSprite)
+      continue
+    }
+    if (i === REFEREE) {
+      drawReferee(ctx, frame, art, referee, i)
       continue
     }
     const p = state.players[i]!
@@ -451,6 +462,40 @@ function drawBodies(
     }
   }
   while (part < parts.length) drawPitchPart(ctx, camera, parts[part++]!)
+}
+
+/** The dummy referee, in black, standing or jogging after the play. */
+function drawReferee(
+  ctx: CanvasRenderingContext2D,
+  frame: Frame,
+  art: ReturnType<typeof playerArt>,
+  referee: RefereeBody,
+  slot: number,
+): void {
+  const time = frame.state.tick + frame.alpha
+  const pose = poseOf(
+    { ...referee, sliding: false, diveTicks: 0, downTicks: 0 },
+    {
+      distanceM: art.run(slot, Math.hypot(referee.vx, referee.vy), time),
+      kickAgoTicks: Infinity,
+      scoredAgoTicks: Infinity,
+      throwingIn: false,
+    },
+  )
+  const { sprite, mirror } = spriteFor(pose, referee.facing)
+  const [sx, sy] = toScreen(frame.camera, referee.x, referee.y)
+  drawShadow(ctx, sx, sy, false)
+  ctx.drawImage(
+    art.atlas('referee', REFEREE_KIT),
+    sprite.atlasX,
+    mirror ? ATLAS.mirrorTop : 0,
+    sprite.width,
+    sprite.height,
+    sx - Math.floor(sprite.width / 2),
+    sy - sprite.height + 1,
+    sprite.width,
+    sprite.height,
+  )
 }
 
 /** A bar the width of a sprite, 2 px tall, filled `full` (0–1) of the way in `colour`. */

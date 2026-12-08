@@ -23,7 +23,7 @@ describe('keyboardInput: an InputSource over keyboard events', () => {
     ['KeyF', 'shoot'],
     ['KeyD', 'pass'],
     ['KeyS', 'switch'],
-    ['KeyE', 'sprint'],
+    ['KeyW', 'sprint'],
     ['Space', 'pause'],
   ] as const)('reports %s as %s', (code, action) => {
     const target = new EventTarget()

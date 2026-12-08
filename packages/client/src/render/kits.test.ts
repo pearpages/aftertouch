@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { KEEPER_CLASH_DISTANCE, KEEPER_KITS, colourDistance, keeperKits } from './kits.ts'
+import {
+  KEEPER_CLASH_DISTANCE,
+  KEEPER_KITS,
+  REFEREE_KIT,
+  colourDistance,
+  keeperKits,
+} from './kits.ts'
 
 const RED = { shirt: '#c62828', shorts: '#ffffff' }
 const BLUE = { shirt: '#1e5bc6', shorts: '#14213d' }
@@ -37,6 +43,21 @@ describe('keeperKits', () => {
   it('skips the first keeper kit when a team already wears it', () => {
     expect(keeperKits(RED, BLUE).home).toBe(KEEPER_KITS[0])
     expect(keeperKits(YELLOW, BLUE).home).not.toBe(KEEPER_KITS[0])
+  })
+
+  it('never dresses a keeper in black, the referee’s colour, whatever the teams wear', () => {
+    for (const kit of KEEPER_KITS) {
+      expect(colourDistance(kit.shirt, REFEREE_KIT.shirt)).toBeGreaterThanOrEqual(
+        KEEPER_CLASH_DISTANCE,
+      )
+    }
+    const BLACK = { shirt: '#101010', shorts: '#101010' }
+    const WHITE = { shirt: '#ffffff', shorts: '#ffffff' }
+    for (const keeper of Object.values(keeperKits(BLACK, WHITE))) {
+      expect(colourDistance(keeper.shirt, REFEREE_KIT.shirt)).toBeGreaterThanOrEqual(
+        KEEPER_CLASH_DISTANCE,
+      )
+    }
   })
 
   it('never picks a green keeper shirt, which would sink into the pitch', () => {
