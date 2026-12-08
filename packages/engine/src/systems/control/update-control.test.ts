@@ -160,6 +160,24 @@ describe('who the human controls', () => {
     expect(state.control.player).toBe(5)
   })
 
+  it('goes round every player near the ball, nearest first, not back and forth between two', () => {
+    const state = scene()
+    place(state, 5, 0, 19) // 1 m from the ball
+    place(state, 9, 0, 15) // 5 m
+    place(state, 7, 8, 20) // 8 m
+    place(state, 3, 0, 8) // 12 m
+    place(state, 6, 0, 50) // 30 m: too far to switch to
+    state.control.player = 5
+    state.ball.lastTouch = 14
+    const seen: number[] = []
+    for (let k = 0; k < 5; k++) {
+      state.control.switchRequested = true
+      updateControl(state)
+      seen.push(state.control.player)
+    }
+    expect(seen).toEqual([9, 7, 3, 5, 9])
+  })
+
   it('ignores a switch while the human’s player has the ball at their feet', () => {
     const state = scene()
     place(state, 5, 0, 19)

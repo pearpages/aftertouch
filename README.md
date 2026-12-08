@@ -31,7 +31,7 @@ pnpm build             # the demo into packages/demo/dist
 ```
 
 In `pnpm dev`, <http://localhost:5173/#/scenarios> lists prepared situations to try over and
-over (a short pass, so far). Each opens at `#/scenarios/<name>`: R plays it again, N and P
+over (a short pass and the whole team's layout, so far). Each opens at `#/scenarios/<name>`: R plays it again, N and P
 go to the next and previous, Esc back to the list. A run stops at a goal, a foul, the ball
 going out or its time limit, and the band above the pitch says how it ended.
 <http://localhost:5173/#/sprites> shows every player sprite, scaled up, in both sample kits.
@@ -56,7 +56,7 @@ keep the shape of the team around the ball, and when your side has it they step 
 way to give you a clear pass; the two nearest the ball move to stay 8–14 m from it with a clear
 line, so after a pass you still have one back. When you pass, the team-mate it is for waits for it, and you
 take over as the ball reaches them; defending, you control the player
-nearest the rival with the ball. S switches to the next one nearest it, attacking or defending
+nearest the rival with the ball. S goes round the team-mates within 25 m of the ball, nearest first, attacking or defending
 (never off the player with the ball). Right on the player
 with the ball you lock on (a mark at their feet) and follow them; D tries to steal it, never a
 foul. A little further off, F tackles (a slide when running); with nobody near, F does
@@ -65,7 +65,7 @@ and may earn a card: a slide from behind most of all, and a second yellow sends 
 off. Kickoffs, penalties,
 throw-ins, corners and goal kicks wait for you when they are yours: aim with I J K L and
 kick with F; your kickoff starts facing the team-mate beside you. The goals are drawn to the
-players' scale, twice as wide as real ones, and the keepers reach further to match. Keepers dive at shots on
+players' scale, twice as wide as real ones, and the keepers reach further to match. The pitch has its corner flags, corner arcs and penalty arcs. Keepers dive at shots on
 their own, and catch or parry them. When your keeper catches the ball, wins it or takes a
 goal kick, they are yours: a caught ball is safe in their hands inside the box until you pass
 or kick it (after 6 s they kick it long); run with them anywhere and pass or kick it out;
