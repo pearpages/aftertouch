@@ -19,6 +19,24 @@ export const SCENARIOS: readonly Scenario[] = [
     withBall: { side: 'home', n: 6 },
   },
   {
+    name: 'win-it-back',
+    group: 'Winning the ball back',
+    tryThis:
+      'Chase down the blue forward running at your goal and win the ball back: steal it with D up close, or tackle with F.',
+    // The blue forward breaks from their own half towards the home goal (−y), which has no
+    // keeper. You start a step behind them; a team-mate is out wide and a defender stands in
+    // their path, to switch to with S. Only the player you control goes for the ball.
+    players: [
+      { side: 'away', n: 9, x: 0, y: 15 },
+      { side: 'home', n: 6, x: -3, y: 17 },
+      { side: 'home', n: 7, x: 15, y: 0 },
+      { side: 'home', n: 3, x: -2, y: -15 },
+    ],
+    human: { side: 'home', n: 6 },
+    withBall: { side: 'away', n: 9 },
+    limitSeconds: 20,
+  },
+  {
     name: 'team-layout',
     group: 'Formation',
     tryThis: 'Carry the ball around and watch the eleven keep the 4-4-2 shape with it.',
