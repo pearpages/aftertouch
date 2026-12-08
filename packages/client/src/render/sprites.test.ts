@@ -61,6 +61,7 @@ const AT: PoseContext = {
   kickAgoTicks: Infinity,
   scoredAgoTicks: Infinity,
   throwingIn: false,
+  keeper: false,
 }
 
 describe('spriteFor: a sprite for every pose and facing', () => {
@@ -82,6 +83,40 @@ describe('spriteFor: a sprite for every pose and facing', () => {
   it.each(['lying', 'sliding', 'diving'] as const)('%s is drawn on the ground', (kind) => {
     const { sprite } = spriteFor({ kind }, RIGHT)
     expect([sprite.width, sprite.height]).toEqual([LYING_WIDTH_PX, LYING_HEIGHT_PX])
+  })
+
+  it('a slide lies the way it goes: across the pitch longer, up or down it taller', () => {
+    const size = (f: number) => {
+      const { sprite } = spriteFor({ kind: 'sliding' }, f)
+      return [sprite.width, sprite.height]
+    }
+    expect(size(UP)).toEqual([13, 12])
+    expect(size(DOWN)).toEqual([13, 12])
+    expect(size(128)).toEqual([18, 15])
+    expect(size(896)).toEqual([18, 15])
+    expect(size(RIGHT)).toEqual([LYING_WIDTH_PX, LYING_HEIGHT_PX])
+  })
+
+  it('a slide leads with the boots, its way; a fall with the head', () => {
+    // Boots, inside the outline: on the top row going up, the bottom one going down.
+    const slideUp = render({ kind: 'sliding' }, UP)
+    const slideDown = render({ kind: 'sliding' }, DOWN)
+    expect(slideUp[1]).toContain('b')
+    expect(slideDown.at(-2)).toContain('b')
+    expect(slideDown[1]).toContain('h')
+    // Up and to the right: the boots at the top right; up and to the left, the mirror.
+    expect(render({ kind: 'sliding' }, 128)[1]!.slice(-5)).toContain('b')
+    expect(render({ kind: 'sliding' }, 384)[1]!.slice(0, 5)).toContain('b')
+    // Down and to the right: the boots at the bottom right.
+    expect(render({ kind: 'sliding' }, 896).at(-2)!.slice(-5)).toContain('b')
+    // A fall going up lies as a slide going down: head first.
+    expect(render({ kind: 'lying' }, UP)).toEqual(slideDown)
+  })
+
+  it('every slide sits about its middle on the spot; standing, the feet', () => {
+    expect(spriteFor({ kind: 'stand' }, RIGHT).sprite.spotY).toBe(SPRITE_HEIGHT_PX - 1)
+    expect(spriteFor({ kind: 'sliding' }, RIGHT).sprite.spotY).toBe(LYING_HEIGHT_PX - 1)
+    expect(spriteFor({ kind: 'sliding' }, UP).sprite.spotY).toBe(9)
   })
 
   it('facing left is facing right in a mirror', () => {
@@ -230,7 +265,12 @@ describe('poseOf: velocities come in metres per tick', () => {
     const busy = { ...AT, kickAgoTicks: 0, scoredAgoTicks: 0, throwingIn: true }
     expect(poseOf({ ...BODY, vx: 0.2, diveTicks: 3 }, busy).kind).toBe('diving')
     expect(poseOf({ ...BODY, vx: 0.2, sliding: true }, busy).kind).toBe('sliding')
-    expect(poseOf({ ...BODY, downTicks: 10 }, busy).kind).toBe('lying')
+    expect(poseOf({ ...BODY, downTicks: 10 }, { ...busy, keeper: true }).kind).toBe('lying')
+  })
+
+  it('a player down after a slide lies on as they slid; a keeper down after a dive, head first', () => {
+    expect(poseOf({ ...BODY, downTicks: 10 }, AT).kind).toBe('sliding')
+    expect(poseOf({ ...BODY, downTicks: 10 }, { ...AT, keeper: true }).kind).toBe('lying')
   })
 
   it('a kick shows for a few ticks, even running', () => {

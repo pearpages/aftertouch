@@ -17,7 +17,6 @@ import {
   AI_PENALTY_INSIDE_POST_M,
   AI_RESTART_DELAY_TICKS,
   AI_RESTART_POWER,
-  AT_FEET_M,
   ATTACK_PUSH_M,
   BLOCK_FROM_TOUCHLINE_M,
   BLOCK_SIDEWAYS,
@@ -45,11 +44,7 @@ import {
   SPRINT_FROM_M,
   TACKLE_FROM_M,
 } from '../../model/tuning/ai.ts'
-import {
-  KICK_HEIGHT_M,
-  PASS_CONE_ANGLE,
-  STAND_TACKLE_BELOW_M_PER_TICK,
-} from '../../model/tuning/physics.ts'
+import { PASS_CONE_ANGLE, STAND_TACKLE_BELOW_M_PER_TICK } from '../../model/tuning/physics.ts'
 
 /**
  * AI v0: appends to `out` the commands for every player the human does not control, the same
@@ -147,7 +142,10 @@ function decideSide(state: MatchState, side: Side, deadBall: boolean, out: Comma
       stand(state, i, out)
       continue
     }
-    const atFeet = distanceTo(state, i, ball.x, ball.y) < AT_FEET_M && ball.z < KICK_HEIGHT_M
+    // At their feet only once the physics gives it to them (close control, or a keeper's
+    // hands): judged by distance, a player just out of touching reach thought they had it,
+    // turned for goal, left it, and turned back, running on the spot in front of it.
+    const atFeet = ball.carrier === i
     // The chaser sprints to a ball more than 5 m away (#56); nobody else does.
     const sprint = i === chaser && !atFeet && distanceTo(state, i, ball.x, ball.y) > SPRINT_FROM_M
     if (p.sprinting !== sprint) pushCommand(out, sprintCommand(i, sprint))
@@ -408,11 +406,19 @@ function shouldTackle(state: MatchState, i: number): boolean {
 interface PooledTackle {
   readonly type: 'tackle'
   readonly player: number
+  readonly power: number
 }
 const TACKLES: PooledTackle[] = []
 
+/** The AI tackles firm, never at full force (ADR-0020), for both sides alike (P3). */
+const AI_TACKLE_POWER = 0.6
+/** The AI steals at full force (ADR-0020). */
+const AI_STEAL_POWER = 1
+
 function tackle(i: number, out: CommandBuffer): void {
-  while (TACKLES.length <= i) TACKLES.push({ type: 'tackle', player: TACKLES.length })
+  while (TACKLES.length <= i) {
+    TACKLES.push({ type: 'tackle', player: TACKLES.length, power: AI_TACKLE_POWER })
+  }
   pushCommand(out, TACKLES[i]!)
 }
 
@@ -494,11 +500,14 @@ function sprintCommand(i: number, on: boolean): Command {
 interface PooledSteal {
   readonly type: 'steal'
   readonly player: number
+  readonly power: number
 }
 const STEALS: PooledSteal[] = []
 
 function steal(i: number, out: CommandBuffer): void {
-  while (STEALS.length <= i) STEALS.push({ type: 'steal', player: STEALS.length })
+  while (STEALS.length <= i) {
+    STEALS.push({ type: 'steal', player: STEALS.length, power: AI_STEAL_POWER })
+  }
   pushCommand(out, STEALS[i]!)
 }
 

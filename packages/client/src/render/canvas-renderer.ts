@@ -5,7 +5,10 @@ import {
   PENALTY_AREA_HALF_WIDTH_M,
   PITCH_HALF_LENGTH_M,
   PITCH_HALF_WIDTH_M,
+  FORCE_FIRM_FROM,
+  FORCE_FULL_FROM,
   PASS_INTO_SPACE_FROM,
+  forceBand,
 } from '@aftertouch/engine'
 import { PIXELS_PER_METRE, VIEW_HEIGHT_PX, VIEW_WIDTH_PX } from '../camera/camera.ts'
 import type { Camera, Charge, Frame, Renderer } from '../ports.ts'
@@ -22,12 +25,11 @@ import {
 import { FLAG_SPRITE, paintCornerFlag } from './flag.ts'
 import { REFEREE_KIT, keeperKits } from './kits.ts'
 import { refereeTracker, type RefereeBody } from './referee.ts'
+import { ringAt } from './lock-ring.ts'
 import { kickWatch, scoredAgoTicks } from './moments.ts'
 import {
   ATLAS,
   CELEBRATE_TICKS,
-  LYING_HEIGHT_PX,
-  LYING_WIDTH_PX,
   SPRITE_HEIGHT_PX,
   SPRITE_WIDTH_PX,
   looksFor,
@@ -48,9 +50,13 @@ import {
 const GRASS = ['#2e7d32', '#338a37']
 const LINE = '#e8f5e9'
 const MARKER = '#ffeb3b'
+/** The arrow over the rival with the ball: the one to win it back from. */
+const RIVAL_MARKER = '#ff3d3d'
 /** The power bar's fill (#98): orange for a shot, cyan for a pass. */
 const SHOT_POWER = '#ff7a1a'
 const PASS_POWER = '#4dd0e1'
+/** A tackle's or steal's force by band (ADR-0020): soft, firm, full. */
+const FORCE_BANDS = ['#66bb6a', '#ffca28', '#ef3b2c']
 const STRIPE_M = 5.25
 
 /** Pitch markings, in metres (Laws of the Game). */
@@ -260,16 +266,37 @@ function keeperKitsOf(sheet: Frame['sheet']): ReturnType<typeof keeperKits> {
   return kits
 }
 
-/**
- * A soft oval shadow at a player's feet, cast a pixel to the bottom right (the light is top
- * left); longer under a player lying down.
- */
-function drawShadow(ctx: CanvasRenderingContext2D, sx: number, sy: number, lying: boolean) {
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.25)'
-  const half = lying ? Math.floor(LYING_WIDTH_PX / 2) : 7
+const SHADOW = 'rgba(0, 0, 0, 0.25)'
+
+/** A soft oval shadow at a standing player's feet, cast a pixel to the bottom right (the light is top left). */
+function drawShadow(ctx: CanvasRenderingContext2D, sx: number, sy: number) {
+  ctx.fillStyle = SHADOW
+  const half = 7
   ctx.fillRect(sx - half + 3, sy - 1, half * 2 - 3, 1)
   ctx.fillRect(sx - half + 1, sy, half * 2 + 1, 1)
   ctx.fillRect(sx - half + 3, sy + 1, half * 2 - 3, 1)
+}
+
+/**
+ * The shadow under a player on the ground: an oval filling the sprite drawn at (`left`, `top`),
+ * `width` × `height`, a pixel to the bottom right, so it lies along the body whichever way it lies.
+ */
+function drawGroundShadow(
+  ctx: CanvasRenderingContext2D,
+  left: number,
+  top: number,
+  width: number,
+  height: number,
+) {
+  ctx.fillStyle = SHADOW
+  const rx = (width - 2) / 2
+  const ry = Math.max(1, (height - 4) / 2)
+  const cx = left + width / 2
+  const cy = top + height / 2 + 1
+  for (let dy = -Math.floor(ry); dy <= Math.floor(ry); dy++) {
+    const half = Math.round(rx * Math.sqrt(1 - (dy / (ry + 0.5)) ** 2))
+    ctx.fillRect(Math.round(cx - half) + 1, Math.round(cy) + dy, half * 2, 1)
+  }
 }
 
 /** Each goal's net and frame (#109), painted once into a canvas of their own. */
@@ -377,6 +404,11 @@ function drawBodies(
   const { restart } = state
   // The carrier the human's player is locked on (#57), marked at their feet.
   const locked = state.players[frame.controlled]?.lockedOn ?? -1
+  // The rival with the ball at their feet or in their hands, marked over their head.
+  const humanSide = state.control.side
+  const held = state.ball.carrier !== -1 ? state.ball.carrier : state.ball.hands
+  const rivalWithBall =
+    humanSide !== 'none' && held >= 0 && state.players[held]!.side !== humanSide ? held : -1
   art.kicks.observe(state.ball, state.tick)
   const scored = {
     home: scoredAgoTicks(state.events, 'home', state.tick, CELEBRATE_TICKS),
@@ -422,18 +454,16 @@ function drawBodies(
       kickAgoTicks: art.kicks.agoTicks(i, state.tick),
       scoredAgoTicks: p.setAside ? Infinity : scored[p.side],
       throwingIn: restart.kind === 'throwIn' && restart.waiting && restart.taker === i,
+      keeper: p.position === 'GK',
     })
     const { sprite, mirror } = spriteFor(pose, p.facing)
-    const lying = sprite.height === LYING_HEIGHT_PX
-    drawShadow(ctx, sx, sy, lying)
-    if (i === locked) {
-      ctx.fillStyle = MARKER
-      ctx.fillRect(sx - 9, sy, 2, 1)
-      ctx.fillRect(sx + 8, sy, 2, 1)
-    }
     // Centred over the player's spot, the feet (or the body, lying) on it.
     const left = sx - Math.floor(sprite.width / 2)
-    const top = sy - sprite.height + 1
+    const top = sy - sprite.spotY
+    const ground = pose.kind === 'sliding' || pose.kind === 'lying' || pose.kind === 'diving'
+    if (ground) drawGroundShadow(ctx, left, top, sprite.width, sprite.height)
+    else drawShadow(ctx, sx, sy)
+    if (i === locked) drawLockRing(ctx, sx, sy, state.tick, false)
     ctx.drawImage(
       art.atlas(p.id, kit, shirtNumbers(sheet).get(p.id)),
       sprite.atlasX,
@@ -445,12 +475,11 @@ function drawBodies(
       sprite.width,
       sprite.height,
     )
+    if (i === locked) drawLockRing(ctx, sx, sy, state.tick, true)
+    if (i === rivalWithBall) drawArrow(ctx, sx, sy - SPRITE_HEIGHT_PX + 1, RIVAL_MARKER)
     if (i === frame.controlled) {
       const head = sy - SPRITE_HEIGHT_PX + 1
-      ctx.fillStyle = MARKER
-      ctx.fillRect(sx - 2, head - 4, 5, 1)
-      ctx.fillRect(sx - 1, head - 3, 3, 1)
-      ctx.fillRect(sx, head - 2, 1, 1)
+      drawArrow(ctx, sx, head, MARKER)
       const barLeft = sx - Math.floor(SPRITE_WIDTH_PX / 2)
       let barTop = head - 7
       if (p.energy < 1) {
@@ -480,11 +509,12 @@ function drawReferee(
       kickAgoTicks: Infinity,
       scoredAgoTicks: Infinity,
       throwingIn: false,
+      keeper: false,
     },
   )
   const { sprite, mirror } = spriteFor(pose, referee.facing)
   const [sx, sy] = toScreen(frame.camera, referee.x, referee.y)
-  drawShadow(ctx, sx, sy, false)
+  drawShadow(ctx, sx, sy)
   ctx.drawImage(
     art.atlas('referee', REFEREE_KIT),
     sprite.atlasX,
@@ -496,6 +526,35 @@ function drawReferee(
     sprite.width,
     sprite.height,
   )
+}
+
+/** Dark under the ring's pixels, so it shows on light and dark grass alike. */
+const RING_EDGE = 'rgba(0, 0, 0, 0.55)'
+
+/**
+ * The lock-on ring round the feet of the rival at (`sx`, `sy`): the far half (`near` false)
+ * before the rival is drawn, the near half after, each pixel yellow over a dark one below it.
+ */
+function drawLockRing(
+  ctx: CanvasRenderingContext2D,
+  sx: number,
+  sy: number,
+  tick: number,
+  near: boolean,
+): void {
+  const ring = ringAt(tick)
+  ctx.fillStyle = RING_EDGE
+  for (const px of ring) if (px.near === near) ctx.fillRect(sx + px.dx, sy + px.dy + 1, 1, 1)
+  ctx.fillStyle = MARKER
+  for (const px of ring) if (px.near === near) ctx.fillRect(sx + px.dx, sy + px.dy, 1, 1)
+}
+
+/** A 5-pixel arrow pointing down at the head of the player standing at `sx`, in `colour`. */
+function drawArrow(ctx: CanvasRenderingContext2D, sx: number, head: number, colour: string) {
+  ctx.fillStyle = colour
+  ctx.fillRect(sx - 2, head - 4, 5, 1)
+  ctx.fillRect(sx - 1, head - 3, 3, 1)
+  ctx.fillRect(sx, head - 2, 1, 1)
 }
 
 /** A bar the width of a sprite, 2 px tall, filled `full` (0–1) of the way in `colour`. */
@@ -514,13 +573,24 @@ function drawBar(
 
 /**
  * The power of a shot or pass being held (#98): it fills as the key is held. A pass has a
- * white notch where it stops going to a team-mate and goes into space (#70).
+ * white notch where it stops going to a team-mate and goes into space (#70). A tackle's or
+ * steal's force (ADR-0020) fills green, then amber, then red, with a notch where each band
+ * starts.
  */
 function drawCharge(ctx: CanvasRenderingContext2D, left: number, top: number, charge: Charge) {
+  const notch = (at: number) => ctx.fillRect(left + Math.round(SPRITE_WIDTH_PX * at), top - 1, 1, 4)
+  if (charge.kind === 'tackle' || charge.kind === 'steal') {
+    const colour = FORCE_BANDS[forceBand(charge.power)]!
+    drawBar(ctx, left, top, Math.max(charge.power, 1 / SPRITE_WIDTH_PX), colour)
+    ctx.fillStyle = '#ffffff'
+    notch(FORCE_FIRM_FROM)
+    notch(FORCE_FULL_FROM)
+    return
+  }
   drawBar(ctx, left, top, charge.power, charge.kind === 'shoot' ? SHOT_POWER : PASS_POWER)
   if (charge.kind === 'pass') {
     ctx.fillStyle = '#ffffff'
-    ctx.fillRect(left + Math.round(SPRITE_WIDTH_PX * PASS_INTO_SPACE_FROM), top - 1, 1, 4)
+    notch(PASS_INTO_SPACE_FROM)
   }
 }
 

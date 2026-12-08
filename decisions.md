@@ -30,6 +30,7 @@ accepted.
 | [0017](docs/adr/0017-off-ball-passing-angles.md) | Off the ball: hold the formation, step out of a blocked lane | Accepted | 2026-12-07 |
 | [0018](docs/adr/0018-support-around-the-ball.md) | The two nearest team-mates support the ball | Accepted | 2026-12-08 |
 | [0019](docs/adr/0019-goal-at-player-scale.md) | A goal at the players' scale | Accepted | 2026-12-08 |
+| [0020](docs/adr/0020-force-on-steal-and-tackle.md) | Force on the steal and the tackle | Accepted | 2026-12-08 |
 
 ## Format
 

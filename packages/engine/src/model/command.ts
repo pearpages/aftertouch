@@ -47,11 +47,16 @@ export type Command =
   | {
       /**
        * A steal (#57): a player locked on the opposing carrier tries to take the ball, a roll
-       * of `tackling` against `dribbling`; never a foul. Ignored when not locked, and for
-       * 0.5 s after a failed one.
+       * of `tackling` against `dribbling`. Ignored when not locked, and for 0.5 s after a
+       * failed one.
        */
       readonly type: 'steal'
       readonly player: number
+      /**
+       * The force, 0–1 (ADR-0020); values outside are clamped. Harder wins the ball more
+       * often; at full force (0.8 up) it may foul.
+       */
+      readonly power: number
     }
   | {
       /**
@@ -62,6 +67,12 @@ export type Command =
        */
       readonly type: 'tackle'
       readonly player: number
+      /**
+       * The force, 0–1 (ADR-0020); values outside are clamped. Soft (below 0.4) is always
+       * standing, reaches less and is cleaner; full (0.8 up) is always a slide, reaches
+       * further and fouls more, with heavier cards.
+       */
+      readonly power: number
     }
   | {
       /**

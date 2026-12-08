@@ -74,10 +74,13 @@ export interface Frame {
   readonly charge: Charge | null
 }
 
-/** Shoot or pass held down with the ball: what letting go now would send. */
+/**
+ * Shoot or pass held down: what letting go now would send. With the ball a shot or a pass;
+ * without it a tackle or a steal (ADR-0020).
+ */
 export interface Charge {
-  readonly kind: 'shoot' | 'pass'
-  /** 0–1, the power the kick or pass would have. */
+  readonly kind: 'shoot' | 'pass' | 'tackle' | 'steal'
+  /** 0–1, the power of the kick or pass, or the force of the tackle or steal. */
   readonly power: number
 }
 

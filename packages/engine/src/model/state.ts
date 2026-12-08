@@ -63,8 +63,11 @@ export interface Foul {
   kind: FoulKind
 }
 
-/** How a foul happened, from mild to worst: the referee's cards follow it (#17). */
-export type FoulKind = 'standing' | 'slide' | 'slideFromBehind'
+/**
+ * How a foul happened, from mild to worst: the referee's cards follow it (#17). A full-force
+ * tackle is reckless (ADR-0020).
+ */
+export type FoulKind = 'standing' | 'slide' | 'slideFromBehind' | 'reckless' | 'recklessFromBehind'
 
 /** How play starts again: the kickoff, after the ball went out, or after a foul. */
 export type RestartKind = 'kickoff' | 'throwIn' | 'corner' | 'goalKick' | 'freeKick' | 'penalty'
@@ -168,8 +171,12 @@ export interface PlayerBody {
   kickIsPass: boolean
   /** A tackle asked for this tick. Set by tackle commands. */
   tackleAsked: boolean
+  /** The force band of the tackle asked for or under way (ADR-0020): 0 soft, 1 firm, 2 full. */
+  tackleForce: number
   /** A steal asked for this tick (#57). Set by steal commands. */
   stealAsked: boolean
+  /** The force band of the steal asked for (ADR-0020). */
+  stealForce: number
   /** Ticks before a failed steal can be tried again. */
   stealCooldownTicks: number
   /**

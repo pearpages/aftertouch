@@ -8,6 +8,7 @@ import {
   STAND_TACKLE_TICKS,
   STEAL_COOLDOWN_TICKS,
 } from '../../model/tuning/physics.ts'
+import { FIRM, FULL, SOFT } from '../../model/tackle.ts'
 import { advanceLocks } from './lock.ts'
 import { advancePlayers } from './players.ts'
 import { advanceTackles } from './tackle.ts'
@@ -90,6 +91,49 @@ describe('tackles', () => {
     expect(kindOf(0.12, 1.5, 0)).toBe('slideFromBehind') // running away from the slider
     expect(kindOf(0.12, 1.5, 512)).toBe('slide') // facing them
     expect(kindOf(0, 0.8, 0)).toBe('standing')
+  })
+
+  it('by force (ADR-0020): soft always stands, full always slides', () => {
+    const softRunning = opponentNear(scene(30, 30, 0, 0, 0.08))
+    Object.assign(softRunning.players[5]!, { tackleAsked: true, tackleForce: SOFT })
+    advanceTackles(softRunning)
+    expect(softRunning.players[5]).toMatchObject({
+      sliding: false,
+      tackleTicks: STAND_TACKLE_TICKS - 1,
+    })
+    const fullStill = opponentNear(scene(30, 30, 0, 0))
+    Object.assign(fullStill.players[5]!, { tackleAsked: true, tackleForce: FULL })
+    advanceTackles(fullStill)
+    expect(fullStill.players[5]).toMatchObject({ sliding: true, tackleTicks: SLIDE_TICKS - 1 })
+  })
+
+  it('books a full-force foul as reckless, from behind or not', () => {
+    const kindOf = (victimFacing: number) => {
+      const state = scene(5, 0, 0, 0, 0.12)
+      Object.assign(state.players[14]!, { x: 1.5, y: 0, facing: victimFacing })
+      Object.assign(state.players[5]!, { tackleAsked: true, tackleForce: FULL })
+      run(state, 6)
+      return state.foul.kind
+    }
+    expect(kindOf(0)).toBe('recklessFromBehind')
+    expect(kindOf(512)).toBe('reckless')
+  })
+
+  it('reaches less soft and further full', () => {
+    // The ball 1.3 m ahead: past a soft tackle's reach, within a full one's.
+    const reaches = (force: number) => {
+      const state = opponentNear(scene(1.3, 0, 0, 0))
+      const p = state.players[5]!
+      Object.assign(p, {
+        params: { ...p.params, tackleReachM: 1.2 },
+        tackleAsked: true,
+        tackleForce: force,
+      })
+      run(state, 1)
+      return state.ball.lastTouch === 5
+    }
+    expect(reaches(SOFT)).toBe(false)
+    expect(reaches(FULL)).toBe(true)
   })
 
   it('leaves a sent-off player out: they neither tackle nor are fouled', () => {
@@ -251,6 +295,28 @@ describe('lock, steal and reach (#57)', () => {
     state.players[5]!.stealAsked = true
     tick(state)
     expect(state.ball.lastTouch).toBe(5)
+  })
+
+  it('fouls now and then with a full-force steal, booked as standing; never softer (ADR-0020)', () => {
+    const tries = (force: number) => {
+      const state = duel(1)
+      sure(state, 5, -1) // a steal that never wins the ball
+      tick(state)
+      for (let t = 0; t < 200 && state.foul.by === -1; t++) {
+        Object.assign(state.players[5]!, {
+          stealAsked: true,
+          stealForce: force,
+          stealCooldownTicks: 0,
+        })
+        advanceTackles(state)
+      }
+      return state
+    }
+    const full = tries(FULL)
+    expect(full.foul).toMatchObject({ by: 5, on: 14, kind: 'standing' })
+    expect(full.events.map((e) => e.type)).toEqual(['tackle', 'foul'])
+    expect(full.ball.lastTouch).toBe(14)
+    expect(tries(FIRM).foul.by).toBe(-1)
   })
 
   it('ignores a steal from a player who is not locked', () => {

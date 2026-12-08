@@ -10,7 +10,13 @@ import {
   type WallClock,
 } from '../ports.ts'
 import { STEP_MS } from './fixed-step.ts'
-import { chargeOf, createMatchLoop, FULL_PASS_POWER_TICKS, FULL_POWER_TICKS } from './match-loop.ts'
+import {
+  chargeOf,
+  createMatchLoop,
+  FULL_FORCE_TICKS,
+  FULL_PASS_POWER_TICKS,
+  FULL_POWER_TICKS,
+} from './match-loop.ts'
 
 /** A wall clock the test drives: `frame(ms)` advances time and runs the frame callback. */
 const fakeClock = () => {
@@ -158,21 +164,31 @@ describe('the match loop', () => {
 })
 
 describe('tackling', () => {
-  it('tackles when shoot goes down without the ball, and kicks nothing when it is let go', () => {
-    const { clock, input, loop } = setup()
-    loop.start()
-    Object.assign(loop.state.ball, { x: 20, y: 20 })
-    input.hold({ shoot: true })
-    for (let i = 0; i < 10; i++) clock.frame(STEP_MS)
-    input.hold({})
-    clock.frame(STEP_MS)
-    expect(loop.commandsSent).toBe(1)
-    expect(loop.state.events.some((e) => e.type === 'shot')).toBe(false)
+  it('tackles when shoot is let go without the ball, harder the longer it was held (ADR-0020)', () => {
+    const tackleAfter = (ticks: number) => {
+      const { clock, input, loop } = setup()
+      loop.start()
+      Object.assign(loop.state.ball, { x: 20, y: 20 })
+      // An opponent near enough to tackle at all (#57).
+      const me = loop.state.players[loop.controlled]!
+      Object.assign(loop.state.players[14]!, { x: me.x + 2, y: me.y })
+      input.hold({ shoot: true })
+      for (let i = 0; i < ticks; i++) clock.frame(STEP_MS)
+      expect(me.tackleTicks).toBe(0) // nothing yet while held
+      input.hold({})
+      clock.frame(STEP_MS)
+      expect(loop.commandsSent).toBe(1)
+      expect(loop.state.events.some((e) => e.type === 'shot')).toBe(false)
+      return me
+    }
+    expect(tackleAfter(1).tackleForce).toBe(0)
+    expect(tackleAfter(FULL_FORCE_TICKS / 2 + 1).tackleForce).toBe(1)
+    expect(tackleAfter(FULL_FORCE_TICKS + 1)).toMatchObject({ tackleForce: 2, sliding: true })
   })
 })
 
 describe('the power bar (#98)', () => {
-  it('tells the renderer the power a held shot or pass would have, and nothing for a tackle', () => {
+  it('tells the renderer the power a held shot or pass would have, or the force of a tackle or steal', () => {
     const charges = (key: 'shoot' | 'pass', ballAtFeet: boolean) => {
       const { clock, input, render, loop } = setup()
       const p = loop.state.players[loop.controlled]!
@@ -195,8 +211,12 @@ describe('the power bar (#98)', () => {
     expect(pass[FULL_POWER_TICKS]!.power).toBeCloseTo(0.6, 1)
     expect(pass[24]!.power).toBeCloseTo(0.5, 1)
     expect(pass.at(-2)).toEqual({ kind: 'pass', power: 1 })
-    expect(charges('shoot', false).every((c) => c === null)).toBe(true)
-    expect(charges('pass', false).every((c) => c === null)).toBe(true)
+    const tackle = charges('shoot', false)
+    expect(tackle[0]).toEqual({ kind: 'tackle', power: 0 })
+    expect(tackle[FULL_FORCE_TICKS]).toEqual({ kind: 'tackle', power: 1 })
+    const steal = charges('pass', false)
+    expect(steal[FULL_FORCE_TICKS / 2]!.power).toBeCloseTo(0.5, 1)
+    expect(steal.at(-2)).toEqual({ kind: 'steal', power: 1 })
   })
 
   it('is the same power the kick or pass is sent with', () => {
@@ -205,6 +225,8 @@ describe('the power bar (#98)', () => {
     expect(chargeOf(FULL_POWER_TICKS + 1, 0)).toEqual({ kind: 'shoot', power: 1 })
     expect(chargeOf(0, FULL_POWER_TICKS + 1)).toEqual({ kind: 'pass', power: 0.625 })
     expect(chargeOf(0, FULL_PASS_POWER_TICKS + 1)).toEqual({ kind: 'pass', power: 1 })
+    expect(chargeOf(FULL_FORCE_TICKS + 1, 0, true)).toEqual({ kind: 'tackle', power: 1 })
+    expect(chargeOf(0, 1, false, true)).toEqual({ kind: 'steal', power: 0 })
   })
 })
 
@@ -237,7 +259,7 @@ describe('passing (#54)', () => {
     expect(full.vy).toBeGreaterThan(0) // the way the player faces
   })
 
-  it('steals when pass goes down without the ball, once per press, and passes nothing (#57)', () => {
+  it('steals when pass is let go without the ball, once per press, and passes nothing (#57)', () => {
     const { clock, input, loop } = setup()
     loop.start()
     Object.assign(loop.state.ball, { x: 20, y: 20 })

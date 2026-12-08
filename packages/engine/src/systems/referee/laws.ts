@@ -63,6 +63,9 @@ export const CARDS: Readonly<Record<FoulKind, { readonly red: number; readonly y
     standing: { red: 0, yellow: 0.05 },
     slide: { red: 0.005, yellow: 0.2 },
     slideFromBehind: { red: 0.03, yellow: 0.4 },
+    // A full-force tackle (ADR-0020).
+    reckless: { red: 0.1, yellow: 0.4 },
+    recklessFromBehind: { red: 0.25, yellow: 0.5 },
   }
 
 /**

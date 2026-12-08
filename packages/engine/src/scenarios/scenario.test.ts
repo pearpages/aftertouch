@@ -167,6 +167,40 @@ describe('scenarioEnd: how a run ended, from the state and the event log', () =>
   })
 })
 
+describe('the win-it-back scenario', () => {
+  const winItBack = SCENARIOS.find((s) => s.name === 'win-it-back')!
+  const rival = slotOf(winItBack.withBall!)
+
+  it('lets the blue forward score when nobody chases', () => {
+    const { state } = placeScenario(winItBack)
+    let end = null
+    while (end === null) {
+      step(state, [])
+      end = scenarioEnd(state, winItBack)
+    }
+    expect(end).toMatchObject({ kind: 'goal', side: 'away' })
+  })
+
+  it('can be won: chasing at a sprint and stealing up close wins the ball back', () => {
+    const { state } = placeScenario(winItBack)
+    let wonAtTick = -1
+    while (wonAtTick === -1 && scenarioEnd(state, winItBack) === null) {
+      const me = state.control.player
+      const dx = state.players[rival]!.x - state.players[me]!.x
+      const dy = state.players[rival]!.y - state.players[me]!.y
+      const direction = Math.round((Math.atan2(dy, dx) / (2 * Math.PI)) * 1024) & 1023
+      step(state, [
+        { type: 'move', player: me, direction },
+        { type: 'sprint', player: me, on: true },
+        ...(Math.hypot(dx, dy) < 2 ? [{ type: 'steal' as const, player: me, power: 1 }] : []),
+      ])
+      const carrier = state.players[state.ball.carrier]
+      if (carrier?.side === 'home') wonAtTick = state.tick
+    }
+    expect(wonAtTick).toBeGreaterThan(0)
+  })
+})
+
 describe('the switch-cycle scenario', () => {
   it('takes S round all ten outfield players along the spiral, then back to the nearest', () => {
     const { state } = placeScenario(SCENARIOS.find((s) => s.name === 'switch-cycle')!)

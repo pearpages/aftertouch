@@ -1,6 +1,7 @@
 import { toAngle } from '../math/angle.ts'
 import { commandBuffer, type Command, type CommandBuffer } from '../model/command.ts'
 import type { MatchState } from '../model/state.ts'
+import { forceBand } from '../model/tackle.ts'
 import { heldDirection, type AftertouchStrategy } from '../systems/physics/aftertouch.ts'
 import { decide } from '../systems/ai/decide.ts'
 import { advanceClock } from '../systems/clock/advance-clock.ts'
@@ -67,14 +68,6 @@ function applyCommand(state: MatchState, command: Command): void {
       `step: no player in slot ${command.player}; slots are 0–${state.players.length - 1}`,
     )
   }
-  if (command.type === 'tackle') {
-    player.tackleAsked = true
-    return
-  }
-  if (command.type === 'steal') {
-    player.stealAsked = true
-    return
-  }
   if (command.type === 'sprint') {
     player.sprinting = command.on
     return
@@ -87,6 +80,16 @@ function applyCommand(state: MatchState, command: Command): void {
     throw new Error(
       `step: ${command.type} power must be a number from 0 to 1, got ${command.power}`,
     )
+  }
+  if (command.type === 'tackle') {
+    player.tackleAsked = true
+    player.tackleForce = forceBand(command.power)
+    return
+  }
+  if (command.type === 'steal') {
+    player.stealAsked = true
+    player.stealForce = forceBand(command.power)
+    return
   }
   player.kickPower = Math.min(1, Math.max(0, command.power))
   player.kickIsPass = command.type === 'pass'

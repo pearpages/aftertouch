@@ -17,8 +17,6 @@ export const KEEPER_HOLD_TICKS = 60
 export const FREE_OF_M = 8
 /** With nobody free, a keeper with the ball clears it long. */
 export const CLEARANCE_POWER = 0.9
-/** The ball is at a player's feet within this distance, low enough to kick. */
-export const AT_FEET_M = 0.9
 /** A chaser runs at where the ball will be this many ticks ahead. */
 export const CHASE_LOOKAHEAD_TICKS = 10
 /**
