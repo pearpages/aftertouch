@@ -18,4 +18,27 @@ export const SCENARIOS: readonly Scenario[] = [
     human: { side: 'home', n: 6 },
     withBall: { side: 'home', n: 6 },
   },
+  {
+    name: 'team-layout',
+    group: 'Formation',
+    tryThis: 'Carry the ball around and watch the eleven keep the 4-4-2 shape with it.',
+    // Each player on their kickoff spot (create-match's lineUp): banks spread across 56 m,
+    // at 95%, 66%, 38% and 15% of the half's length behind halfway.
+    players: [
+      { side: 'home', n: 0, x: 0, y: -49.9 },
+      { side: 'home', n: 1, x: 16.8, y: -34.7 },
+      { side: 'home', n: 2, x: 5.6, y: -34.7 },
+      { side: 'home', n: 3, x: -5.6, y: -34.7 },
+      { side: 'home', n: 4, x: -16.8, y: -34.7 },
+      { side: 'home', n: 5, x: 16.8, y: -20 },
+      { side: 'home', n: 6, x: 5.6, y: -20 },
+      { side: 'home', n: 7, x: -5.6, y: -20 },
+      { side: 'home', n: 8, x: -16.8, y: -20 },
+      { side: 'home', n: 9, x: 9.3, y: -7.9 },
+      { side: 'home', n: 10, x: -9.3, y: -7.9 },
+    ],
+    human: { side: 'home', n: 6 },
+    withBall: { side: 'home', n: 6 },
+    limitSeconds: 60,
+  },
 ]
