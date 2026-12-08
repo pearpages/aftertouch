@@ -27,7 +27,8 @@ export function record(): { recording: Recording; state: MatchState } {
 function bot(state: MatchState): Command[] {
   const slot = state.control.player
   const p = state.players[slot]!
-  const attacking = state.clock.half === 1 ? 1 : -1
+  // Home attacks away from the end the toss gave it, and the ends change at half-time.
+  const attacking = state.clock.half === 1 ? -state.homeEnd : state.homeEnd
   const towards = (x: number, y: number) =>
     Math.round((Math.atan2(y - p.y, x - p.x) / (2 * Math.PI)) * ANGLES + ANGLES) % ANGLES
   const commands: Command[] = []

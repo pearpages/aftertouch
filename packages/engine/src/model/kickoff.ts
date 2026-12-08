@@ -1,4 +1,4 @@
-import { defendedEnd } from './ends.ts'
+import { defendedEnd, endsMirror } from './ends.ts'
 import { nearestTo } from './nearest.ts'
 import { CENTRE_CIRCLE_RADIUS_M } from './pitch.ts'
 import { keepAway, placeTaker } from './restart.ts'
@@ -19,7 +19,7 @@ const OUTSIDE_CIRCLE_M = CENTRE_CIRCLE_RADIUS_M + 0.5
  * centre circle. Players keep what they were asked to do. Allocates nothing (P11).
  */
 export function kickOff(state: MatchState): void {
-  const mirror = state.clock.half === 1 ? 1 : -1
+  const mirror = endsMirror(state)
   for (let i = 0; i < state.players.length; i++) {
     const p = state.players[i]!
     // A sent-off player stays parked; their team kicks off a man down.
@@ -28,7 +28,7 @@ export function kickOff(state: MatchState): void {
     p.y = mirror * p.kickoffY
     p.vx = 0
     p.vy = 0
-    p.facing = defendedEnd(p.side, state.clock.half) === -1 ? 256 : 768
+    p.facing = defendedEnd(state, p.side) === -1 ? 256 : 768
     p.kickPower = -1
     p.kickIsPass = false
   }

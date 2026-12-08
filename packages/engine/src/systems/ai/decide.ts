@@ -2,7 +2,7 @@ import type { Side } from '@aftertouch/contract'
 import { angleOf, cosOf, sinOf, toAngle, type BinaryAngle } from '../../math/angle.ts'
 import { nextFloat } from '../../math/rng.ts'
 import { pushCommand, type Command, type CommandBuffer } from '../../model/command.ts'
-import { defendedEnd } from '../../model/ends.ts'
+import { defendedEnd, endsMirror } from '../../model/ends.ts'
 import { distanceTo } from '../../model/nearest.ts'
 import {
   GOAL_HALF_WIDTH_M,
@@ -105,9 +105,9 @@ function decideSide(state: MatchState, side: Side, deadBall: boolean, out: Comma
   // Its own pass has a receiver, who nobody else chases (#92). Into space they run onto it; to
   // their feet they wait for it where it was aimed, not carried off by the block (#106).
   const runner = state.players[ball.passTo]?.side === side ? ball.passTo : -1
-  const defends = defendedEnd(side, state.clock.half)
+  const defends = defendedEnd(state, side)
   const attacksY = -defends * PITCH_HALF_LENGTH_M
-  const mirror = state.clock.half === 1 ? 1 : -1
+  const mirror = endsMirror(state)
   const tactic = state.teams[side].tactic
   // A rival carrier is pressed by the tactic (ADR-0021): defensive, only once near our goal;
   // attacking, by two or three. A loose ball is always chased.
@@ -346,7 +346,7 @@ function blockY(y: number, defends: number): number {
 /** The taker turns to just inside a post, the side picked on the match's seeded PRNG. */
 function aimPenalty(state: MatchState, taker: number, out: CommandBuffer): void {
   const p = state.players[taker]!
-  const goalY = -defendedEnd(p.side, state.clock.half) * PITCH_HALF_LENGTH_M
+  const goalY = -defendedEnd(state, p.side) * PITCH_HALF_LENGTH_M
   const post = nextFloat(state.rng) < 0.5 ? -1 : 1
   const x = post * (GOAL_HALF_WIDTH_M - AI_PENALTY_INSIDE_POST_M)
   pushCommand(out, move(taker, angleOf(x - p.x, goalY - p.y)))
@@ -423,8 +423,7 @@ function shouldTackle(state: MatchState, i: number): boolean {
   // Booked: no more slides, only a standing tackle (the mildest foul) or none.
   const slow = STAND_TACKLE_BELOW_M_PER_TICK
   // In their own box too, where a foul is a penalty (#67).
-  const careful =
-    p.yellowCards > 0 || inPenaltyArea(p.x, p.y, defendedEnd(p.side, state.clock.half))
+  const careful = p.yellowCards > 0 || inPenaltyArea(p.x, p.y, defendedEnd(state, p.side))
   if (careful && p.vx * p.vx + p.vy * p.vy >= slow * slow) return false
   return (
     distanceTo(state, i, ball.x, ball.y) < TACKLE_FROM_M &&

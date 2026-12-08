@@ -1,6 +1,7 @@
 import type { MatchSheet, PlayerSheet, Position, Side, TeamSheet } from '@aftertouch/contract'
-import { seedRng } from '../math/rng.ts'
+import { nextFloat, seedRng } from '../math/rng.ts'
 import { toParams } from './attributes.ts'
+import { tossEnds } from './ends.ts'
 import { formationSpot } from './formation.ts'
 import { kickOff } from './kickoff.ts'
 import { nearestTo } from './nearest.ts'
@@ -8,9 +9,9 @@ import { NO_HOLD, type MatchState, type PlayerBody } from './state.ts'
 import { TICKS_PER_SECOND } from './time.ts'
 
 /**
- * A match at kickoff: both elevens lined up in their own halves by position, the ball on the
- * centre spot and home to kick off (the human's taker when the human plays at home), the PRNG
- * seeded from the sheet. The sheet must already be valid (`validateSheet`).
+ * A match at kickoff: the PRNG seeded from the sheet, a toss of it deciding the ends, both
+ * elevens lined up in their own halves by position, the ball on the centre spot and home to
+ * kick off (the human's taker when the human plays at home). The sheet must already be valid (`validateSheet`).
  *
  * @example
  * const state = createMatch(sheet)
@@ -72,7 +73,10 @@ export function createMatch(sheet: MatchSheet): MatchState {
       home: { formation: sheet.home.formation, tactic: sheet.home.tactic },
       away: { formation: sheet.away.formation, tactic: sheet.away.tactic },
     },
+    homeEnd: -1,
   }
+  // The toss, the PRNG's first roll, decides the ends.
+  state.homeEnd = tossEnds(nextFloat(state.rng))
   kickOff(state)
   const { control } = state
   if (control.side !== 'none') {

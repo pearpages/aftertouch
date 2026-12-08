@@ -78,6 +78,8 @@ export interface Frame {
   readonly paused: boolean
   /** A shot or pass being held (#98): its power so far, 0–1; null when neither is. */
   readonly charge: Charge | null
+  /** The coin toss before kickoff, 0–1 of the way through; null once it is over or without one. */
+  readonly toss: number | null
 }
 
 /**

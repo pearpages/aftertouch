@@ -98,6 +98,8 @@ export function placeScenario(scenario: Scenario): { sheet: MatchSheet; state: M
   check(scenario)
   const sheet = sheetFor(scenario)
   const state = createMatch(sheet)
+  // A scenario is written with home attacking +y, whatever the toss said.
+  state.homeEnd = -1
   state.restart.waiting = false
   state.restart.taker = -1
   state.restart.inTicks = 0

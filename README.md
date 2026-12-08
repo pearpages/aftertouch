@@ -7,7 +7,8 @@ kick.
 It is also the match engine for [Futbol Manager](https://futbol.pearpages.com): the manager
 hands Aftertouch a match sheet (its eleven, its tactic and every player's attributes), you play
 the match, and the result goes back to the manager as a full match report. A match is two
-halves of 2, 3 or 4 minutes (3 + 3 by default), plus stoppage time.
+halves of 2, 3 or 4 minutes (3 + 3 by default), plus stoppage time. A coin toss before
+kickoff decides which way each team plays first.
 
 Aftertouch is an original game. Its name, art and sound are its own; only the genre's mechanics
 are borrowed.
@@ -30,6 +31,7 @@ pnpm test -- --run     # every test, once
 pnpm build             # the demo into packages/demo/dist
 ```
 
+Space pauses the match and shows the score, the goals, the stats so far and the keys.
 In a match, keys 1 to 0 change your team's tactic, from all-out attack (1) to parking the bus
 (0), and the screen names each one; the match starts on the manager's tactic.
 

@@ -317,7 +317,7 @@ function pace(ball: Ball, angle: BinaryAngle, distanceM: number): void {
 function judgeShot(state: MatchState, kicker: number): void {
   const { ball } = state
   const p = state.players[kicker]!
-  const attacking = -defendedEnd(p.side, state.clock.half)
+  const attacking = -defendedEnd(state, p.side)
   const toLine = attacking * PITCH_HALF_LENGTH_M - ball.y
   if (ball.vy * attacking <= 0 || Math.abs(toLine) > SHOT_RANGE_M) return
   const xAtLine = ball.x + ball.vx * (toLine / ball.vy)
@@ -401,7 +401,7 @@ function dive(state: MatchState, taker: PlayerBody): void {
 function hold(state: MatchState): boolean {
   const { ball } = state
   const p = state.players[ball.hands]!
-  if (p.outOfPlay || !inPenaltyArea(p.x, p.y, defendedEnd(p.side, state.clock.half))) {
+  if (p.outOfPlay || !inPenaltyArea(p.x, p.y, defendedEnd(state, p.side))) {
     ball.hands = -1
     return false
   }

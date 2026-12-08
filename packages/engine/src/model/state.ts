@@ -1,6 +1,7 @@
 import type { Formation, HumanSide, Position, Side } from '@aftertouch/contract'
 import type { BinaryAngle } from '../math/angle.ts'
 import type { Rng } from '../math/rng.ts'
+import type { End } from './ends.ts'
 import type { PlayerParams } from './attributes.ts'
 import type { Clock } from './clock.ts'
 import type { EngineEvent } from './events.ts'
@@ -23,6 +24,8 @@ export interface MatchState {
   /** A foul the physics saw this tick, for the referee to give: −1 for none. */
   foul: Foul
   clock: Clock
+  /** The end home defends in the first half, as the toss decided; the ends change at half-time. */
+  homeEnd: End
   /** Ticks of live play each side was last to touch the ball, for possession. */
   possession: { home: number; away: number }
   control: Control

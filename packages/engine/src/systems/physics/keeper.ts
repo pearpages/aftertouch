@@ -38,7 +38,7 @@ export function advanceKeepers(state: MatchState): void {
   for (let i = 0; i < state.players.length; i++) {
     const p = state.players[i]!
     if (p.position !== 'GK' || p.outOfPlay) continue
-    const defends = defendedEnd(p.side, state.clock.half)
+    const defends = defendedEnd(state, p.side)
     if (ball.hands === i) {
       p.readTicks = 0
       ball.handsTicks += 1
@@ -87,7 +87,7 @@ export function keeperHands(state: MatchState, k: number): void {
   if (ball.z >= DIVE_HEIGHT_M) return
   const shooter = state.players[ball.lastTouch]
   if (shooter === undefined || shooter.side === p.side) return
-  const defends = defendedEnd(p.side, state.clock.half)
+  const defends = defendedEnd(state, p.side)
   if (!inPenaltyArea(ball.x, ball.y, defends)) return
   const dx = p.x - ball.x
   const dy = p.y - ball.y
