@@ -1,4 +1,4 @@
-import type { MatchReport, MatchSheet } from '@aftertouch/contract'
+import type { MatchReport, MatchSheet, Side } from '@aftertouch/contract'
 import {
   buildReport,
   createMatch,
@@ -10,7 +10,8 @@ import {
 } from '@aftertouch/engine'
 import { followTarget, newCamera } from '../camera/camera.ts'
 import { toDirection } from '../input/direction.ts'
-import type { Charge, InputSource, Renderer, WallClock } from '../ports.ts'
+import { TACTIC_KEYS, type TacticKey } from '../input/tactics.ts'
+import type { Charge, InputSource, InputState, Renderer, WallClock } from '../ports.ts'
 import { stepsDue } from './fixed-step.ts'
 
 export interface MatchLoop {
@@ -38,6 +39,8 @@ export const FULL_POWER_TICKS = 30
 export const FULL_PASS_POWER_TICKS = 48
 /** Ticks F or D must be held without the ball for a full-force tackle or steal (0.5 s, ADR-0020). */
 export const FULL_FORCE_TICKS = 30
+/** With the tactic keys on, both sides start on key 5, 4-4-2 Balanced, forward (index 4). */
+const START_TACTIC_KEY = 4
 
 /** The power of a key held for `ticks`: 0 for a one-tick tap, 1 from `fullTicks`. */
 export const powerOf = (ticks: number, fullTicks: number): number =>
@@ -88,6 +91,14 @@ export function createMatchLoop(
     onFullTime?: (report: MatchReport) => void
     /** A prepared state to play from instead of the kickoff (a scenario, #85); the sheet must match it. */
     from?: MatchState
+    /**
+     * Scenario tactics (ADR-0021): Shift with a number key picks the rival's tactic, and both
+     * sides start on key 5. In a match the keys change only the human's side, from the
+     * sheet's tactic, since the manager decides the other side's (P3).
+     */
+    tacticKeys?: boolean
+    /** Called when a number key sends a tactic, with the side and the key's tactic. */
+    onTactic?: (side: Side, key: TacticKey) => void
   } = {},
 ): MatchLoop {
   const state = options.from ?? createMatch(sheet)
@@ -101,6 +112,9 @@ export function createMatchLoop(
   let switchHeld = false
   let pauseHeld = false
   let paused = false
+  let digitHeld = -1
+  /** Tactics picked by a number key, sent with the next tick's commands. */
+  const tacticCommands: Command[] = []
   let shootTicks = 0
   /** Shoot went down without the ball: letting go tackles instead of kicking. */
   let tackling = false
@@ -125,7 +139,11 @@ export function createMatchLoop(
 
   const tick = () => {
     remember()
-    const commands = state.control.player >= 0 ? humanCommands() : NONE
+    let commands = state.control.player >= 0 ? humanCommands() : NONE
+    if (tacticCommands.length > 0) {
+      commands = [...commands, ...tacticCommands]
+      tacticCommands.length = 0
+    }
     commandsSent += commands.length
     step(state, commands)
     followTarget(camera, state.ball.x, state.ball.y)
@@ -179,10 +197,28 @@ export function createMatchLoop(
     return commands
   }
 
+  /**
+   * Key 1 is the first tactic, 0 the tenth, for the human's side; with Shift, in scenarios
+   * only, the other side's. Nothing without a human side.
+   */
+  const pickTactic = (held: InputState) => {
+    const own = state.control.side
+    if (own === 'none' || (held.shift && !options.tacticKeys)) return
+    const side: Side = held.shift ? (own === 'home' ? 'away' : 'home') : own
+    sendTactic(side, TACTIC_KEYS[(held.digit + 9) % 10]!)
+  }
+
+  const sendTactic = (side: Side, key: TacticKey) => {
+    tacticCommands.push({ type: 'tactic', side, formation: key.formation, tactic: key.tactic })
+    options.onTactic?.(side, key)
+  }
+
   const frame = (nowMs: number) => {
-    const pause = deps.input.read().pause
-    if (pause && !pauseHeld) paused = !paused
-    pauseHeld = pause
+    const held = deps.input.read()
+    if (held.pause && !pauseHeld) paused = !paused
+    pauseHeld = held.pause
+    if (held.digit !== -1 && held.digit !== digitHeld) pickTactic(held)
+    digitHeld = held.digit
     // While paused the wall time is let go, so resuming does not catch it up.
     const due = stepsDue(paused ? 0 : carryMs, paused ? 0 : nowMs - lastMs)
     lastMs = nowMs
@@ -204,6 +240,12 @@ export function createMatchLoop(
     })
   }
 
+  // Scenario tactics start both sides on key 5, the human's last so its banner shows.
+  if (options.tacticKeys) {
+    const own: Side = state.control.side === 'away' ? 'away' : 'home'
+    sendTactic(own === 'home' ? 'away' : 'home', TACTIC_KEYS[START_TACTIC_KEY]!)
+    sendTactic(own, TACTIC_KEYS[START_TACTIC_KEY]!)
+  }
   remember()
   return {
     state,

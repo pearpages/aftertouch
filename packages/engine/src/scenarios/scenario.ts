@@ -10,7 +10,8 @@ import { createMatch } from '../model/create-match.ts'
 import { PITCH_HALF_WIDTH_M, PLAYABLE_MARGIN_M } from '../model/pitch.ts'
 import type { MatchState, RestartKind } from '../model/state.ts'
 import { TICKS_PER_SECOND } from '../model/time.ts'
-import { ATTACK_PUSH_M, BLOCK_SIDEWAYS } from '../model/tuning/ai.ts'
+import { BLOCK_SIDEWAYS, TACTIC_NARROW } from '../model/tuning/ai.ts'
+import { attackPushM, blockLineM } from '../model/tactic.ts'
 
 /** A player in a scenario: their side, and `n`, their place in the team sheet, 0 (the keeper) to 10. */
 export interface PlayerRef {
@@ -57,6 +58,8 @@ export interface Scenario {
   readonly seed?: number
   /** A run ends after this long; 10 s by default. */
   readonly limitSeconds?: number
+  /** Shift with a number key picks the rival's tactic, and both start on key 5 (ADR-0021); off by default. */
+  readonly tacticKeys?: boolean
 }
 
 /** How a run ended: what `scenarioEnd` returns, read by the demo's band. */
@@ -153,10 +156,13 @@ function anchorToLayout(state: MatchState): void {
   for (const p of state.players) {
     if (p.outOfPlay) continue
     // First half: home attacks +y, the formation is not mirrored.
+    const { tactic } = state.teams[p.side]
     const push =
-      owner !== undefined && owner.side === p.side ? attacking(p.side) * ATTACK_PUSH_M : 0
-    p.kickoffX = p.x - BLOCK_SIDEWAYS * ball.x
-    p.kickoffY = p.y - ball.y - push
+      owner !== undefined && owner.side === p.side ? attacking(p.side) * attackPushM(tactic) : 0
+    const line = attacking(p.side) * blockLineM(tactic)
+    const width = tactic < 50 ? 1 + (TACTIC_NARROW * (tactic - 50)) / 50 : 1
+    p.kickoffX = (p.x - BLOCK_SIDEWAYS * ball.x) / width
+    p.kickoffY = p.y - ball.y - push - line
   }
 }
 

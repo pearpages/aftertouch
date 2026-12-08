@@ -347,3 +347,74 @@ describe('pausing', () => {
     expect(loop.commandsSent).toBe(0)
   })
 })
+
+describe('the tactic keys (ADR-0021)', () => {
+  const withKeys = (tacticKeys: boolean) => {
+    const clock = fakeClock()
+    const input = fakeInput()
+    const picked: string[] = []
+    const loop = createMatchLoop(
+      aSheet(),
+      { clock: clock.clock, input: input.input, renderer: fakeRenderer().renderer },
+      { tacticKeys, onTactic: (side, key) => picked.push(`${side} ${key.name}`) },
+    )
+    inPlay(loop.state)
+    loop.start()
+    return { clock, input, loop, picked }
+  }
+
+  it('sets the human side’s tactic on a number key, once per press: 1 the most attacking, 0 the least', () => {
+    const { clock, input, loop, picked } = withKeys(true)
+    input.hold({ digit: 1 })
+    for (let i = 0; i < 5; i++) clock.frame(STEP_MS)
+    expect(loop.state.teams.home).toEqual({ formation: '4-2-4', tactic: 100 })
+    input.hold({ digit: 0 })
+    clock.frame(STEP_MS)
+    expect(loop.state.teams.home).toEqual({ formation: '5-4-1', tactic: 0 })
+    expect(picked.slice(2)).toEqual(['home All-out attack', 'home Park the bus'])
+  })
+
+  it('starts both sides on key 5, the human’s last', () => {
+    const { clock, loop, picked } = withKeys(true)
+    clock.frame(STEP_MS)
+    expect(picked).toEqual(['away Balanced, forward', 'home Balanced, forward'])
+    expect(loop.state.teams.home).toEqual({ formation: '4-4-2', tactic: 55 })
+    expect(loop.state.teams.away).toEqual({ formation: '4-4-2', tactic: 55 })
+  })
+
+  it('sets the rival’s with Shift', () => {
+    const { clock, input, loop } = withKeys(true)
+    input.hold({ digit: 3, shift: true })
+    clock.frame(STEP_MS)
+    expect(loop.state.teams.away).toEqual({ formation: '4-3-3', tactic: 80 })
+    expect(loop.state.teams.home.tactic).toBe(55)
+  })
+
+  it('in a match, starts on the sheet’s tactic and changes only the human’s side (P3)', () => {
+    const { clock, input, loop, picked } = withKeys(false)
+    clock.frame(STEP_MS)
+    expect(loop.state.teams.home).toEqual({ formation: '4-4-2', tactic: 50 })
+    input.hold({ digit: 3 })
+    clock.frame(STEP_MS)
+    expect(loop.state.teams.home).toEqual({ formation: '4-3-3', tactic: 80 })
+    input.hold({ digit: 9, shift: true })
+    clock.frame(STEP_MS)
+    expect(loop.state.teams.away).toEqual({ formation: '4-4-2', tactic: 50 })
+    expect(loop.state.teams.home.tactic).toBe(80)
+    expect(picked).toEqual(['home Attacking'])
+  })
+
+  it('changes no tactic when nobody plays', () => {
+    const clock = fakeClock()
+    const input = fakeInput()
+    const loop = createMatchLoop(aSheet({ humanSide: 'none' }), {
+      clock: clock.clock,
+      input: input.input,
+      renderer: fakeRenderer().renderer,
+    })
+    loop.start()
+    input.hold({ digit: 1 })
+    clock.frame(STEP_MS)
+    expect(loop.state.teams.home.tactic).toBe(50)
+  })
+})

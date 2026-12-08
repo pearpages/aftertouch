@@ -25,14 +25,19 @@ mise trust && mise install && pnpm install
 ## Usage
 
 ```sh
-pnpm dev               # the demo: I J K L run, F shoot, D pass, W sprint, S switch, Space pause
+pnpm dev               # the demo: I J K L run, F shoot, D pass, W sprint, S switch, Space pause, 1–0 tactic
 pnpm test -- --run     # every test, once
 pnpm build             # the demo into packages/demo/dist
 ```
 
+In a match, keys 1 to 0 change your team's tactic, from all-out attack (1) to parking the bus
+(0), and the screen names each one; the match starts on the manager's tactic.
+
 In `pnpm dev`, <http://localhost:5173/#/scenarios> lists prepared situations to try over and
-over (a short pass, winning the ball back, the whole team's layout and switching with S, so far). Each opens at `#/scenarios/<name>`: R plays it again, N and P
-go to the next and previous, Esc back to the list. A run stops at a goal, a foul, the ball
+over (a short pass, winning the ball back, the whole team's layout, switching with S and the
+tactics, so far). Each opens at `#/scenarios/<name>`: R plays it again, N and P
+go to the next and previous, Esc back to the list. In the tactics and team-layout scenarios, Shift with
+1 to 0 changes the rival's tactic too, and both teams start on 5. A run stops at a goal, a foul, the ball
 going out or its time limit, and the band above the pitch says how it ended.
 <http://localhost:5173/#/sprites> shows every player sprite, scaled up, in both sample kits.
 

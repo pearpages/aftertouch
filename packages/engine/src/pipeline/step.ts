@@ -2,6 +2,7 @@ import { toAngle } from '../math/angle.ts'
 import { commandBuffer, type Command, type CommandBuffer } from '../model/command.ts'
 import type { MatchState } from '../model/state.ts'
 import { forceBand } from '../model/tackle.ts'
+import { changeTactic } from '../model/tactic.ts'
 import { heldDirection, type AftertouchStrategy } from '../systems/physics/aftertouch.ts'
 import { decide } from '../systems/ai/decide.ts'
 import { advanceClock } from '../systems/clock/advance-clock.ts'
@@ -60,6 +61,10 @@ function applyCommand(state: MatchState, command: Command): void {
       throw new Error('step: a switch command needs a human side; this match has none')
     }
     state.control.switchRequested = true
+    return
+  }
+  if (command.type === 'tactic') {
+    changeTactic(state, command.side, command.formation, command.tactic)
     return
   }
   const player = state.players[command.player]

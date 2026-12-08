@@ -86,7 +86,7 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   ([ADR-0015](docs/adr/0015-garbage-caps-for-a-full-match.md); #42 makes it zero).
 
 - **One command type** for both the human and the AI: `Move`, `Sprint`, `Kick`, `Pass`, `Tackle`, `Steal` and the
-  human's `Switch`; `ChangeTactic` and `Substitute` to come. The AI never switches (P3).
+  human's `Switch` and `Tactic` (re-forms the team); `Substitute` later; the AI sends neither (P3).
 - **The ball.** A kick goes the way the kicker faces, power 0–1: a
   tap rolls to a stop (#81), a full kick rises. For 20 ticks, aftertouch steers it
   from the kicker's held direction ([ADR-0012](docs/adr/0012-aftertouch-from-held-direction.md)).
@@ -119,10 +119,10 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   posts; on target between them. Possession: live ticks by last touch. Corners, fouls, cards and penalty goals counted; assists, subs later.
 - **The event log is the source of truth**: report, sound, on-screen score.
 - **The state is mutated inside `step`, but stays plain data**, so it can be cloned and hashed.
-- **AI v0**: the player nearest the ball (the human, on their side) chases it, sprinting from 5 m, steals
-  when locked, else tackles a carrier in 2 m (booked, or in their box: standing), dribbles, shoots from 25 m; the others hold their place (kickoff or scenario spot) carried with the ball, 8 m beyond it in attack (defenders stop at halfway), 30% toward its side, never deeper than the goal area; attacking, the two nearest support it 8–14 m off, others step 4 m to clear lanes; receivers wait (#104, #106, #107). The
+- **AI v0**: the player nearest the ball (the human, on their side) chases, sprinting from 5 m, steals
+  when locked, else tackles a carrier in 2 m (booked, or in their box: standing), dribbles, shoots from 25 m; the others hold their place (kickoff or scenario spot) carried with the ball, 8 m beyond it in attack (defenders stop at halfway), 30% toward its side, never deeper than the goal area; pressed, the two nearest support it 8–14 m off, others step 4 m to clear lanes; receivers wait (#104, #106, #107). The
   keeper keeps the line, holds a catch 1 s; with the ball, passes to the nearest free team-mate 8–45 m
-  off, else clears long. Tactics: #19.
+  off, else clears long. The tactic sets line, push, width and pressers ([ADR-0021](docs/adr/0021-tactics-change-in-play.md)).
 - **Floats, kept deterministic** ([ADR-0007](docs/adr/0007-deterministic-floats.md),
   [ADR-0011](docs/adr/0011-exact-math-helpers.md)): `+ − × ÷` and exact `Math` helpers,
   lint-enforced; trig comes from our own tables.
@@ -144,7 +144,8 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   L send a move when they change or control moves; S sends a switch; F a kick and D a pass
   when let go, with power from how long it was held (full at 0.5 s, a pass 0.8 s; a bar shows it); without the ball F
   tackles and D steals at once. Aftertouch is the
-  direction still held just after a kick, never a pass to a team-mate. Space pauses.
+  direction still held just after a kick, never after a pass. Space pauses. 1–0 set
+  our tactic (in scenarios: Shift, rival's).
 - **A recording is the sheet, the seed and the human's commands:** replays, tests, bug reports.
 - **Menus (pause, tactic, subs) are drawn on the canvas in pixel art**, no HTML overlay
   ([ADR-0009](docs/adr/0009-canvas-menus.md)).
@@ -185,9 +186,8 @@ flowchart LR
    the AI the other side; input becomes commands, and the renderer draws the state.
 3. The engine maps attributes to physics and AI as written in
    [docs/attribute-mapping.md](docs/attribute-mapping.md). The formation sets each player's
-   base position; the slider moves the block, and sets how direct the AI is and how hard it
-   presses.
-4. The clock runs two halves of 2, 3 or 4 real minutes (3 + 3 by default). A drawn match
+   place; the slider moves the block and sets the press.
+4. The clock runs two halves of 2, 3 or 4 real minutes (3 by default). A drawn match
    that needs a winner goes straight to penalties.
 5. On the final whistle the engine emits a **match report** (score, events with their match
    minute, minutes played, basic stats), and the manager applies it.
@@ -210,7 +210,7 @@ The principles a lint rule can guard (P2, P4, P7, P8, P10, P11) are in `eslint.c
 `tests/boundaries.test.ts` plants a violation of each to prove the rule still fires.
 
 Vitest, with one named project per package plus `workspace` (repo-level tests in `tests/`,
-such as the check that `contract` and `engine` have no runtime dependencies). Tests sit next
+e.g. that `contract` and `engine` have no runtime dependencies). Tests sit next
 to the code, one file per engine module. Two repo-level tests guard the engine whole, through
 its facade, on a match a simple bot plays and records (`tests/support/recorded-match.ts`):
 

@@ -1,4 +1,4 @@
-import type { HumanSide, Position, Side } from '@aftertouch/contract'
+import type { Formation, HumanSide, Position, Side } from '@aftertouch/contract'
 import type { BinaryAngle } from '../math/angle.ts'
 import type { Rng } from '../math/rng.ts'
 import type { PlayerParams } from './attributes.ts'
@@ -26,6 +26,14 @@ export interface MatchState {
   /** Ticks of live play each side was last to touch the ball, for possession. */
   possession: { home: number; away: number }
   control: Control
+  /** Each side's formation and tactic slider: the sheet's, until a `tactic` command (ADR-0021). */
+  teams: { home: TeamTactic; away: TeamTactic }
+}
+
+/** How a side plays: one of the manager's formations, and the tactic slider, 0–100. */
+export interface TeamTactic {
+  formation: Formation
+  tactic: number
 }
 
 /** `Control.heldTouch` when no switch holds control. */
@@ -143,7 +151,8 @@ export interface Aftertouch {
 export interface PlayerBody {
   readonly id: string
   readonly side: Side
-  readonly position: Position
+  /** The sheet's position, until a new formation moves them to another bank (ADR-0021). */
+  position: Position
   readonly params: PlayerParams
   /**
    * The player's place in the formation: their kickoff spot in the first half, mirrored in the

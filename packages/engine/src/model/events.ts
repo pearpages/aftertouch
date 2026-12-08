@@ -1,4 +1,4 @@
-import type { MatchMinute, Side } from '@aftertouch/contract'
+import type { Formation, MatchMinute, Side } from '@aftertouch/contract'
 import type { MatchState } from './state.ts'
 
 /** Every event has the tick and the match minute it happened at. */
@@ -63,6 +63,13 @@ export type EngineEvent =
       readonly type: 'stoppageTime'
       /** Minutes added at the end of regular time, +1 to +5, as the fourth official shows them. */
       readonly minutes: number
+    })
+  | (At & {
+      /** A side changed its formation or tactic slider in play (ADR-0021). */
+      readonly type: 'tacticChange'
+      readonly side: Side
+      readonly formation: Formation
+      readonly tactic: number
     })
   | (At & { readonly type: 'halfTime' })
   | (At & { readonly type: 'fullTime' })

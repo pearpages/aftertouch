@@ -34,6 +34,40 @@ describe('keyboardInput: an InputSource over keyboard events', () => {
     expect(input.read()).toEqual(NO_INPUT)
   })
 
+  it('reports the number key held and Shift, for tactics (ADR-0021)', () => {
+    const target = new EventTarget()
+    const input = keyboardInput(target)
+    target.dispatchEvent(key('keydown', 'ShiftLeft'))
+    target.dispatchEvent(key('keydown', 'Digit3'))
+    expect(input.read()).toEqual({ ...NO_INPUT, digit: 3, shift: true })
+    target.dispatchEvent(key('keydown', 'Digit0'))
+    target.dispatchEvent(key('keyup', 'Digit3'))
+    expect(input.read().digit).toBe(0)
+    target.dispatchEvent(key('keyup', 'Digit0'))
+    target.dispatchEvent(key('keyup', 'ShiftLeft'))
+    expect(input.read()).toEqual(NO_INPUT)
+  })
+
+  it('keeps a number key tapped between two reads until it has been read once', () => {
+    const target = new EventTarget()
+    const input = keyboardInput(target)
+    target.dispatchEvent(key('keydown', 'Digit1'))
+    target.dispatchEvent(key('keyup', 'Digit1'))
+    expect(input.read().digit).toBe(1)
+    expect(input.read().digit).toBe(-1)
+  })
+
+  it('keeps Shift with a number key tapped with it, even when Shift is let go first', () => {
+    const target = new EventTarget()
+    const input = keyboardInput(target)
+    target.dispatchEvent(key('keydown', 'ShiftLeft'))
+    target.dispatchEvent(key('keydown', 'Digit0'))
+    target.dispatchEvent(key('keyup', 'ShiftLeft'))
+    target.dispatchEvent(key('keyup', 'Digit0'))
+    expect(input.read()).toMatchObject({ digit: 0, shift: true })
+    expect(input.read()).toEqual(NO_INPUT)
+  })
+
   it('no longer runs on the arrows', () => {
     const target = new EventTarget()
     const input = keyboardInput(target)

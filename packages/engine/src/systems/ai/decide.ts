@@ -11,15 +11,16 @@ import {
   PITCH_HALF_WIDTH_M,
 } from '../../model/pitch.ts'
 import type { MatchState } from '../../model/state.ts'
+import { attackPushM, blockLineM, pressers } from '../../model/tactic.ts'
 import {
   AI_DIRECTION_STEP,
   AI_PENALTY_AIM_TICKS,
   AI_PENALTY_INSIDE_POST_M,
   AI_RESTART_DELAY_TICKS,
   AI_RESTART_POWER,
-  ATTACK_PUSH_M,
   BLOCK_FROM_TOUCHLINE_M,
   BLOCK_SIDEWAYS,
+  TACTIC_NARROW,
   CHASE_LOOKAHEAD_TICKS,
   CARRIER_WITHIN_M,
   CLEARANCE_POWER,
@@ -39,6 +40,7 @@ import {
   SUPPORT_APART_M,
   SUPPORT_FAR_M,
   SUPPORT_NEAR_M,
+  SUPPORT_PRESSED_M,
   SHOOTING_RANGE_M,
   SHOT_POWER,
   SPRINT_FROM_M,
@@ -74,7 +76,9 @@ import { PASS_CONE_ANGLE, STAND_TACKLE_BELOW_M_PER_TICK } from '../../model/tuni
  *   at goal; with the ball they pass to the nearest free team-mate 8 m away or more, or
  *   clear it long when nobody is free (#59).
  *
- * The tactic slider does not move the block yet (#19).
+ * - The tactic slider (ADR-0021) moves the block's line and its push with the ball, narrows
+ *   it below 50, and sets who presses a rival carrier: nobody beyond a zone near our goal
+ *   below 50, up to three from 90. On the human's side the human presses alone.
  *
  * @example
  * out.count = 0
@@ -101,18 +105,43 @@ function decideSide(state: MatchState, side: Side, deadBall: boolean, out: Comma
   // Its own pass has a receiver, who nobody else chases (#92). Into space they run onto it; to
   // their feet they wait for it where it was aimed, not carried off by the block (#106).
   const runner = state.players[ball.passTo]?.side === side ? ball.passTo : -1
-  const chaser = human === -1 && runner === -1 ? nearestMover(state, side, ball.x, ball.y) : -1
   const defends = defendedEnd(side, state.clock.half)
   const attacksY = -defends * PITCH_HALF_LENGTH_M
   const mirror = state.clock.half === 1 ? 1 : -1
-  // The block carries its shape with the ball (#77): pushed beyond it when we have it.
+  const tactic = state.teams[side].tactic
+  // A rival carrier is pressed by the tactic (ADR-0021): defensive, only once near our goal;
+  // attacking, by two or three. A loose ball is always chased.
+  const rivalCarries = ball.carrier !== -1 && state.players[ball.carrier]!.side !== side
+  const fromOurLine = Math.abs(ball.y - defends * PITCH_HALF_LENGTH_M)
+  const pressing = rivalCarries ? pressers(tactic, fromOurLine, ball.y * defends < 0) : 1
+  const free = human === -1 && runner === -1
+  const chaser = free && pressing >= 1 ? nearestMover(state, side, ball.x, ball.y, -1) : -1
+  const press2 =
+    chaser !== -1 && pressing >= 2 ? nearestMover(state, side, ball.x, ball.y, chaser) : -1
+  const press3 =
+    press2 !== -1 && pressing >= 3 ? nearestMover(state, side, ball.x, ball.y, chaser, press2) : -1
+  // The block carries its shape with the ball (#77): pushed beyond it when we have it, its
+  // line moved and, defensive, narrowed by the tactic (ADR-0021).
   const owner = ball.lastTouch === -1 ? undefined : state.players[ball.lastTouch]
-  const push = owner !== undefined && owner.side === side ? -defends * ATTACK_PUSH_M : 0
+  const push = owner !== undefined && owner.side === side ? -defends * attackPushM(tactic) : 0
+  const line = -defends * blockLineM(tactic)
+  const width = tactic < 50 ? 1 + (TACTIC_NARROW * (tactic - 50)) / 50 : 1
   const widest = PITCH_HALF_WIDTH_M - BLOCK_FROM_TOUCHLINE_M
-  // With the ball, its two nearest off-ball team-mates support it (#107).
+  // With the ball under pressure, its two nearest off-ball team-mates support it (#107);
+  // unpressed, everyone holds the shape.
   let support = -1
   let support2 = -1
+  let pressed = false
   if (push !== 0) {
+    for (let j = 0; j < state.players.length && !pressed; j++) {
+      const q = state.players[j]!
+      if (q.side === side || q.outOfPlay) continue
+      const dx = q.x - ball.x
+      const dy = q.y - ball.y
+      pressed = dx * dx + dy * dy < SUPPORT_PRESSED_M * SUPPORT_PRESSED_M
+    }
+  }
+  if (pressed) {
     let nearestD2 = Infinity
     let nextD2 = Infinity
     for (let j = 0; j < state.players.length; j++) {
@@ -151,7 +180,7 @@ function decideSide(state: MatchState, side: Side, deadBall: boolean, out: Comma
     if (p.sprinting !== sprint) pushCommand(out, sprintCommand(i, sprint))
     if (p.position === 'GK') {
       keeper(state, i, defends, atFeet, attacksY, out)
-    } else if (i === chaser) {
+    } else if (i === chaser || i === press2 || i === press3) {
       if (atFeet) {
         runTo(state, i, 0, attacksY, out)
         if (Math.abs(attacksY - p.y) < SHOOTING_RANGE_M) kick(i, SHOT_POWER, out)
@@ -164,8 +193,8 @@ function decideSide(state: MatchState, side: Side, deadBall: boolean, out: Comma
         } else if (shouldTackle(state, i)) tackle(i, out)
       }
     } else {
-      let x = mirror * p.kickoffX + BLOCK_SIDEWAYS * ball.x
-      let y = mirror * p.kickoffY + ball.y + push
+      let x = mirror * p.kickoffX * width + BLOCK_SIDEWAYS * ball.x
+      let y = mirror * p.kickoffY + ball.y + push + line
       // With the ball, look for a passing angle around the place (#104), every 0.25 s.
       if (push === 0) {
         if (p.spot !== -1) p.spot = -1
@@ -537,12 +566,20 @@ function kick(i: number, power: number, out: CommandBuffer): void {
 }
 
 /** Like `nearestTo` without the keeper, but skipping a scenario's still players (#85). */
-function nearestMover(state: MatchState, side: Side, x: number, y: number): number {
+function nearestMover(
+  state: MatchState,
+  side: Side,
+  x: number,
+  y: number,
+  skip: number,
+  skip2 = -1,
+): number {
   let best = -1
   let bestD2 = Infinity
   for (let i = 0; i < state.players.length; i++) {
     const p = state.players[i]!
     if (p.side !== side || p.outOfPlay || p.still || p.position === 'GK') continue
+    if (i === skip || i === skip2) continue
     const dx = p.x - x
     const dy = p.y - y
     const d2 = dx * dx + dy * dy

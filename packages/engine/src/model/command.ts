@@ -1,3 +1,4 @@
+import type { Formation, Side } from '@aftertouch/contract'
 import type { BinaryAngle } from '../math/angle.ts'
 
 /**
@@ -81,6 +82,17 @@ export type Command =
        * sends it.
        */
       readonly type: 'switch'
+    }
+  | {
+      /**
+       * A side's new formation and tactic slider (ADR-0021): the team re-forms at once into
+       * the new banks, and the match report gets a `tacticChange`. Ignored when nothing
+       * changes. A tactic outside 0–100 or not a whole number is refused. The AI never sends it.
+       */
+      readonly type: 'tactic'
+      readonly side: Side
+      readonly formation: Formation
+      readonly tactic: number
     }
 
 /**

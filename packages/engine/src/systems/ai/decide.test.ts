@@ -35,7 +35,7 @@ const decisions = (state: MatchState): Command[] => {
   return out.items.slice(0, out.count)
 }
 const forSlot = (state: MatchState, slot: number) =>
-  decisions(state).filter((c) => c.type !== 'switch' && c.player === slot)
+  decisions(state).filter((c) => 'player' in c && c.player === slot)
 
 describe('AI v0', () => {
   it('sends the outfield player nearest the ball after it', () => {
@@ -77,7 +77,7 @@ describe('AI v0', () => {
     expect(
       decisions(state)
         .filter(outfield)
-        .map((c) => c.type !== 'switch' && c.player),
+        .map((c) => 'player' in c && c.player),
     ).toEqual([9, 20])
     // With the ball up the pitch the block follows it: the home midfield moves up.
     Object.assign(state.ball, { y: 30 })
@@ -159,6 +159,53 @@ describe('the block moves with the play (#77)', () => {
     const mf = state.players[5]!
     expect(holds(state, 5, mf.kickoffX + 6, mf.kickoffY + 30 + ATTACK_PUSH_M)).toBe(true)
     expect(holds(state, 5, mf.kickoffX, mf.kickoffY + 30 + ATTACK_PUSH_M)).toBe(false)
+  })
+})
+
+describe('the tactic moves the block and sets the press (ADR-0021)', () => {
+  const holds = (state: MatchState, i: number, x: number, y: number) => {
+    Object.assign(state.players[i]!, { x, y, intent: null })
+    return forSlot(state, i).length === 0
+  }
+
+  it('lifts the line 12 m and the push 4 m at 100, the midfielder holding there', () => {
+    const state = aiMatch()
+    Object.assign(state.players[10]!, { x: 0, y: 29.5 })
+    Object.assign(state.ball, { x: 0, y: 30, lastTouch: 10 })
+    state.teams.home.tactic = 100
+    const mf = state.players[5]!
+    expect(holds(state, 5, mf.kickoffX, mf.kickoffY + 30 + ATTACK_PUSH_M + 4 + 12)).toBe(true)
+    expect(holds(state, 5, mf.kickoffX, mf.kickoffY + 30 + ATTACK_PUSH_M)).toBe(false)
+  })
+
+  it('sends two at a carrier from 70 in their half, three from 90, and nobody far off below 50', () => {
+    const state = aiMatch()
+    const carrier = state.players.findIndex((p) => p.side === 'away' && p.position === 'FW')
+    Object.assign(state.players[carrier]!, { x: 0, y: 20 })
+    Object.assign(state.ball, { x: 0, y: 20.5, lastTouch: carrier, carrier })
+    // Three home players close round the ball, everyone else on their place well behind.
+    Object.assign(state.players[9]!, { x: -3, y: 16 })
+    Object.assign(state.players[10]!, { x: 3, y: 15 })
+    Object.assign(state.players[6]!, { x: 0, y: 12 })
+    const home = [9, 10, 6]
+    /** How many of the three nearest are sent straight at the ball. */
+    const pressing = (tactic: number) => {
+      state.teams.home.tactic = tactic
+      return home.filter((i) => {
+        const p = state.players[i]!
+        const move = forSlot(state, i).find((c) => c.type === 'move')
+        const toBall = angleOf(state.ball.x - p.x, state.ball.y - p.y)
+        return (
+          move?.type === 'move' &&
+          move.direction !== null &&
+          Math.abs(move.direction - toBall) <= 32
+        )
+      }).length
+    }
+    expect(pressing(50)).toBe(1)
+    expect(pressing(70)).toBe(2) // y 20 is their half
+    expect(pressing(90)).toBe(3)
+    expect(pressing(0)).toBe(0) // 75 m from our line, beyond the 25 m zone
   })
 })
 
@@ -434,13 +481,17 @@ describe('AI v0, the keeper', () => {
 })
 
 describe('supporting the ball (#107)', () => {
-  /** Home 10 has the ball 30 m up; home 9 is the nearest off-ball team-mate, back-left of it. */
+  /**
+   * Home 10 has the ball 30 m up, pressed by away 21 from in front; home 9 is the nearest
+   * off-ball team-mate, back-left of it.
+   */
   const supporting = () => {
     const state = aiMatch()
     Object.assign(state.players[10]!, { x: 0, y: 29.5 })
     Object.assign(state.ball, { x: 0, y: 30, lastTouch: 10 })
     Object.assign(state.players[9]!, { x: -9, y: 21, intent: null })
     for (const p of state.players) if (p.side === 'away') Object.assign(p, { x: 30, y: -40 })
+    Object.assign(state.players[21]!, { x: 0, y: 36 })
     state.tick = LANE_EVERY_TICKS - 9
     return state
   }
@@ -461,6 +512,13 @@ describe('supporting the ball (#107)', () => {
     const at = supportAt(state, fw.spot)
     // The nearest of the 16 spots to (-9, 21) is 14 m back-left of the ball.
     expect(Math.hypot(at.x - fw.x, at.y - fw.y)).toBeLessThan(3)
+  })
+
+  it('holds the shape instead when no rival presses the carrier', () => {
+    const state = supporting()
+    Object.assign(state.players[21]!, { x: 30, y: -40 })
+    decisions(state)
+    expect(state.players[9]!.spot).toBeLessThan(8)
   })
 
   it('leaves a spot whose lane an opponent cuts, or that a team-mate already holds', () => {

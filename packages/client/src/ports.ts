@@ -28,6 +28,10 @@ export interface InputState {
   readonly sprint: boolean
   /** Pause and resume, on each press. */
   readonly pause: boolean
+  /** The number key held, 0–9, or −1 for none: a tactic in scenarios (ADR-0021). */
+  readonly digit: number
+  /** Shift was down when the number key went down: it sets the rival's tactic instead. */
+  readonly shift: boolean
 }
 
 export const NO_INPUT: InputState = {
@@ -40,6 +44,8 @@ export const NO_INPUT: InputState = {
   switch: false,
   sprint: false,
   pause: false,
+  digit: -1,
+  shift: false,
 }
 
 /** A keyboard, a gamepad (#23) or a test. */

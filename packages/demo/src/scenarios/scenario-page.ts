@@ -1,4 +1,4 @@
-import { SCENARIOS, startScenario, type Scenario } from '@aftertouch/client/testing'
+import { SCENARIOS, startScenario, tacticLabel, type Scenario } from '@aftertouch/client/testing'
 import { describeEnd, hashOf, routeOf, stepThrough } from './scenario-route.ts'
 import './scenarios.css'
 
@@ -39,13 +39,21 @@ export function mountScenarios(host: HTMLElement): void {
 function play(host: HTMLElement, index: number): () => void {
   const scenario = SCENARIOS[index]!
   const outcome = element('p', 'scenarios__outcome', 'Playing…')
-  host.append(band(scenario, index, outcome))
+  const tactics = element('p', 'scenarios__tactics')
+  host.append(band(scenario, index, outcome, tactics))
   const pitch = element('div', 'scenarios__pitch')
   host.append(pitch)
+  const shown: { home: Team | null; away: Team | null } = { home: null, away: null }
   const run = startScenario(pitch, scenario, {
     onEnd: (end) => {
       outcome.textContent = `${describeEnd(end)}. Press R to play it again.`
       outcome.classList.add('scenarios__outcome--ended')
+    },
+    // Named from the key itself: the team takes it on the next tick.
+    onTactic: (side, key) => {
+      shown[side] = key
+      const { home, away } = shown
+      if (home !== null && away !== null) showTactics(tactics, { home, away })
     },
   })
   // As with the match: the running scenario, to inspect from the browser console.
@@ -53,7 +61,19 @@ function play(host: HTMLElement, index: number): () => void {
   return run.stop
 }
 
-function band(scenario: Scenario, index: number, outcome: HTMLElement): HTMLElement {
+type Team = Parameters<typeof tacticLabel>[0]
+
+/** The two teams' tactics, for a scenario where the number keys pick them (ADR-0021). */
+function showTactics(line: HTMLElement, teams: { readonly home: Team; readonly away: Team }): void {
+  line.textContent = `Home ${tacticLabel(teams.home)} · Rival ${tacticLabel(teams.away)}`
+}
+
+function band(
+  scenario: Scenario,
+  index: number,
+  outcome: HTMLElement,
+  tactics: HTMLElement,
+): HTMLElement {
   const box = element('header', 'scenarios__band')
   const title = element('p', 'scenarios__title')
   title.append(
@@ -64,7 +84,14 @@ function band(scenario: Scenario, index: number, outcome: HTMLElement): HTMLElem
   box.append(
     title,
     element('p', 'scenarios__try', scenario.tryThis),
-    element('p', 'scenarios__keys', 'R again · N next · P previous · Esc list'),
+    element(
+      'p',
+      'scenarios__keys',
+      scenario.tacticKeys === true
+        ? '1–0 tactic · Shift+1–0 rival tactic · R again · N next · P previous · Esc list'
+        : 'R again · N next · P previous · Esc list',
+    ),
+    ...(scenario.tacticKeys === true ? [tactics] : []),
     outcome,
   )
   return box
