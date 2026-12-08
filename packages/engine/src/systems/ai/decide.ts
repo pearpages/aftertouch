@@ -17,7 +17,6 @@ import {
   AI_PENALTY_INSIDE_POST_M,
   AI_RESTART_DELAY_TICKS,
   AI_RESTART_POWER,
-  AT_FEET_M,
   ATTACK_PUSH_M,
   BLOCK_FROM_TOUCHLINE_M,
   BLOCK_SIDEWAYS,
@@ -45,11 +44,7 @@ import {
   SPRINT_FROM_M,
   TACKLE_FROM_M,
 } from '../../model/tuning/ai.ts'
-import {
-  KICK_HEIGHT_M,
-  PASS_CONE_ANGLE,
-  STAND_TACKLE_BELOW_M_PER_TICK,
-} from '../../model/tuning/physics.ts'
+import { PASS_CONE_ANGLE, STAND_TACKLE_BELOW_M_PER_TICK } from '../../model/tuning/physics.ts'
 
 /**
  * AI v0: appends to `out` the commands for every player the human does not control, the same
@@ -147,7 +142,10 @@ function decideSide(state: MatchState, side: Side, deadBall: boolean, out: Comma
       stand(state, i, out)
       continue
     }
-    const atFeet = distanceTo(state, i, ball.x, ball.y) < AT_FEET_M && ball.z < KICK_HEIGHT_M
+    // At their feet only once the physics gives it to them (close control, or a keeper's
+    // hands): judged by distance, a player just out of touching reach thought they had it,
+    // turned for goal, left it, and turned back, running on the spot in front of it.
+    const atFeet = ball.carrier === i
     // The chaser sprints to a ball more than 5 m away (#56); nobody else does.
     const sprint = i === chaser && !atFeet && distanceTo(state, i, ball.x, ball.y) > SPRINT_FROM_M
     if (p.sprinting !== sprint) pushCommand(out, sprintCommand(i, sprint))

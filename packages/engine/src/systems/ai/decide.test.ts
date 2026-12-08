@@ -49,7 +49,7 @@ describe('AI v0', () => {
     const state = aiMatch()
     const goalY = PITCH_HALF_LENGTH_M // home attacks +y in the first half
     Object.assign(state.players[9]!, { x: 0, y: goalY - 20, facing: 256 })
-    Object.assign(state.ball, { x: 0, y: goalY - 19.5 })
+    Object.assign(state.ball, { x: 0, y: goalY - 19.5, carrier: 9, lastTouch: 9 })
     expect(forSlot(state, 9)).toEqual([
       { type: 'move', player: 9, direction: 256 },
       expect.objectContaining({ type: 'kick', player: 9 }),
@@ -57,6 +57,17 @@ describe('AI v0', () => {
     Object.assign(state.players[9]!, { y: -10 })
     Object.assign(state.ball, { y: -9.5 })
     expect(forSlot(state, 9).map((c) => c.type)).toEqual(['move'])
+  })
+
+  it('runs on at a loose ball just out of touching reach, not off towards goal', () => {
+    const state = aiMatch()
+    // 0.8 m behind them, away from the goal they attack (+y): nearer than it used to count as
+    // "at their feet", but not yet theirs. They turn back for it, not on for goal.
+    Object.assign(state.players[9]!, { x: 0, y: 10, facing: 256 })
+    Object.assign(state.ball, { x: 0, y: 9.2, carrier: -1, lastTouch: 20 })
+    const sent = forSlot(state, 9)
+    expect(sent.map((c) => c.type)).not.toContain('kick')
+    expect(sent).toContainEqual({ type: 'move', player: 9, direction: 768 })
   })
 
   it('keeps the others in their place in the team, sending nothing once there', () => {
@@ -247,7 +258,7 @@ describe('AI v0, the keeper', () => {
     // Everyone else far away; two home team-mates in front of the keeper.
     state.players.forEach((p, i) => Object.assign(p, { x: -30 + (i % 11) * 5, y: i < 11 ? 0 : 45 }))
     Object.assign(state.players[0]!, { x: 0, y: keeperY, facing: 256, intent: null })
-    Object.assign(state.ball, { x: 0, y: keeperY + 0.5, lastTouch: 0 })
+    Object.assign(state.ball, { x: 0, y: keeperY + 0.5, lastTouch: 0, carrier: 0 })
     Object.assign(state.players[2]!, { x: 10, y: keeperY + 12 }) // free, 15.6 m off
     Object.assign(state.players[3]!, { x: -4, y: keeperY + 4 }) // too near: under 8 m
     const sent = forSlot(state, 0)
