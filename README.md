@@ -41,7 +41,7 @@ In a match, keys 1 to 0 change your team's tactic, from all-out attack (1) to pa
 (0), and the screen names each one; the match starts on the manager's tactic.
 
 Training mode, at `#/training`, lists drills: prepared situations to try over and over (a
-short pass, winning the ball back, the whole team's layout, switching with S and the tactics,
+short pass, keeping the ball against a two-player press, winning the ball back, the whole team's layout, switching with S and the tactics,
 so far). Each opens at `#/training/<name>`: R plays it again, N and P go to the next and
 previous, Esc back to the list and from there to the menu. In the tactics and team-layout drills, Shift with 1 to 0
 changes the rival's tactic too, and both teams start on 5. A run stops at a goal, a foul or the

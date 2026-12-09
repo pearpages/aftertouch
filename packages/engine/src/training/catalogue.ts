@@ -19,6 +19,33 @@ export const DRILLS: readonly Drill[] = [
     withBall: { side: 'home', n: 6 },
   },
   {
+    name: 'keep-ball',
+    group: 'Passing',
+    tryThis:
+      'Keep the ball: your whole team against two blue forwards hunting it. Pass with D, and switch with S.',
+    // The team-layout eleven, the ball with a midfielder, and the rival's two forwards a few
+    // metres off, both coming for it: every pass has to beat the press. The rival's keeper and
+    // defence are set aside, so a lost ball is chased back by your team, not run at your goal
+    // by a full side.
+    players: [
+      { side: 'home', n: 0, x: 0, y: -49.9 },
+      { side: 'home', n: 1, x: 16.8, y: -34.7 },
+      { side: 'home', n: 2, x: 5.6, y: -34.7 },
+      { side: 'home', n: 3, x: -5.6, y: -34.7 },
+      { side: 'home', n: 4, x: -16.8, y: -34.7 },
+      { side: 'home', n: 5, x: 16.8, y: -20 },
+      { side: 'home', n: 6, x: 5.6, y: -20 },
+      { side: 'home', n: 7, x: -5.6, y: -20 },
+      { side: 'home', n: 8, x: -16.8, y: -20 },
+      { side: 'home', n: 9, x: 9.3, y: -7.9 },
+      { side: 'home', n: 10, x: -9.3, y: -7.9 },
+      { side: 'away', n: 9, x: 7, y: -13 },
+      { side: 'away', n: 10, x: -2, y: -14 },
+    ],
+    human: { side: 'home', n: 6 },
+    withBall: { side: 'home', n: 6 },
+  },
+  {
     name: 'win-it-back',
     group: 'Winning the ball back',
     tryThis:
