@@ -50,4 +50,14 @@ export function playMatch(host: HTMLElement, sheet: MatchSheet): Promise<MatchRe
 }
 
 export { createMatchLoop, type MatchLoop } from './loop/match-loop.ts'
+export {
+  PALETTE,
+  pixelScreen,
+  viewPoint,
+  type Paint,
+  type PixelScreen,
+  type TextOptions,
+} from './render/pixel-screen.ts'
+export { textWidthPx, type Align } from './render/pixel-font.ts'
+export { VIEW_HEIGHT_PX, VIEW_WIDTH_PX } from './camera/camera.ts'
 export type { Camera, Frame, InputSource, InputState, Renderer, WallClock } from './ports.ts'
