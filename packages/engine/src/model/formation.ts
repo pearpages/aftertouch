@@ -32,7 +32,7 @@ export function formationSpot(
  * then the deepest, then the most central, fill the remaining places bank by bank; within a
  * bank they take its places from one touchline to the other as they stand, so nobody crosses
  * the pitch. Each gets the position and the place, kept as far up or back from the
- * formation's own places as the team stood (none in a match; a scenario's layout sets one).
+ * formation's own places as the team stood (none in a match; a drill's layout sets one).
  * The keeper stays. A side a man down leaves its last bank short. A rare event: it may
  * allocate (P11, ADR-0013).
  *

@@ -159,7 +159,7 @@ export interface PlayerBody {
   readonly params: PlayerParams
   /**
    * The player's place in the formation: their kickoff spot in the first half, mirrored in the
-   * second, and the place the AI's block carries with the ball. A scenario sets it from its
+   * second, and the place the AI's block carries with the ball. A drill sets it from its
    * layout, so its players hold their shape around their starting spots (#104).
    */
   kickoffX: number
@@ -209,14 +209,14 @@ export interface PlayerBody {
   /** Yellow cards so far: a second one is a red (#17). */
   yellowCards: number
   /**
-   * Out of play: sent off, or set aside by a scenario. Every system leaves them out; the team
+   * Out of play: sent off, or set aside by a drill. Every system leaves them out; the team
    * plays a man down.
    */
   outOfPlay: boolean
-  /** Set aside by a scenario (#85): out of play, standing greyed beside the pitch. */
+  /** Set aside by a drill (#85): out of play, standing greyed beside the pitch. */
   setAside: boolean
   /**
-   * Stands still in a scenario (#85): while the AI plays them they get no commands, and they
+   * Stands still in a drill (#85): while the AI plays them they get no commands, and they
    * neither lock on nor dive. They still touch the ball, and the human may take them over.
    */
   still: boolean

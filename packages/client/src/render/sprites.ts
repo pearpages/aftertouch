@@ -788,7 +788,7 @@ export function runDistances() {
      * the player's speed; `time` is the tick, fractional between two.
      */
     advance(i: number, speedMPerTick: number, time: number): number {
-      // Time going back is a new match or a scenario run again: no run in between.
+      // Time going back is a new match or a drill run again: no run in between.
       const elapsed = Math.max(0, time - (lastTime[i] ?? time))
       lastTime[i] = time
       runM[i] = (runM[i] ?? 0) + speedMPerTick * elapsed

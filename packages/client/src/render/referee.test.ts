@@ -24,7 +24,7 @@ describe('the dummy referee', () => {
     expect(moved.facing).toBeLessThan(256)
   })
 
-  it('goes straight back to their spot when time jumps back, a scenario run again', () => {
+  it('goes straight back to their spot when time jumps back, a drill run again', () => {
     const ref = refereeTracker()
     ref.update(0, 0, 500)
     const again = ref.update(10, 30, 0)

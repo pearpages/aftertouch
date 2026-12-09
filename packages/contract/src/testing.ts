@@ -92,7 +92,7 @@ export function aSheet(overrides: Partial<MatchSheet> = {}): MatchSheet {
 export type AttributeOverrides = Partial<Attributes>
 
 /**
- * `player` with some attributes changed: what a test or a scenario uses to make one player
+ * `player` with some attributes changed: what a test or a drill uses to make one player
  * faster, a better keeper, a worse passer.
  *
  * @example withAttributes(aPlayer(), { pace: 95 })

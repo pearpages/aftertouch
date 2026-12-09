@@ -228,7 +228,7 @@ function drawPitch(ctx: CanvasRenderingContext2D, camera: Camera): void {
   }
 }
 
-/** A scenario's set-aside players (#85): out of play, in grey. */
+/** A drill's set-aside players (#85): out of play, in grey. */
 const ASIDE_KIT = { shirt: '#8a8f8a', shorts: '#6b706b' }
 
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t
@@ -459,7 +459,7 @@ function drawBodies(
       continue
     }
     const p = state.players[i]!
-    // Sent off: gone from the pitch. Set aside by a scenario (#85): greyed beside it.
+    // Sent off: gone from the pitch. Set aside by a drill (#85): greyed beside it.
     if (p.outOfPlay && !p.setAside) continue
     const kit = p.setAside
       ? ASIDE_KIT

@@ -34,6 +34,7 @@ accepted.
 | [0021](docs/adr/0021-tactics-change-in-play.md) | Tactics change in play, on ten keys | Accepted | 2026-12-08 |
 | [0022](docs/adr/0022-coverage-floors-per-package.md) | Coverage floors per package | Accepted | 2026-12-08 |
 | [0023](docs/adr/0023-striped-kits.md) | Striped kits: an optional stripe colour in contract version 2 | Accepted | 2026-12-08 |
+| [0024](docs/adr/0024-demo-screens-on-canvas-and-public-training.md) | Every demo screen on the canvas, and Training mode shipped through a public entry | Proposed | 2026-12-09 |
 
 ## Format
 

@@ -21,7 +21,7 @@ export function kickWatch() {
       ball: { readonly vx: number; readonly vy: number; readonly lastTouch: number },
       tick: number,
     ): void {
-      // Time going back is a new match or a scenario run again: forget the old kicks.
+      // Time going back is a new match or a drill run again: forget the old kicks.
       if (tick < lastTick) kickedAt.length = 0
       if (tick === lastTick) return
       const speed = Math.hypot(ball.vx, ball.vy)

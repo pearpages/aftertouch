@@ -60,7 +60,7 @@ import { PASS_CONE_ANGLE, STAND_TACKLE_BELOW_M_PER_TICK } from '../../model/tuni
  *   standing); with the ball at their feet they dribble at goal and shoot from 25 m. On
  *   the human's side the human is that player.
  * - The chaser sprints to a ball more than 5 m away, while their energy lasts (#56).
- * - The others hold their place in the formation (their kickoff spot, or a scenario's starting
+ * - The others hold their place in the formation (their kickoff spot, or a drill's starting
  *   spot), with the block shifted up and down with the ball, but never deeper than the
  *   goal-area line: the keeper is always the last man. When their side has the ball they
  *   look for a passing angle: a spot 4 m around their place whose lane from the ball is clear
@@ -70,8 +70,8 @@ import { PASS_CONE_ANGLE, STAND_TACKLE_BELOW_M_PER_TICK } from '../../model/tuni
  *   first turn to just inside a post, picked on the seeded PRNG.
  * - The receiver of the side's own pass stands, holding no direction: the physics runs them
  *   onto a pass into space (#92), and a pass to their feet arrives where they stand (#106).
- * - Players out of play (sent off, or set aside by a scenario) get nothing, and so do a
- *   scenario's still players (#85); the nearest player who is not still chases.
+ * - Players out of play (sent off, or set aside by a drill) get nothing, and so do a
+ *   drill's still players (#85); the nearest player who is not still chases.
  * - The keeper stays just off the line, follows the ball across, runs to block a shot coming
  *   at goal; with the ball they pass to the nearest free team-mate 8 m away or more, or
  *   clear it long when nobody is free (#59).
@@ -564,7 +564,7 @@ function kick(i: number, power: number, out: CommandBuffer): void {
   pushCommand(out, command)
 }
 
-/** Like `nearestTo` without the keeper, but skipping a scenario's still players (#85). */
+/** Like `nearestTo` without the keeper, but skipping a drill's still players (#85). */
 function nearestMover(
   state: MatchState,
   side: Side,

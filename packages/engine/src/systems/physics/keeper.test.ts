@@ -90,7 +90,7 @@ describe('the keeper’s hands (#45)', () => {
     expect(keeper(state).vx).toBeGreaterThan(0)
   })
 
-  it('never dives when the scenario stands them still (#85)', () => {
+  it('never dives when the drill stands them still (#85)', () => {
     const state = scene()
     keeper(state).still = true
     shoot(state, 2.6, 37.5)

@@ -13,14 +13,14 @@ import { TICKS_PER_SECOND } from '../model/time.ts'
 import { BLOCK_SIDEWAYS, TACTIC_NARROW } from '../model/tuning/ai.ts'
 import { attackPushM, blockLineM } from '../model/tactic.ts'
 
-/** A player in a scenario: their side, and `n`, their place in the team sheet, 0 (the keeper) to 10. */
+/** A player in a drill: their side, and `n`, their place in the team sheet, 0 (the keeper) to 10. */
 export interface PlayerRef {
   readonly side: Side
   readonly n: number
 }
 
-/** A player the scenario uses, and where they stand when it starts. */
-export interface ScenarioPlayer extends PlayerRef {
+/** A player the drill uses, and where they stand when it starts. */
+export interface DrillPlayer extends PlayerRef {
   /** Metres from the centre spot; home attacks +y. */
   readonly x: number
   readonly y: number
@@ -40,14 +40,14 @@ export interface ScenarioPlayer extends PlayerRef {
  * which player the human controls. The human plays home, attacking +y, in the first half.
  * Players not listed are set aside: out of play, beside the pitch.
  */
-export interface Scenario {
-  /** Lower-case words joined by hyphens: the route, `#/scenarios/<name>`. */
+export interface Drill {
+  /** Lower-case words joined by hyphens: the route, `#/training/<name>`. */
   readonly name: string
   /** The group it is listed under: Formation, Controls, Passing, Winning the ball back, Fouls, Shots, The keeper. */
   readonly group: string
   /** One line on what to try. */
   readonly tryThis: string
-  readonly players: readonly ScenarioPlayer[]
+  readonly players: readonly DrillPlayer[]
   /** The home player the human controls; they must be listed. */
   readonly human: PlayerRef
   /** The player with the ball at their feet; or give `ball` instead. */
@@ -62,8 +62,8 @@ export interface Scenario {
   readonly tacticKeys?: boolean
 }
 
-/** How a run ended: what `scenarioEnd` returns, read by the demo's band. */
-export type ScenarioEnd =
+/** How a run ended: what `drillEnd` returns, read by the demo's band. */
+export type DrillEnd =
   | { readonly kind: 'goal'; readonly side: Side; readonly scorer: number }
   | { readonly kind: 'foul'; readonly by: number; readonly on: number }
   | { readonly kind: 'out'; readonly restart: RestartKind }
@@ -76,7 +76,7 @@ const AT_FEET_M = 0.5
 const ASIDE_OUT_M = PITCH_HALF_WIDTH_M + PLAYABLE_MARGIN_M + 1
 const ASIDE_GAP_M = 5
 
-/** The engine's slot for a scenario player: home are 0–10, away 11–21. */
+/** The engine's slot for a drill player: home are 0–10, away 11–21. */
 export function slotOf(ref: PlayerRef): number {
   return ref.side === 'home' ? ref.n : STARTERS + ref.n
 }
@@ -84,28 +84,28 @@ export function slotOf(ref: PlayerRef): number {
 const named = (ref: PlayerRef): string => `${ref.side} ${ref.n}`
 
 /**
- * Turns a scenario into a match ready to step: an average team on each side, with the
- * scenario's attribute overrides, run through `validateSheet` and the attribute mapping (P4);
+ * Turns a drill into a match ready to step: an average team on each side, with the
+ * drill's attribute overrides, run through `validateSheet` and the attribute mapping (P4);
  * every listed player on their spot; the rest set aside; the ball at the carrier's feet or on
- * its spot; and the ball in play, with no kickoff to wait for. Throws, naming the scenario,
- * when it cannot be placed: the scenarios are written by hand, so that is a bug to fix.
+ * its spot; and the ball in play, with no kickoff to wait for. Throws, naming the drill,
+ * when it cannot be placed: the drills are written by hand, so that is a bug to fix.
  *
  * @example
- * const { sheet, state } = placeScenario(SCENARIOS[0]!)
+ * const { sheet, state } = placeDrill(DRILLS[0]!)
  * step(state, [])
  */
-export function placeScenario(scenario: Scenario): { sheet: MatchSheet; state: MatchState } {
-  check(scenario)
-  const sheet = sheetFor(scenario)
+export function placeDrill(drill: Drill): { sheet: MatchSheet; state: MatchState } {
+  check(drill)
+  const sheet = sheetFor(drill)
   const state = createMatch(sheet)
-  // A scenario is written with home attacking +y, whatever the toss said.
+  // A drill is written with home attacking +y, whatever the toss said.
   state.homeEnd = -1
   state.restart.waiting = false
   state.restart.taker = -1
   state.restart.inTicks = 0
   const aside = { home: 0, away: 0 }
   state.players.forEach((p, slot) => {
-    const listed = scenario.players.find((s) => slotOf(s) === slot)
+    const listed = drill.players.find((s) => slotOf(s) === slot)
     p.vx = 0
     p.vy = 0
     p.intent = null
@@ -128,21 +128,21 @@ export function placeScenario(scenario: Scenario): { sheet: MatchSheet; state: M
   ball.vy = 0
   ball.vz = 0
   ball.z = 0
-  if (scenario.withBall !== undefined) {
-    const slot = slotOf(scenario.withBall)
+  if (drill.withBall !== undefined) {
+    const slot = slotOf(drill.withBall)
     const carrier = state.players[slot]!
     ball.x = carrier.x + AT_FEET_M * cosOf(carrier.facing)
     ball.y = carrier.y + AT_FEET_M * sinOf(carrier.facing)
     ball.lastTouch = slot
     ball.carrier = slot
   } else {
-    ball.x = scenario.ball!.x
-    ball.y = scenario.ball!.y
+    ball.x = drill.ball!.x
+    ball.y = drill.ball!.y
     ball.lastTouch = -1
     ball.carrier = -1
   }
   anchorToLayout(state)
-  control.player = slotOf(scenario.human)
+  control.player = slotOf(drill.human)
   return { sheet, state }
 }
 
@@ -171,26 +171,26 @@ function anchorToLayout(state: MatchState): void {
 const attacking = (side: Side): number => (side === 'home' ? 1 : -1)
 
 /**
- * How a run of `scenario` ended, or null while it goes on: a goal, then a foul, then the ball
+ * How a run of `drill` ended, or null while it goes on: a goal, then a foul, then the ball
  * going out (a restart called), then the time limit.
  *
  * @example
- * const end = scenarioEnd(state, scenario) // { kind: 'out', restart: 'corner' }
+ * const end = drillEnd(state, drill) // { kind: 'out', restart: 'corner' }
  */
-export function scenarioEnd(state: MatchState, scenario: Scenario): ScenarioEnd | null {
+export function drillEnd(state: MatchState, drill: Drill): DrillEnd | null {
   const goal = state.events.find((e) => e.type === 'goal')
   if (goal?.type === 'goal') return { kind: 'goal', side: goal.side, scorer: goal.scorer }
   const foul = state.events.find((e) => e.type === 'foul')
   if (foul?.type === 'foul') return { kind: 'foul', by: foul.by, on: foul.on }
   if (state.restart.inTicks > 0) return { kind: 'out', restart: state.restart.kind }
-  const seconds = scenario.limitSeconds ?? 10
+  const seconds = drill.limitSeconds ?? 10
   if (state.tick >= seconds * TICKS_PER_SECOND) return { kind: 'time', seconds }
   return null
 }
 
-function check(s: Scenario): void {
+function check(s: Drill): void {
   const fail = (why: string): never => {
-    throw new Error(`Scenario ${s.name}: ${why}`)
+    throw new Error(`Drill ${s.name}: ${why}`)
   }
   const seen = new Set<number>()
   for (const p of s.players) {
@@ -200,14 +200,14 @@ function check(s: Scenario): void {
     seen.add(slotOf(p))
   }
   if (s.human.side !== 'home') fail('the human plays home')
-  if (!seen.has(slotOf(s.human))) fail(`the human, ${named(s.human)}, is not in the scenario`)
+  if (!seen.has(slotOf(s.human))) fail(`the human, ${named(s.human)}, is not in the drill`)
   if ((s.withBall === undefined) === (s.ball === undefined))
     fail('give the ball a spot or a player, not both')
   if (s.withBall !== undefined && !seen.has(slotOf(s.withBall)))
-    fail(`the carrier, ${named(s.withBall)}, is not in the scenario`)
+    fail(`the carrier, ${named(s.withBall)}, is not in the drill`)
 }
 
-function sheetFor(s: Scenario): MatchSheet {
+function sheetFor(s: Drill): MatchSheet {
   const team = (side: Side) => {
     const base = side === 'home' ? aTeam() : aSheet().away
     const starters = base.starters.map((player, n) => {
@@ -220,7 +220,7 @@ function sheetFor(s: Scenario): MatchSheet {
   const result = validateSheet(sheet)
   if (!result.ok) {
     const why = result.errors.map((e) => `${e.path}: ${e.message}`).join('; ')
-    throw new Error(`Scenario ${s.name}: its match sheet is not valid: ${why}`)
+    throw new Error(`Drill ${s.name}: its match sheet is not valid: ${why}`)
   }
   return result.value
 }

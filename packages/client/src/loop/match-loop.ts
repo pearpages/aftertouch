@@ -91,17 +91,17 @@ export function createMatchLoop(
   deps: { clock: WallClock; input: InputSource; renderer: Renderer },
   options: {
     onFullTime?: (report: MatchReport) => void
-    /** A prepared state to play from instead of the kickoff (a scenario, #85); the sheet must match it. */
+    /** A prepared state to play from instead of the kickoff (a drill, #85); the sheet must match it. */
     from?: MatchState
     /**
-     * Scenario tactics (ADR-0021): Shift with a number key picks the rival's tactic, and both
+     * Drill tactics (ADR-0021): Shift with a number key picks the rival's tactic, and both
      * sides start on key 5. In a match the keys change only the human's side, from the
      * sheet's tactic, since the manager decides the other side's (P3).
      */
     tacticKeys?: boolean
     /**
      * Before kickoff, a coin toss shows which way each team plays (the engine's toss); the
-     * match starts once it is over. A match has one; a scenario does not.
+     * match starts once it is over. A match has one; a drill does not.
      */
     toss?: boolean
     /** Called when a number key sends a tactic, with the side and the key's tactic. */
@@ -207,7 +207,7 @@ export function createMatchLoop(
   }
 
   /**
-   * Key 1 is the first tactic, 0 the tenth, for the human's side; with Shift, in scenarios
+   * Key 1 is the first tactic, 0 the tenth, for the human's side; with Shift, in drills
    * only, the other side's. Nothing without a human side.
    */
   const pickTactic = (held: InputState) => {
@@ -264,7 +264,7 @@ export function createMatchLoop(
       toss,
     })
 
-  // Scenario tactics start both sides on key 5, the human's last so its banner shows.
+  // Drill tactics start both sides on key 5, the human's last so its banner shows.
   if (options.tacticKeys) {
     const own: Side = state.control.side === 'away' ? 'away' : 'home'
     sendTactic(own === 'home' ? 'away' : 'home', TACTIC_KEYS[START_TACTIC_KEY]!)

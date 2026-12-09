@@ -1,29 +1,29 @@
-import type { ScenarioEnd } from '@aftertouch/client/testing'
+import type { DrillEnd } from '@aftertouch/client/training'
 
 /** What the page shows, read from the URL's hash (#84). */
 export type Route =
   | { readonly page: 'match' }
   | { readonly page: 'list' }
-  | { readonly page: 'scenario'; readonly index: number }
+  | { readonly page: 'drill'; readonly index: number }
   | { readonly page: 'unknown'; readonly name: string }
 
-const PREFIX = '#/scenarios'
+const PREFIX = '#/training'
 
 /**
- * The route for `hash`, given the scenario names in list order: `#/scenarios` is the list,
- * `#/scenarios/<name>` one scenario, anything else the normal match.
+ * The route for `hash`, given the drill names in list order: `#/training` is the list,
+ * `#/training/<name>` one drill, anything else the normal match.
  *
- * @example routeOf('#/scenarios/short-pass', ['short-pass']) // { page: 'scenario', index: 0 }
+ * @example routeOf('#/training/short-pass', ['short-pass']) // { page: 'drill', index: 0 }
  */
 export function routeOf(hash: string, names: readonly string[]): Route {
   if (hash !== PREFIX && !hash.startsWith(`${PREFIX}/`)) return { page: 'match' }
   const name = hash.slice(PREFIX.length + 1)
   if (name === '') return { page: 'list' }
   const index = names.indexOf(name)
-  return index === -1 ? { page: 'unknown', name } : { page: 'scenario', index }
+  return index === -1 ? { page: 'unknown', name } : { page: 'drill', index }
 }
 
-/** The hash of one scenario, or of the list. */
+/** The hash of one drill, or of the list. */
 export const hashOf = (name?: string): string => (name === undefined ? PREFIX : `${PREFIX}/${name}`)
 
 /** The index `by` places from `index` in a list of `count`, going round at the ends. */
@@ -40,7 +40,7 @@ const RESTARTS: Readonly<Record<string, string>> = {
   kickoff: 'kickoff',
 }
 
-/** A slot as the scenarios name players: `home 6`, `away 3`. */
+/** A slot as the drills name players: `home 6`, `away 3`. */
 const who = (slot: number): string => (slot < 11 ? `home ${slot}` : `away ${slot - 11}`)
 
 /**
@@ -48,7 +48,7 @@ const who = (slot: number): string => (slot < 11 ? `home ${slot}` : `away ${slot
  *
  * @example describeEnd({ kind: 'time', seconds: 10 }) // 'Time up: 10 s'
  */
-export function describeEnd(end: ScenarioEnd): string {
+export function describeEnd(end: DrillEnd): string {
   switch (end.kind) {
     case 'goal':
       return end.scorer === -1
