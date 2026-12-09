@@ -148,19 +148,26 @@ function stillImage(w: number, h: number): HTMLCanvasElement {
     rect(x, BOARDS_TOP_PX, BOARD_W_PX - 2, BOARDS_PX, back)
     rect(x, BOARDS_TOP_PX, BOARD_W_PX - 2, 1, 'rgba(255, 255, 255, 0.35)')
   }
-  // The pitch, its mown bands widening as they come nearer.
-  const near = 4
-  const depth = (k: number) => 1 + ((near - 1) * k) / 12
-  const yAt = (z: number) => PITCH_TOP_PX + ((h - PITCH_TOP_PX) * (1 - 1 / z)) / (1 - 1 / near)
+  // The pitch, its mown bands widening as they come nearer: a band at distance `d` (1 at the
+  // bottom of the view, `far` at the far touchline) sits at a height that falls as 1 / d.
+  const far = 4
+  const yAt = (d: number) => h - ((h - PITCH_TOP_PX) * (1 - 1 / d)) / (1 - 1 / far)
+  const distance = (k: number) => far - ((far - 1) * k) / 12
   for (let k = 0; k < 12; k++) {
-    const top = yAt(depth(k))
-    rect(0, top, w, yAt(depth(k + 1)) - top + 1, k % 2 === 0 ? PALETTE.grass : PALETTE.grassLight)
+    const top = yAt(distance(k))
+    rect(
+      0,
+      top,
+      w,
+      yAt(distance(k + 1)) - top + 1,
+      k % 2 === 0 ? PALETTE.grass : PALETTE.grassLight,
+    )
   }
   // Its lines: the far touchline, the halfway line, the centre circle in perspective.
   rect(0, PITCH_TOP_PX, w, 2, '#f1f8e9')
   const midX = w / 2
   rect(midX - 1, PITCH_TOP_PX, 2, h - PITCH_TOP_PX, '#f1f8e9')
-  const cy = yAt(1.9)
+  const cy = yAt(1.38)
   for (let a = 0; a < 720; a++) {
     const t = (a / 720) * Math.PI * 2
     rect(midX + Math.cos(t) * 150, cy + Math.sin(t) * 46, 2, 2, '#f1f8e9')
