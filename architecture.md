@@ -131,9 +131,12 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
 
 - **Screens** (`screens/`, #126): `flow.ts` says which screen follows which (intro → menu →
   match or Training, and back), `nav.ts` reads the keys and finds the row under a pointer,
-  `menu.ts` is the menu's state. They are pure and tested. The `*-view.ts` files draw them on a
+  `menu.ts` is the menu's state, `training-list.ts` the drill list's (rows by group,
+  scrolling, the drill under a pointer, descriptions wrapped to lines). They are pure and
+  tested. The `*-view.ts` files draw them on a
   `pixelScreen` and listen to the keys and pointer; `main.ts` mounts one screen at a time and
-  follows the hash, so only Training has a route.
+  follows the hash, so only Training has a route. In a drill (#127) the strip above the pitch
+  is its own `pixelScreen` that takes the pitch canvas's scale (`scaleWith`).
 
 ### Inside the client
 

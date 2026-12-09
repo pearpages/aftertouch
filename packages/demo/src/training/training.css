@@ -1,73 +1,22 @@
-.training__band,
-.training__list {
-  color: #e8f5e9;
-  font: 14px/1.5 monospace;
-  max-width: 40rem;
-}
-
-/* The band floats in the top-right corner, so the pitch keeps the whole window. */
-.training__band {
-  position: fixed;
-  top: 0.75rem;
-  right: 0.75rem;
-  z-index: 1;
-  max-width: 24rem;
-  padding: 0.5rem 0.75rem;
-  border-left: 3px solid #a5d6a7;
-  background: rgba(27, 31, 27, 0.85);
-  box-sizing: border-box;
-}
-
-/* The whole window, as the match's host has: the renderer scales the pitch to fit it. */
-.training__pitch {
+/* A drill (#127): the strip on top, the pitch right under it in the rest of the window. Both
+ * are pixel-art canvases; the renderer scales the pitch to its box, and the strip takes the
+ * pitch's scale. */
+.training__drill {
   position: fixed;
   inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.training__strip {
+  flex: none;
+}
+
+.training__pitch {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
   display: grid;
-  place-content: center;
-}
-
-.training__band p {
-  margin: 0;
-}
-
-.training__group,
-.training__group-heading {
-  color: #a5d6a7;
-}
-
-.training__position,
-.training__keys {
-  color: #8a8f8a;
-}
-
-.training__tactics {
-  color: #e8d36a;
-}
-
-.training__outcome--ended {
-  color: #ffd54f;
-}
-
-.training__heading {
-  font-size: 18px;
-}
-
-.training__group-heading {
-  font-size: 15px;
-  font-weight: normal;
-  margin: 1rem 0 0.25rem;
-}
-
-.training__items {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.training__link {
-  color: #e8f5e9;
-}
-
-.training__item-try {
-  color: #8a8f8a;
+  place-content: start center;
 }
