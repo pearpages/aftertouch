@@ -551,14 +551,31 @@ describe('a pass (#69)', () => {
     expect(reached(state)).toBe(5)
   })
 
-  it('goes to the nearest team-mate of all when nobody is in front, ignoring opponents', () => {
+  it('goes to a team-mate level beside the passer when nobody is in front, never one behind', () => {
     const state = emptyPitch()
     passer(state, 0.2)
-    place(state, 5, 0, -10) // behind
-    place(state, 6, 25, 2) // off to the side, further
+    place(state, 5, 0, -10) // behind, and nearer
+    place(state, 6, 25, 2) // off to the side, slightly in front
     place(state, 15, 1, 5) // an opponent in front
     run(state, 1)
-    expect(state.ball.vy).toBeLessThan(0)
+    expect(state.ball.passTo).toBe(6)
+    expect(state.ball.vx).toBeGreaterThan(0)
+    const level = emptyPitch()
+    passer(level, 0.2)
+    place(level, 5, 0, -10)
+    place(level, 6, -20, 0) // exactly level
+    run(level, 1)
+    expect(level.ball.passTo).toBe(6)
+  })
+
+  it('goes 10 m into space ahead when every team-mate is behind the passer', () => {
+    const state = emptyPitch()
+    passer(state, 0.2)
+    place(state, 5, 0, -10)
+    place(state, 6, -6, -2)
+    run(state, 1)
+    expect(state.ball.passIntoSpace).toBe(true)
+    expect(state.ball.vy).toBeGreaterThan(0)
     expect(state.ball.vx).toBeCloseTo(0, 6)
   })
 

@@ -54,7 +54,8 @@ gamepad on the desktop, and a package that Futbol Manager embeds.
 Playing now: run with I J K L (up, left, down, right) onto the ball to dribble it; it stays at your feet when you turn or stop. Hold F
 and let go to shoot; the longer you
 hold, the harder and higher. D passes to the nearest team-mate in the direction you face (failing that,
-the nearest within 45° of it, then the nearest of all), along the ground, or in the air when they are over 25 m away, always
+the nearest within 45° of it, then the nearest in front or level beside you, never behind you;
+with nobody there, 10 m into space ahead), along the ground, or in the air when they are over 25 m away, always
 to their feet. Hold D past half its bar (about 0.4 s) and the ball goes into
 space the way you face instead: 10 m just past that, up to 55 m with the bar full (0.8 s). It
 is exact up to 32.5 m; further, the longer, the less precise, and a better passer misses by

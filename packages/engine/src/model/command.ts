@@ -37,7 +37,8 @@ export type Command =
   | {
       /**
        * A pass (#54): below `PASS_INTO_SPACE_FROM` (0.5), to the nearest team-mate in front of
-       * the player (within 45° of their facing), else the nearest of all, at their feet; along
+       * the player (within 45° of their facing), else in front or level (90°), at their feet,
+       * never behind; with nobody there, 10 m into space ahead. Along
        * the ground up to 25 m, lofted further. From 0.5 up it goes into space the way the
        * player faces, 10 m to 55 m (#70, #100). Wasted if the ball is not at their feet.
        */

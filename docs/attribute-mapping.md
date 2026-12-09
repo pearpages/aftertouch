@@ -50,7 +50,8 @@ from the kick command (how long fire was held), not from attributes; the finishi
 with #5.
 
 A pass (#69) goes to the nearest team-mate within 22.5° of where the passer faces (#105), or
-within 45°, or the nearest of all when nobody is there, with just the pace to get there: along the ground up to
+within 45°, or within 90°, level beside them; never behind. With nobody in front or level, it
+goes 10 m into space the way they face, like a short pass into space. To a team-mate, it has just the pace to get there: along the ground up to
 25 m, lofted further. It is exact (#100): it arrives at their feet, whatever the passer's
 `passing`, and takes no aftertouch, so a direction still held does not bend it away.
 

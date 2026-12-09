@@ -90,7 +90,8 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
 - **The ball.** A kick goes the way the kicker faces, power 0–1: a
   tap rolls to a stop (#81), a full kick rises. For 20 ticks, aftertouch steers it
   from the kicker's held direction ([ADR-0012](docs/adr/0012-aftertouch-from-held-direction.md)).
-  A pass goes to the nearest team-mate within 22.5°, else 45° (#69, #105), or held past half power into space,
+  A pass goes to the nearest team-mate within 22.5°, else 45°, else 90° (level), never behind
+  (#69, #105; with nobody there, 10 m into space ahead), or held past half power into space,
   10–55 m (#70), run onto by the team-mate there first, controlled (#92); it leaves at 33+ m/s,
   arrives at 27, or flies 1 s lofted past 25 m (#101).
   Players stop, turn at once (#67).
