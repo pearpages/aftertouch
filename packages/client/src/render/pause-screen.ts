@@ -16,16 +16,20 @@ export const KEY_BINDINGS: readonly (readonly [string, string])[] = [
   ['Space', 'Resume'],
 ]
 
+/** The line the keys gain when the host lets the player quit (#126). */
+export const QUIT_BINDING: readonly [string, string] = ['Q', 'Quit to menu']
+
 /**
  * What the pause screen says: the same summary as the report at full time (the score, the
- * goals with their minute and scorer, shots, on target and possession), and the keys. Each
- * line fits a column of `PAUSE_COLUMN_CHARS`.
+ * goals with their minute and scorer, shots, on target and possession), and the keys, with
+ * Q to quit when `canQuit`. Each line fits a column of `PAUSE_COLUMN_CHARS`.
  *
  * @example pauseScreen(buildReport(state), sheet).summary[0] // 'Barcelona 1 - 0 Madrid'
  */
 export function pauseScreen(
   report: MatchReport,
   sheet: MatchSheet,
+  canQuit = false,
 ): { summary: string[]; keys: string[] } {
   const names = new Map(
     [...sheet.home.starters, ...sheet.home.bench, ...sheet.away.starters, ...sheet.away.bench].map(
@@ -53,7 +57,8 @@ export function pauseScreen(
     row('On target', (s) => s.shotsOnTarget),
     row('Possession', (s) => `${s.possession}%`),
   )
-  const keys = KEY_BINDINGS.map(([key, does]) => `${key.padEnd(9)}${does}`)
+  const bindings = canQuit ? [...KEY_BINDINGS, QUIT_BINDING] : KEY_BINDINGS
+  const keys = bindings.map(([key, does]) => `${key.padEnd(9)}${does}`)
   return { summary: summary.map(fit), keys: keys.map(fit) }
 }
 

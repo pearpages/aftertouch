@@ -349,6 +349,56 @@ describe('pausing', () => {
   })
 })
 
+describe('quitting from the pause screen (#126)', () => {
+  const withQuit = () => {
+    const clock = fakeClock()
+    const input = fakeInput()
+    const render = fakeRenderer()
+    let quits = 0
+    const loop = createMatchLoop(
+      aSheet(),
+      { clock: clock.clock, input: input.input, renderer: render.renderer },
+      { onQuit: () => (quits += 1) },
+    )
+    inPlay(loop.state)
+    return { clock, input, render, loop, quits: () => quits }
+  }
+
+  it('quits once on Q while paused, and says so on every frame', () => {
+    const { clock, input, render, loop, quits } = withQuit()
+    loop.start()
+    input.hold({ pause: true })
+    clock.frame(STEP_MS)
+    input.hold({ quit: true })
+    clock.frame(STEP_MS)
+    clock.frame(STEP_MS)
+    input.hold({})
+    clock.frame(STEP_MS)
+    input.hold({ quit: true })
+    clock.frame(STEP_MS)
+    expect(quits()).toBe(1)
+    expect(render.frames.every((f) => f.canQuit)).toBe(true)
+  })
+
+  it('ignores Q while the match plays', () => {
+    const { clock, input, loop, quits } = withQuit()
+    loop.start()
+    input.hold({ quit: true })
+    for (let i = 0; i < 5; i++) clock.frame(STEP_MS)
+    expect(quits()).toBe(0)
+  })
+
+  it('offers no quit to a host that passed no onQuit, as Futbol Manager', () => {
+    const { clock, input, render, loop } = setup()
+    loop.start()
+    input.hold({ pause: true })
+    clock.frame(STEP_MS)
+    input.hold({ quit: true })
+    clock.frame(STEP_MS)
+    expect(render.frames.some((f) => f.canQuit)).toBe(false)
+  })
+})
+
 describe('the tactic keys (ADR-0021)', () => {
   const withKeys = (tacticKeys: boolean) => {
     const clock = fakeClock()

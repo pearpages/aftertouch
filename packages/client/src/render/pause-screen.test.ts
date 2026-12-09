@@ -45,4 +45,11 @@ describe('the pause screen', () => {
     for (const line of [...summary, ...keys])
       expect(line.length).toBeLessThanOrEqual(PAUSE_COLUMN_CHARS)
   })
+
+  it('lists Q to quit only when the host lets the player quit (#126)', () => {
+    expect(pauseScreen(withGoals(), sheet).keys.some((k) => k.startsWith('Q '))).toBe(false)
+    const { keys } = pauseScreen(withGoals(), sheet, true)
+    expect(keys).toHaveLength(KEY_BINDINGS.length + 1)
+    expect(keys.at(-1)).toBe('Q        Quit to menu')
+  })
 })

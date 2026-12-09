@@ -106,6 +106,11 @@ export function createMatchLoop(
     toss?: boolean
     /** Called when a number key sends a tactic, with the side and the key's tactic. */
     onTactic?: (side: Side, key: TacticKey) => void
+    /**
+     * Q on the pause screen calls it once (#126), and the pause screen lists Q. The host
+     * decides what quitting means; the loop keeps running until it is stopped.
+     */
+    onQuit?: () => void
   } = {},
 ): MatchLoop {
   const state = options.from ?? createMatch(sheet)
@@ -119,6 +124,8 @@ export function createMatchLoop(
   let switchHeld = false
   let pauseHeld = false
   let paused = false
+  let quitHeld = false
+  let quit = false
   let digitHeld = -1
   /** When the coin toss began: −2 before its first frame, −1 with no toss or once it is over. */
   let tossFromMs = options.toss ? -2 : -1
@@ -237,6 +244,11 @@ export function createMatchLoop(
     const held = deps.input.read()
     if (held.pause && !pauseHeld) paused = !paused
     pauseHeld = held.pause
+    if (held.quit && !quitHeld && paused && !quit && options.onQuit) {
+      quit = true
+      options.onQuit()
+    }
+    quitHeld = held.quit
     if (held.digit !== -1 && held.digit !== digitHeld) pickTactic(held)
     digitHeld = held.digit
     // While paused the wall time is let go, so resuming does not catch it up.
@@ -260,6 +272,7 @@ export function createMatchLoop(
       controlled: state.control.player,
       sheet,
       paused,
+      canQuit: options.onQuit !== undefined,
       charge: chargeOf(shootTicks, passTicks, tackling, stealing),
       toss,
     })

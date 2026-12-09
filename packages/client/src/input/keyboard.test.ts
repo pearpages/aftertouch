@@ -25,6 +25,7 @@ describe('keyboardInput: an InputSource over keyboard events', () => {
     ['KeyS', 'switch'],
     ['KeyW', 'sprint'],
     ['Space', 'pause'],
+    ['KeyQ', 'quit'],
   ] as const)('reports %s as %s', (code, action) => {
     const target = new EventTarget()
     const input = keyboardInput(target)
@@ -79,7 +80,7 @@ describe('keyboardInput: an InputSource over keyboard events', () => {
     const target = new EventTarget()
     keyboardInput(target)
     const space = key('keydown', 'Space')
-    const letter = key('keydown', 'KeyQ')
+    const letter = key('keydown', 'KeyZ')
     target.dispatchEvent(space)
     target.dispatchEvent(letter)
     expect(space.defaultPrevented).toBe(true)

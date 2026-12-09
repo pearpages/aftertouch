@@ -5,34 +5,45 @@ import './training.css'
 const NAMES = DRILLS.map((s) => s.name)
 
 /**
- * Training mode (#84, #85, #124): `#/training` lists every drill by
- * group, `#/training/<name>` plays one under a band that says what it is and how the last run
- * ended. R plays it again, N and P go to the next and previous, Esc back to the list. A run
- * freezes when it ends, until R.
+ * Training mode (#84, #85, #124): `#/training` lists every drill by group, `#/training/<name>`
+ * plays one under a band that says what it is and how the last run ended. R plays it again,
+ * N and P go to the next and previous, Esc back to the list, and from the list to the menu
+ * (`onExit`, #126). A run freezes when it ends, until R. Returns what removes it.
  */
-export function mountTraining(host: HTMLElement): void {
+export function mountTraining(host: HTMLElement, onExit: () => void): () => void {
   let stopRun: (() => void) | null = null
   const show = () => {
     stopRun?.()
     stopRun = null
     host.replaceChildren()
     const route = routeOf(location.hash, NAMES)
-    if (route.page === 'list') host.append(listView())
+    if (route.page === 'list') host.append(listView(onExit))
     else if (route.page === 'unknown') host.append(unknownView(route.name))
     else if (route.page === 'drill') stopRun = play(host, route.index)
   }
-  window.addEventListener('hashchange', show)
-  window.addEventListener('keydown', (e) => {
+  const onKey = (e: KeyboardEvent) => {
     const route = routeOf(location.hash, NAMES)
-    if (e.code === 'Escape' && route.page !== 'list') location.hash = hashOf()
+    if (e.code === 'Escape') {
+      if (route.page === 'list') onExit()
+      else location.hash = hashOf()
+      return
+    }
     if (route.page !== 'drill') return
     const by = e.code === 'KeyN' ? 1 : e.code === 'KeyP' ? -1 : 0
     const next = by === 0 ? null : hashOf(NAMES[stepThrough(route.index, by, NAMES.length)])
     // Going to the drill already open (a list of one) plays it again, like R.
     if (next !== null && next !== location.hash) location.hash = next
     else if (next !== null || e.code === 'KeyR') show()
-  })
+  }
+  addEventListener('hashchange', show)
+  addEventListener('keydown', onKey)
   show()
+  return () => {
+    removeEventListener('hashchange', show)
+    removeEventListener('keydown', onKey)
+    stopRun?.()
+    host.replaceChildren()
+  }
 }
 
 /** Plays drill `index` in `host` under its band; returns what stops it. */
@@ -97,7 +108,7 @@ function band(
   return box
 }
 
-function listView(): HTMLElement {
+function listView(onExit: () => void): HTMLElement {
   const page = element('section', 'training__list')
   page.append(element('h1', 'training__heading', 'Training'))
   const groups = [...new Set(DRILLS.map((s) => s.group))]
@@ -113,8 +124,8 @@ function listView(): HTMLElement {
     }
     page.append(items)
   }
-  const back = element('a', 'training__link', 'Play a match instead')
-  back.setAttribute('href', '#/')
+  const back = element('button', 'training__link', 'Back to menu')
+  back.addEventListener('click', onExit)
   page.append(element('p', 'training__footer'))
   page.lastElementChild!.append(back)
   return page
