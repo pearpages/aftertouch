@@ -131,7 +131,9 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
 
 - **Screens** (`screens/`, #126): `flow.ts` says which screen follows which (intro → menu →
   match or Training, and back), `nav.ts` reads the keys and finds the row under a pointer,
-  `menu.ts` is the menu's state, `training-list.ts` the drill list's (rows by group,
+  `menu.ts` is the menu's state, `intro.ts` the intro's timeline (#128: what shows `ms` after
+  it began, over 5.6 s, ending on the menu's own layout), `logo.ts` the hand-drawn logo,
+  `training-list.ts` the drill list's (rows by group,
   scrolling, the drill under a pointer, descriptions wrapped to lines). They are pure and
   tested. The `*-view.ts` files draw them on a
   `pixelScreen` and listen to the keys and pointer; `main.ts` mounts one screen at a time and

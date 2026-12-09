@@ -1,5 +1,8 @@
 import { PALETTE, pixelScreen } from '@aftertouch/client'
 import { drawBackdrop } from './backdrop-view.ts'
+import { SUBTITLE } from './intro.ts'
+import { SUBTITLE_Y } from './intro-view.ts'
+import { drawLogo } from './logo-view.ts'
 import type { FlowEvent } from './flow.ts'
 import {
   MENU_ITEMS,
@@ -18,6 +21,7 @@ export function mountMenu(host: HTMLElement, onChoose: (event: FlowEvent) => voi
   const screen = pixelScreen(host)
   let menu: MenuState = MENU_START
   let frameId = 0
+  let startMs = -1
   const update = (next: MenuState) => {
     menu = next
     if (menu.chosen !== null) {
@@ -38,17 +42,14 @@ export function mountMenu(host: HTMLElement, onChoose: (event: FlowEvent) => voi
   }
   const onMove = onPointer(false)
   const onDown = onPointer(true)
-  const draw = (ms: number) => {
+  const draw = (now: number) => {
+    if (startMs < 0) startMs = now
+    const ms = now - startMs
     screen.draw((p) => {
-      drawBackdrop(p, ms / 40)
+      drawBackdrop(p, ms / 40, 2, ms)
       const mid = p.widthPx / 2
-      p.text('AFTERTOUCH', mid, 36, {
-        size: 4,
-        align: 'center',
-        colour: PALETTE.marker,
-        shadow: PALETTE.rival,
-      })
-      p.text('CLOSE CONTROL FOOTBALL', mid, 76, { align: 'center', colour: PALETTE.leaf })
+      drawLogo(p)
+      p.text(SUBTITLE, mid, SUBTITLE_Y, { align: 'center', colour: PALETTE.leaf })
       const blinkOn = Math.floor(ms / 400) % 2 === 0
       MENU_ITEMS.forEach((item, i) => {
         const y = MENU_ROWS.topPx + i * MENU_ROWS.rowPx + 2

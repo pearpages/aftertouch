@@ -31,8 +31,8 @@ pnpm test -- --run     # every test, once
 pnpm build             # the demo into packages/demo/dist
 ```
 
-The demo opens on a menu: PLAY MATCH or TRAINING, with the arrows (or W and S) and Enter, the
-mouse or a tap.
+The demo opens with a short, silent intro (any key, click or tap skips it), then a menu: PLAY
+MATCH or TRAINING, with the arrows (or W and S) and Enter, the mouse or a tap.
 
 Space pauses the match and shows the score, the goals, the stats so far and the keys; Q there
 quits to the menu. At full time the report has a button back to the menu.

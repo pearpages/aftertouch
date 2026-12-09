@@ -10,6 +10,7 @@ import {
   type FlowEvent,
   type Screen,
 } from './screens/flow.ts'
+import { mountIntro } from './screens/intro-view.ts'
 import { mountMenu } from './screens/menu-view.ts'
 
 const host = document.querySelector<HTMLElement>('.demo')
@@ -38,9 +39,7 @@ const on = (event: FlowEvent) => go(nextScreen(screen, event))
 function mount(s: Screen): () => void {
   switch (s) {
     case 'intro':
-      // The intro comes with #128; until then it hands straight over to the menu.
-      queueMicrotask(() => on('introDone'))
-      return () => {}
+      return mountIntro(host!, () => on('introDone'))
     case 'menu':
       return mountMenu(host!, on)
     case 'match':
