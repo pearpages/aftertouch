@@ -135,16 +135,17 @@ describe('placeDrill: a drill becomes a match state', () => {
 describe('drillEnd: how a run ended, from the state and the event log', () => {
   it('runs on while nothing has happened', () => {
     const { state } = placeDrill(pass)
-    expect(drillEnd(state, pass)).toBe(null)
+    expect(drillEnd(state)).toBe(null)
   })
 
-  it('ends at the time limit, 10 s unless the drill says otherwise', () => {
+  it('has no time limit: the clock is stopped, so no half ends however long it runs', () => {
     const { state } = placeDrill(pass)
-    state.tick = 599
-    expect(drillEnd(state, pass)).toBe(null)
-    state.tick = 600
-    expect(drillEnd(state, pass)).toEqual({ kind: 'time', seconds: 10 })
-    expect(drillEnd(state, { ...pass, limitSeconds: 20 })).toBe(null)
+    expect(state.clock.stopped).toBe(true)
+    for (let t = 0; t < 600; t++) step(state, [])
+    expect(state.clock).toMatchObject({ halfTick: 0, phase: 'play' })
+    const fresh = placeDrill(pass).state
+    fresh.tick = 60 * 60 * 60
+    expect(drillEnd(fresh)).toBe(null)
   })
 
   it('ends on a goal, a foul, or the ball going out, in that order', () => {
@@ -152,9 +153,9 @@ describe('drillEnd: how a run ended, from the state and the event log', () => {
     const when = { tick: 5, at: { minute: 0, stoppage: 0 } }
     state.restart.inTicks = 60
     state.restart.kind = 'corner'
-    expect(drillEnd(state, pass)).toEqual({ kind: 'out', restart: 'corner' })
+    expect(drillEnd(state)).toEqual({ kind: 'out', restart: 'corner' })
     state.events.push({ ...when, type: 'foul', side: 'away', by: 14, on: 6 })
-    expect(drillEnd(state, pass)).toMatchObject({ kind: 'foul', by: 14, on: 6 })
+    expect(drillEnd(state)).toMatchObject({ kind: 'foul', by: 14, on: 6 })
     state.events.push({
       ...when,
       type: 'goal',
@@ -163,7 +164,7 @@ describe('drillEnd: how a run ended, from the state and the event log', () => {
       ownGoal: false,
       penalty: false,
     })
-    expect(drillEnd(state, pass)).toEqual({ kind: 'goal', side: 'home', scorer: 6 })
+    expect(drillEnd(state)).toEqual({ kind: 'goal', side: 'home', scorer: 6 })
   })
 })
 
@@ -176,7 +177,7 @@ describe('the win-it-back drill', () => {
     let end = null
     while (end === null) {
       step(state, [])
-      end = drillEnd(state, winItBack)
+      end = drillEnd(state)
     }
     expect(end).toMatchObject({ kind: 'goal', side: 'away' })
   })
@@ -184,7 +185,7 @@ describe('the win-it-back drill', () => {
   it('can be won: chasing at a sprint and stealing up close wins the ball back', () => {
     const { state } = placeDrill(winItBack)
     let wonAtTick = -1
-    while (wonAtTick === -1 && drillEnd(state, winItBack) === null) {
+    while (wonAtTick === -1 && drillEnd(state) === null) {
       const me = state.control.player
       const dx = state.players[rival]!.x - state.players[me]!.x
       const dy = state.players[rival]!.y - state.players[me]!.y
@@ -292,7 +293,7 @@ describe('the second-yellow drill (a booked player fouls again)', () => {
     const { state } = placeDrill(drill)
     const me = slotOf(drill.human)
     const forward = slotOf({ side: 'away', n: 9 })
-    let end = drillEnd(state, drill)
+    let end = drillEnd(state)
     for (let t = 0; t < 20 * 60 && end === null; t++) {
       const p = state.players[me]!
       const f = state.players[forward]!
@@ -304,7 +305,7 @@ describe('the second-yellow drill (a booked player fouls again)', () => {
         { type: 'sprint', player: me, on: true },
         ...(near && p.tackleTicks === 0 ? [{ type: 'tackle' as const, player: me, power: 1 }] : []),
       ])
-      end = drillEnd(state, drill)
+      end = drillEnd(state)
     }
     expect(end).toMatchObject({ kind: 'foul', by: me, on: forward, card: 'secondYellow' })
     // The run went on after the foul: the card was shown, and the player walked off.

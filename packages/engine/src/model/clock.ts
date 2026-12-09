@@ -21,6 +21,8 @@ export interface Clock {
   longWaitTicks: number
   /** How many of the event log's events the clock has already counted. */
   eventsCounted: number
+  /** Stopped in a drill: no time passes, so no half ever ends; false in a match. */
+  stopped: boolean
 }
 
 /** Ticks per match minute: 160, 240 or 320 for halves of 2, 3 or 4 real minutes. */

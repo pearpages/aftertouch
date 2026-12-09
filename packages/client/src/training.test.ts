@@ -21,7 +21,9 @@ const fakeClock = () => {
   return { clock, frame }
 }
 
-const drill: Drill = { ...DRILLS[0]!, limitSeconds: 1 }
+// The ball lies over the touchline: the first step calls a throw-in, and the run ends.
+const { name, group, tryThis, players, human } = DRILLS[0]!
+const drill: Drill = { name, group, tryThis, players, human, ball: { x: 40, y: 0 } }
 
 const run = () => {
   const clock = fakeClock()
@@ -49,9 +51,9 @@ describe('createDrillLoop: a drill played in the match loop (#85)', () => {
     const { clock, frames, ends, loop } = run()
     loop.start()
     for (let i = 0; i < 90; i++) clock.frame(STEP_MS)
-    expect(ends).toEqual([{ kind: 'time', seconds: 1 }])
+    expect(ends).toEqual([{ kind: 'out', restart: 'throwIn' }])
     const frozenAt = loop.state.tick
-    expect(frozenAt).toBe(60)
+    expect(frozenAt).toBe(1)
     const drawn = frames.length
     for (let i = 0; i < 10; i++) clock.frame(STEP_MS)
     expect(loop.state.tick).toBe(frozenAt)

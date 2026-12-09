@@ -19,11 +19,12 @@ const SECONDS_PER_MINUTE = 60
  * extra wait. At the end of regular time it announces stoppage time from them, rounded up to
  * whole match minutes, +1 to +5 (ADR-0006), with a `stoppageTime` event; stoppages during it
  * add nothing more. At the end of a half it blows the whistle: `halfTime`, a 2 s break, ends
- * changed and away's kickoff; `fullTime`, and the ball can no longer be played.
+ * changed and away's kickoff; `fullTime`, and the ball can no longer be played. A stopped
+ * clock (a drill's) does nothing.
  */
 export function advanceClock(state: MatchState): void {
   const clock = state.clock
-  if (clock.phase === 'fullTime') return
+  if (clock.phase === 'fullTime' || clock.stopped) return
   if (clock.phase === 'halfTime') {
     clock.eventsCounted = state.events.length
     if (state.restart.inTicks === 0) clock.phase = 'play'

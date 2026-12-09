@@ -185,7 +185,8 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   `WallClock`, later `AudioOut`. Its logic is tested with fakes.
 - **Training mode: drills** (#84, #124), shipped in the demo
   ([ADR-0024](docs/adr/0024-demo-screens-on-canvas-and-public-training.md)): the engine's
-  `training/` holds them as data, places one (`placeDrill`: unlisted players out of play,
+  `training/` holds them as data, places one (`placeDrill`: the clock stopped, so there is
+  no time limit and the score bar shows no minute; unlisted players out of play,
   `still` ones without AI, `booked` ones on a yellow, and with `booking` the referee shows a
   yellow for every foul instead of rolling, the state's `drillBooking`, null in a match) and
   says how a run ended (`drillEnd`, a foul with its card, once the card has shown for 2 s and

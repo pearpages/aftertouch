@@ -58,8 +58,6 @@ export interface Drill {
   readonly ball?: { readonly x: number; readonly y: number }
   /** The PRNG seed; 1 by default. */
   readonly seed?: number
-  /** A run ends after this long; 10 s by default. */
-  readonly limitSeconds?: number
   /** Shift with a number key picks the rival's tactic, and both start on key 5 (ADR-0021); off by default. */
   readonly tacticKeys?: boolean
   /** The card the referee shows for every foul, instead of rolling one; rolled by default. */
@@ -74,7 +72,6 @@ export type DrillEnd =
   | { readonly kind: 'goal'; readonly side: Side; readonly scorer: number }
   | { readonly kind: 'foul'; readonly by: number; readonly on: number; readonly card: DrillCard }
   | { readonly kind: 'out'; readonly restart: RestartKind }
-  | { readonly kind: 'time'; readonly seconds: number }
 
 const STARTERS = 11
 /** After a foul with a card, a run plays on this long (2 s, the card's flash) before it ends. */
@@ -109,6 +106,7 @@ export function placeDrill(drill: Drill): { sheet: MatchSheet; state: MatchState
   const state = createMatch(sheet)
   // A drill is written with home attacking +y, whatever the toss said.
   state.homeEnd = -1
+  state.clock.stopped = true
   state.restart.waiting = false
   state.restart.taker = -1
   state.restart.inTicks = 0
@@ -182,14 +180,14 @@ function anchorToLayout(state: MatchState): void {
 const attacking = (side: Side): number => (side === 'home' ? 1 : -1)
 
 /**
- * How a run of `drill` ended, or null while it goes on: a goal, then a foul, then the ball
- * going out (a restart called), then the time limit. A foul with a card ends it only once the
+ * How a run of a drill ended, or null while it goes on: a goal, then a foul, then the ball
+ * going out (a restart called). There is no time limit: the clock is stopped. A foul with a card ends it only once the
  * card has been seen for `CARD_SHOWN_TICKS` and any sent-off player has walked off.
  *
  * @example
- * const end = drillEnd(state, drill) // { kind: 'out', restart: 'corner' }
+ * const end = drillEnd(state) // { kind: 'out', restart: 'corner' }
  */
-export function drillEnd(state: MatchState, drill: Drill): DrillEnd | null {
+export function drillEnd(state: MatchState): DrillEnd | null {
   const goal = state.events.find((e) => e.type === 'goal')
   if (goal?.type === 'goal') return { kind: 'goal', side: goal.side, scorer: goal.scorer }
   const foul = state.events.find((e) => e.type === 'foul')
@@ -201,8 +199,6 @@ export function drillEnd(state: MatchState, drill: Drill): DrillEnd | null {
     return { kind: 'foul', by: foul.by, on: foul.on, card }
   }
   if (state.restart.inTicks > 0) return { kind: 'out', restart: state.restart.kind }
-  const seconds = drill.limitSeconds ?? 10
-  if (state.tick >= seconds * TICKS_PER_SECOND) return { kind: 'time', seconds }
   return null
 }
 

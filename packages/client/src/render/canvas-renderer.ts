@@ -724,7 +724,8 @@ function drawScore(ctx: CanvasRenderingContext2D, frame: Frame): void {
     }
   }
   const score = `${sheet.home.name} ${home} - ${away} ${sheet.away.name}`
-  const clock = `  ${clockText(frame)}`
+  // A drill's clock is stopped (#84): no minute to show.
+  const clock = state.clock.stopped ? '' : `  ${clockText(frame)}`
   ctx.font = '8px monospace'
   ctx.textBaseline = 'top'
   const gap = 3

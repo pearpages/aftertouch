@@ -34,7 +34,7 @@ export function createDrillLoop(
     draw(frame) {
       if (ended) return
       deps.renderer.draw(frame)
-      const end = drillEnd(state, drill)
+      const end = drillEnd(state)
       if (end === null) return
       ended = true
       loop.stop()

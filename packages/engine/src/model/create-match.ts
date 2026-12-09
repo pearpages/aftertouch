@@ -61,6 +61,7 @@ export function createMatch(sheet: MatchSheet): MatchState {
       stoppageSeconds: 0,
       longWaitTicks: 0,
       eventsCounted: 0,
+      stopped: false,
     },
     possession: { home: 0, away: 0 },
     control: {

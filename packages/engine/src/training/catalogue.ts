@@ -36,7 +36,6 @@ export const DRILLS: readonly Drill[] = [
     ],
     human: { side: 'home', n: 6 },
     withBall: { side: 'away', n: 9 },
-    limitSeconds: 30,
   },
   {
     name: 'second-yellow',
@@ -56,7 +55,6 @@ export const DRILLS: readonly Drill[] = [
     human: { side: 'home', n: 6 },
     withBall: { side: 'away', n: 9 },
     booking: 'yellow',
-    limitSeconds: 20,
   },
   {
     name: 'team-layout',
@@ -80,7 +78,6 @@ export const DRILLS: readonly Drill[] = [
     ],
     human: { side: 'home', n: 6 },
     withBall: { side: 'home', n: 6 },
-    limitSeconds: 60,
     tacticKeys: true,
   },
   {
@@ -105,7 +102,6 @@ export const DRILLS: readonly Drill[] = [
     ],
     human: { side: 'home', n: 9 },
     withBall: { side: 'home', n: 9 },
-    limitSeconds: 300,
     tacticKeys: true,
   },
   {
@@ -131,6 +127,5 @@ export const DRILLS: readonly Drill[] = [
     ],
     human: { side: 'home', n: 1 },
     ball: { x: 0, y: -15 },
-    limitSeconds: 60,
   },
 ]
