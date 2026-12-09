@@ -62,8 +62,9 @@ export interface PixelScreen {
  * A pixel-art screen in `host` (#125): a `widthPx` × `heightPx` view (by default the match's
  * 384 × 216), copied onto a visible canvas at the largest whole-number scale that fits the
  * host, with smoothing off, so pixels stay square without CSS. It rescales with the window.
- * `fitTo` measures another element instead of `host`, so a strip can scale with the pitch
- * under it.
+ * `scaleWith` takes the scale of another screen showing the 384-pixel-wide match view instead,
+ * so a strip keeps the pitch's pixels (#127); it must be created after that screen, so it
+ * rescales after it.
  *
  * @example
  * const screen = pixelScreen(host)
@@ -74,7 +75,7 @@ export interface PixelScreen {
  */
 export function pixelScreen(
   host: HTMLElement,
-  options: { widthPx?: number; heightPx?: number; fitTo?: HTMLElement } = {},
+  options: { widthPx?: number; heightPx?: number; scaleWith?: HTMLCanvasElement } = {},
 ): PixelScreen {
   const widthPx = options.widthPx ?? VIEW_WIDTH_PX
   const heightPx = options.heightPx ?? VIEW_HEIGHT_PX
@@ -91,8 +92,11 @@ export function pixelScreen(
 
   let scale = 1
   const resize = () => {
-    const fit = options.fitTo ?? host
-    scale = integerScale(fit.clientWidth || innerWidth, fit.clientHeight || innerHeight)
+    const other = options.scaleWith
+    scale =
+      other !== undefined
+        ? Math.max(1, Math.round(other.width / VIEW_WIDTH_PX))
+        : integerScale(host.clientWidth || innerWidth, host.clientHeight || innerHeight)
     element.width = widthPx * scale
     element.height = heightPx * scale
     screenCtx.imageSmoothingEnabled = false

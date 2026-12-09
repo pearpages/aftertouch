@@ -52,18 +52,13 @@ body {
   color: #a5d6a7;
 }
 
-.demo__report-back,
-.training__link {
+.demo__report-back {
   font: inherit;
-  color: #e8f5e9;
   background: none;
   border: 0;
   padding: 0;
   text-decoration: underline;
   cursor: pointer;
-}
-
-.demo__report-back {
   margin-top: 1rem;
   color: #ffeb3b;
 }
