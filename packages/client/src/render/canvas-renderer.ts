@@ -13,7 +13,7 @@ import {
 } from '@aftertouch/engine'
 import { PIXELS_PER_METRE, VIEW_HEIGHT_PX, VIEW_WIDTH_PX } from '../camera/camera.ts'
 import type { Camera, Charge, Frame, Renderer } from '../ports.ts'
-import { integerScale } from './scale.ts'
+import { pixelScreen, type Paint } from './pixel-screen.ts'
 import { tossCoin, tossWinner } from './toss.ts'
 import { pauseScreen } from './pause-screen.ts'
 import { tacticBanner } from '../input/tactics.ts'
@@ -64,9 +64,8 @@ import {
 
 /*
  * The players, the ball, the goals and the corner flags are pixel art (#95, #97, #109); the pitch and HUD are
- * still placeholder shapes (#31). Everything is drawn on a 384 × 216 canvas, then
- * copied onto the visible one at a whole-number scale with smoothing off, so pixels stay
- * square without any CSS.
+ * still placeholder shapes (#31). Everything is drawn on the 384 × 216 view of a
+ * `pixelScreen` (#125), which scales it up in whole pixels.
  */
 
 const LINE = '#e8f5e9'
@@ -86,52 +85,36 @@ const MINIMAP_PX_PER_M = 0.5
  * Returns it with `dispose`, which removes the canvas and stops listening.
  */
 export function canvasRenderer(host: HTMLElement): Renderer & { dispose(): void } {
-  const screen = document.createElement('canvas')
-  screen.className = 'aftertouch-screen'
-  host.append(screen)
-  const screenCtx = context(screen)
-
-  const view = document.createElement('canvas')
-  view.width = VIEW_WIDTH_PX
-  view.height = VIEW_HEIGHT_PX
-  const ctx = context(view)
-
+  const screen = pixelScreen(host)
   const players = playerArt()
   const ballSprite = ballArt()
   const goals = goalArt()
   const flag = flagArt()
   const referee = refereeTracker()
+  let frame: Frame | null = null
 
-  const resize = () => {
-    const scale = integerScale(host.clientWidth || innerWidth, host.clientHeight || innerHeight)
-    screen.width = VIEW_WIDTH_PX * scale
-    screen.height = VIEW_HEIGHT_PX * scale
-    screenCtx.imageSmoothingEnabled = false
+  const paintFrame = ({ ctx }: Paint) => {
+    const f = frame!
+    drawPitch(ctx, f.camera)
+    // During the toss, only the empty pitch under the coin: the line-ups would give it away.
+    if (f.toss !== null) {
+      drawToss(ctx, f, f.toss)
+      return
+    }
+    const { ball, tick } = f.state
+    const ref = referee.update(ball.x, ball.y, tick + f.alpha)
+    drawBodies(ctx, f, players, ballSprite, goals, flag, ref)
+    drawMinimap(ctx, f)
+    drawScore(ctx, f)
+    if (f.paused) drawPauseScreen(ctx, f)
   }
-  resize()
-  addEventListener('resize', resize)
 
   return {
-    draw(frame) {
-      drawPitch(ctx, frame.camera)
-      // During the toss, only the empty pitch under the coin: the line-ups would give it away.
-      if (frame.toss !== null) {
-        drawToss(ctx, frame, frame.toss)
-        screenCtx.drawImage(view, 0, 0, screen.width, screen.height)
-        return
-      }
-      const { ball, tick } = frame.state
-      const ref = referee.update(ball.x, ball.y, tick + frame.alpha)
-      drawBodies(ctx, frame, players, ballSprite, goals, flag, ref)
-      drawMinimap(ctx, frame)
-      drawScore(ctx, frame)
-      if (frame.paused) drawPauseScreen(ctx, frame)
-      screenCtx.drawImage(view, 0, 0, screen.width, screen.height)
+    draw(next) {
+      frame = next
+      screen.draw(paintFrame)
     },
-    dispose() {
-      removeEventListener('resize', resize)
-      screen.remove()
-    },
+    dispose: screen.dispose,
   }
 }
 

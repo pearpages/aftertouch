@@ -132,9 +132,13 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
 - **A fixed-step loop with an accumulator** (`loop/`): the engine steps at 60 Hz and the
   renderer interpolates the last two states, ≤ 5 steps a frame.
 - **Folders:** `loop/` (fixed step, match), `input/` (keyboard, I J K L to binary
-  angles), `camera/` (view size, lagged follow, clamped), `render/` (integer
-  scale, sprites, ball, goal, flag, referee, lock ring, kits, markers, red cards, moments, depth, renderer), `ports.ts`, `index.ts` (`startMatch`).
+  angles), `camera/` (view size, lagged follow, clamped), `render/` (pixel screen,
+  bitmap font, integer scale, sprites, ball, goal, flag, referee, lock ring, kits, markers, red cards, moments, depth, renderer), `ports.ts`, `index.ts` (`startMatch`).
 - **Pixels:** a 384 × 216 canvas at 5 px per metre, integer-scaled, smoothing off.
+  `pixelScreen(host)` (#125) owns that canvas for the match and every demo screen: the view,
+  the whole-number upscale, resizing, and `toView` for pointers. It draws text in the game's
+  own 5 × 7 bitmap font (`pixel-font.ts`), each glyph cached per colour and size, and shares
+  `PALETTE` with the match; the match's own HUD text is still the browser's monospace (#31).
   Players: 13 × 22 px, outlined, cached per kit; plain or striped shirts (stripes 2 px, socks plain); eight directions,
   paced run, kicks, celebrations, throw-ins, back numbers; looks by id;
   keepers apart from both teams and the black referee.
