@@ -22,7 +22,8 @@ describe('the demo screen flow (#126)', () => {
     ['menu', 'playMatch', 'match'],
     ['menu', 'training', 'training'],
     ['match', 'quit', 'menu'],
-    ['match', 'backToMenu', 'menu'],
+    ['match', 'fullTime', 'report'],
+    ['report', 'backToMenu', 'menu'],
     ['training', 'backToMenu', 'menu'],
   ])('goes from %s on %s to %s', (from, event, to) => {
     expect(nextScreen(from, event)).toBe(to)
@@ -32,6 +33,8 @@ describe('the demo screen flow (#126)', () => {
     expect(nextScreen('intro', 'playMatch')).toBe('intro')
     expect(nextScreen('menu', 'quit')).toBe('menu')
     expect(nextScreen('match', 'training')).toBe('match')
+    expect(nextScreen('menu', 'fullTime')).toBe('menu')
+    expect(nextScreen('report', 'quit')).toBe('report')
     expect(nextScreen('training', 'quit')).toBe('training')
     expect(nextScreen('training', 'introDone')).toBe('training')
   })

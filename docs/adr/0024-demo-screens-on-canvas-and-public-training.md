@@ -28,8 +28,8 @@ alternatives were:
 ## Decision
 
 - Every screen of the demo is drawn on the canvas in pixel art: the intro, the menu, the
-  Training list and the drill strip above the pitch. ADR-0009 now covers them too. Until its
-  issue lands, the full-time report (#129) stays HTML; the dev-only sprite page stays HTML.
+  Training list, the drill strip above the pitch and the full-time report. ADR-0009 now
+  covers them too. Only the dev-only sprite page stays HTML.
 - The drills are `@aftertouch/engine/training` and `@aftertouch/client/training`. Only the
   client's `training.ts` may import the engine's; the demo imports the client's. Lint guards
   both (P7).

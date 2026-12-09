@@ -32,7 +32,7 @@ imports `client` and `contract`.
 | contract | The match sheet and match report types, their version, `validateSheet`, and builders for tests (`@aftertouch/contract/testing`) | No dependencies |
 | engine | Simulation, rules, AI, clock, the event log and the report | Its tsconfig has no DOM lib, so it cannot touch the browser |
 | client | Game loop, renderer, camera, input, menus, sound, i18n | Reads engine state; never writes it |
-| demo | The standalone friendlies site | A flow of screens (#126): menu, then a match with two sample sheets (Q on the pause screen quits; the report at full time leads back) or Training mode at `#/training` (#124). Dev only: `window.aftertouch` (the match), `#/sprites` |
+| demo | The standalone friendlies site | A flow of screens (#126): menu, then a match with two sample sheets (Q on the pause screen quits; the report follows full time and leads back, #129) or Training mode at `#/training` (#124). Dev only: `window.aftertouch` (the match), `#/sprites` |
 
 ### Inside the engine
 
@@ -130,15 +130,15 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
 ### Inside the demo
 
 - **Screens** (`screens/`, #126): `flow.ts` says which screen follows which (intro → menu →
-  match or Training, and back), `nav.ts` reads the keys and finds the row under a pointer,
-  `menu.ts` is the menu's state, `intro.ts` the intro's timeline (#128: what shows `ms` after
-  it began, over 5.6 s, ending on the menu's own layout), `logo.ts` the hand-drawn logo,
-  `training-list.ts` the drill list's (rows by group,
-  scrolling, the drill under a pointer, descriptions wrapped to lines). They are pure and
-  tested. The `*-view.ts` files draw them on a
-  `pixelScreen` and listen to the keys and pointer; `main.ts` mounts one screen at a time and
-  follows the hash, so only Training has a route. In a drill (#127) the strip above the pitch
-  is its own `pixelScreen` that takes the pitch canvas's scale (`scaleWith`).
+  match and its report, or Training, and back), `nav.ts` reads the keys and finds the row
+  under a pointer, `menu.ts` is the menu's state, `intro.ts` the intro's timeline (#128: what
+  shows `ms` after it began, over 5.6 s, ending on the menu's own layout), `logo.ts` the
+  hand-drawn logo, `report.ts` the full-time report's lines (#129), and `training-list.ts`
+  the drill list's (rows by group, scrolling, the drill under a pointer, descriptions wrapped
+  to lines). They are pure and tested. The `*-view.ts` files draw them on a `pixelScreen` and
+  listen to the keys and pointer; `main.ts` mounts one screen at a time and follows the hash,
+  so only Training has a route. In a drill (#127) the strip above the pitch is its own
+  `pixelScreen` that takes the pitch canvas's scale (`scaleWith`).
 
 ### Inside the client
 
