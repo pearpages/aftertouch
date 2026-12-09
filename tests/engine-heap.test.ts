@@ -10,8 +10,9 @@ import { NONE, record, replay, SHEET } from './support/recorded-match.ts'
  * change that makes it jump (an object, array or closure per tick) fails here.
  *
  * V8 allocates more while it is still optimising, so the engine is warmed up on two whole
- * matches first. Then a third is stepped in windows of 1,000 ticks with a full collection
- * before each: what the heap gains in a window is what those ticks allocated.
+ * matches first, and the measuring loop on a third. Then a fourth is stepped in windows of
+ * 1,000 ticks with a full collection before each: what the heap gains in a window is what
+ * those ticks allocated.
  */
 
 v8.setFlagsFromString('--expose_gc')
@@ -34,7 +35,8 @@ describe('the heap while a match is stepped (P11)', () => {
   const { recording } = record()
   for (let warm = 0; warm < 2; warm++) replay(recording)
 
-  it('leaves at most a little garbage per tick, in every part of the match', () => {
+  /** Steps a fresh match in windows of 1,000 ticks, with a full collection before each: what each window allocated, per tick. */
+  const measure = (): number[] => {
     const state = createMatch(SHEET)
     // A function, so TypeScript does not narrow the phase across `step`, which changes it.
     const playing = () => state.clock.phase !== 'fullTime'
@@ -48,6 +50,14 @@ describe('the heap while a match is stepped (P11)', () => {
       }
       perTick.push((heapUsed() - before) / ticks)
     }
+    return perTick
+  }
+
+  it('leaves at most a little garbage per tick, in every part of the match', () => {
+    // This loop is new code to V8 too: run it once on a throwaway match, so its first windows
+    // are not measured while V8 is still optimising it (a flaky 2–3 KB a tick at the start).
+    measure()
+    const perTick = measure()
     const windows = `windows: ${perTick.map((b) => b.toFixed(0)).join(', ')} B/tick`
     const sorted = [...perTick].sort((a, b) => a - b)
     expect(sorted[Math.floor(sorted.length / 2)], windows).toBeLessThan(TYPICAL_BYTES_PER_TICK)
