@@ -154,7 +154,7 @@ describe('drillEnd: how a run ended, from the state and the event log', () => {
     state.restart.kind = 'corner'
     expect(drillEnd(state, pass)).toEqual({ kind: 'out', restart: 'corner' })
     state.events.push({ ...when, type: 'foul', side: 'away', by: 14, on: 6 })
-    expect(drillEnd(state, pass)).toEqual({ kind: 'foul', by: 14, on: 6 })
+    expect(drillEnd(state, pass)).toMatchObject({ kind: 'foul', by: 14, on: 6 })
     state.events.push({
       ...when,
       type: 'goal',
@@ -274,5 +274,46 @@ describe('the drill catalogue', () => {
       expect(s.name).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/)
       expect(() => placeDrill(s)).not.toThrow()
     }
+  })
+})
+
+describe('the second-yellow drill (a booked player fouls again)', () => {
+  const drill = DRILLS.find((d) => d.name === 'second-yellow')!
+
+  it('starts the human on a yellow, with every foul booked', () => {
+    const { state } = placeDrill(drill)
+    expect(state.players[slotOf(drill.human)]!.yellowCards).toBe(1)
+    expect(state.drillBooking).toBe('yellow')
+    expect(placeDrill(pass).state.drillBooking).toBe(null)
+    expect(at(pass, 'home', 6).yellowCards).toBe(0)
+  })
+
+  it('ends on the foul with a second yellow: a red card, and the human sent off', () => {
+    const { state } = placeDrill(drill)
+    const me = slotOf(drill.human)
+    const forward = slotOf({ side: 'away', n: 9 })
+    let end = drillEnd(state, drill)
+    for (let t = 0; t < 20 * 60 && end === null; t++) {
+      const p = state.players[me]!
+      const f = state.players[forward]!
+      const towards =
+        Math.round((Math.atan2(f.y - p.y, f.x - p.x) / (2 * Math.PI)) * 1024 + 1024) % 1024
+      const near = Math.hypot(f.x - p.x, f.y - p.y) < 1.2
+      step(state, [
+        { type: 'move', player: me, direction: towards },
+        { type: 'sprint', player: me, on: true },
+        ...(near && p.tackleTicks === 0 ? [{ type: 'tackle' as const, player: me, power: 1 }] : []),
+      ])
+      end = drillEnd(state, drill)
+    }
+    expect(end).toMatchObject({ kind: 'foul', by: me, on: forward, card: 'secondYellow' })
+    // The run went on after the foul: the card was shown, and the player walked off.
+    const foul = state.events.find((e) => e.type === 'foul')!
+    expect(state.tick - foul.tick).toBeGreaterThanOrEqual(120)
+    expect(state.players[me]!.walkingOff).toBe(false)
+    expect(state.events.filter((e) => e.type === 'redCard')).toMatchObject([
+      { type: 'redCard', side: 'home', player: me, secondYellow: true },
+    ])
+    expect(state.players[me]!.outOfPlay).toBe(true)
   })
 })

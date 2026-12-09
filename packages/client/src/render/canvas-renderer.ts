@@ -44,7 +44,7 @@ import {
   cardRect,
   type Rect,
 } from './markers.ts'
-import { RED_CARD, RED_CARD_EDGE, redCardStack, stackWidth } from './red-cards.ts'
+import { RED_CARD, RED_CARD_EDGE, flashesWhite, redCardStack, stackWidth } from './red-cards.ts'
 import { refereeTracker, type RefereeBody } from './referee.ts'
 import { ringAt } from './lock-ring.ts'
 import { kickWatch, scoredAgoTicks } from './moments.ts'
@@ -442,8 +442,8 @@ function drawBodies(
       continue
     }
     const p = state.players[i]!
-    // Sent off: gone from the pitch. Set aside by a drill (#85): greyed beside it.
-    if (p.outOfPlay && !p.setAside) continue
+    // Sent off: walking off, then gone from the pitch. Set aside by a drill (#85): greyed beside it.
+    if (p.outOfPlay && !p.setAside && !p.walkingOff) continue
     const kit = p.setAside
       ? ASIDE_KIT
       : p.position === 'GK'
@@ -480,8 +480,10 @@ function drawBodies(
     )
     if (i === locked) drawLockRing(ctx, sx, sy, state.tick, true)
     const head = sy - SPRITE_HEIGHT_PX + 1
-    // Booked (#120): the card stays over the player to the final whistle.
-    if (p.yellowCards > 0 && !p.setAside) drawCard(ctx, sx, head)
+    // Booked (#120): the card stays over the player to the final whistle. Sent off: a red one
+    // over them while they walk off.
+    if (p.walkingOff) drawCard(ctx, sx, head, RED_CARD, RED_CARD_EDGE)
+    else if (p.yellowCards > 0 && !p.setAside) drawCard(ctx, sx, head, CARD_YELLOW, CARD_EDGE)
     if (i === rivalWithBall) drawArrow(ctx, sx, head, RIVAL_MARKER)
     if (i === frame.controlled) {
       drawArrow(ctx, sx, head, CONTROLLED_ARROW)
@@ -562,22 +564,28 @@ function drawArrow(ctx: CanvasRenderingContext2D, sx: number, head: number, colo
   for (const row of arrowRows(sx, head)) fill(ctx, row)
 }
 
-/** A team's red cards in the score bar, stacked, their left edge at `left`. */
-function drawRedCards(ctx: CanvasRenderingContext2D, count: number, left: number) {
-  for (const card of redCardStack(count, left, 6)) {
-    ctx.fillStyle = RED_CARD
+/** A team's red cards in the score bar, stacked, their left edge at `left`; white as they flash. */
+function drawRedCards(ctx: CanvasRenderingContext2D, count: number, left: number, white: boolean) {
+  for (const card of redCardStack(count, left, 5)) {
+    ctx.fillStyle = white ? LINE : RED_CARD
     fill(ctx, card.face)
     ctx.fillStyle = RED_CARD_EDGE
     fill(ctx, card.edge)
   }
 }
 
-/** The yellow card over a booked player's head, edged on its shaded side. */
-function drawCard(ctx: CanvasRenderingContext2D, sx: number, head: number) {
+/** A card over a player's head, yellow when booked, red when sent off, edged on its shaded side. */
+function drawCard(
+  ctx: CanvasRenderingContext2D,
+  sx: number,
+  head: number,
+  colour: string,
+  edgeColour: string,
+) {
   const { face, edge } = cardRect(sx, head)
-  ctx.fillStyle = CARD_EDGE
+  ctx.fillStyle = edgeColour
   for (const part of edge) fill(ctx, part)
-  ctx.fillStyle = CARD_YELLOW
+  ctx.fillStyle = colour
   fill(ctx, face)
 }
 
@@ -698,13 +706,21 @@ function drawScore(ctx: CanvasRenderingContext2D, frame: Frame): void {
   let away = 0
   let homeReds = 0
   let awayReds = 0
+  // The newest red card's tick per side, so a new one flashes.
+  let homeRedAt = -Infinity
+  let awayRedAt = -Infinity
   for (const event of state.events) {
     if (event.type === 'goal') {
       if (event.side === 'home') home += 1
       else away += 1
     } else if (event.type === 'redCard') {
-      if (event.side === 'home') homeReds += 1
-      else awayReds += 1
+      if (event.side === 'home') {
+        homeReds += 1
+        homeRedAt = event.tick
+      } else {
+        awayReds += 1
+        awayRedAt = event.tick
+      }
     }
   }
   const score = `${sheet.home.name} ${home} - ${away} ${sheet.away.name}`
@@ -719,12 +735,12 @@ function drawScore(ctx: CanvasRenderingContext2D, frame: Frame): void {
   ctx.fillStyle = 'rgba(0, 0, 0, 0.45)'
   ctx.fillRect(4, 4, width + 6, 11)
   let x = 7
-  drawRedCards(ctx, homeReds, x)
+  drawRedCards(ctx, homeReds, x, flashesWhite(state.tick - homeRedAt))
   x += homeCardsW
   ctx.fillStyle = LINE
   ctx.fillText(score, x, 6)
   x += scoreW
-  drawRedCards(ctx, awayReds, x + gap)
+  drawRedCards(ctx, awayReds, x + gap, flashesWhite(state.tick - awayRedAt))
   x += awayCardsW
   ctx.fillStyle = LINE
   ctx.fillText(clock, x, 6)

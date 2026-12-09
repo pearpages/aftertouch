@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { RED_CARD_H, RED_CARD_W, STACK_STEP, redCardStack, stackWidth } from './red-cards.ts'
+import {
+  FLASH_TICKS,
+  RED_CARD_H,
+  RED_CARD_W,
+  STACK_STEP,
+  flashesWhite,
+  redCardStack,
+  stackWidth,
+} from './red-cards.ts'
 
 describe('red cards in the score bar', () => {
   it('takes no room without a card', () => {
@@ -9,7 +17,10 @@ describe('red cards in the score bar', () => {
 
   it('draws one card, edge included, at the given corner', () => {
     expect(redCardStack(1, 10, 5)).toEqual([
-      { face: { x: 10, y: 5, w: RED_CARD_W, h: RED_CARD_H }, edge: { x: 14, y: 5, w: 1, h: 6 } },
+      {
+        face: { x: 10, y: 5, w: RED_CARD_W, h: RED_CARD_H },
+        edge: { x: 10 + RED_CARD_W, y: 5, w: 1, h: RED_CARD_H },
+      },
     ])
     expect(stackWidth(1)).toBe(RED_CARD_W + 1)
   })
@@ -17,7 +28,7 @@ describe('red cards in the score bar', () => {
   it('stacks more than one, each a step right of the one before, so the stack stays narrow', () => {
     const cards = redCardStack(3, 10, 5)
     // Back to front: the rightmost first, the front one leftmost and drawn last.
-    expect(cards.map((c) => c.face.x)).toEqual([14, 12, 10])
+    expect(cards.map((c) => c.face.x)).toEqual([10 + 2 * STACK_STEP, 10 + STACK_STEP, 10])
     expect(stackWidth(3)).toBe(stackWidth(1) + 2 * STACK_STEP)
     expect(stackWidth(3)).toBeLessThan(3 * stackWidth(1))
     const back = cards[0]!
@@ -39,7 +50,14 @@ describe('red cards in the score bar', () => {
     expect(STACK_STEP).toBeLessThan(RED_CARD_W)
   })
 
-  it('fits the 11-pixel score bar', () => {
-    expect(RED_CARD_H).toBeLessThanOrEqual(11 - 4)
+  it('fits the 11-pixel score bar, a pixel inside it top and bottom', () => {
+    expect(RED_CARD_H).toBeLessThanOrEqual(11 - 2)
+  })
+
+  it('flashes a new card white and red for two seconds, then leaves it red', () => {
+    expect([0, 7, 8, 15, 16].map(flashesWhite)).toEqual([true, true, false, false, true])
+    expect(FLASH_TICKS).toBe(120)
+    expect(flashesWhite(FLASH_TICKS)).toBe(false)
+    expect(flashesWhite(FLASH_TICKS + 16)).toBe(false)
   })
 })

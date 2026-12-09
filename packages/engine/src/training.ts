@@ -10,6 +10,7 @@ export {
   slotOf,
   type PlayerRef,
   type Drill,
+  type DrillCard,
   type DrillEnd,
   type DrillPlayer,
 } from './training/drill.ts'

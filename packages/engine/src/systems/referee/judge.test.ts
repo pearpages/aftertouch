@@ -279,7 +279,8 @@ describe('cards (#17)', () => {
     ])
     const p = state.players[3]!
     expect(p.outOfPlay).toBe(true)
-    expect(Math.abs(p.x)).toBeGreaterThan(PITCH_HALF_WIDTH_M)
+    // They walk off from where they were, towards the nearer touchline (the physics walks them).
+    expect([p.walkingOff, p.x, p.facing]).toEqual([true, -12, 512])
   })
 
   it('sends a player off with a straight red, and leaves an unbooked foul at a free kick', () => {

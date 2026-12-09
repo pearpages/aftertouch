@@ -9,11 +9,26 @@ export const RED_CARD = '#e53935'
 /** The edge on each card's right, so where one card overlaps another still shows. */
 export const RED_CARD_EDGE = '#5c0f0f'
 
-/** One card's face, in pixels: a portrait card that fits the 11-pixel score bar. */
-export const RED_CARD_W = 4
-export const RED_CARD_H = 6
+/** One card's face, in pixels: a portrait card nearly the 11-pixel score bar's height. */
+export const RED_CARD_W = 6
+export const RED_CARD_H = 9
 /** How far each card in a stack sits right of the one before. */
-export const STACK_STEP = 2
+export const STACK_STEP = 3
+
+/** A new red card flashes this long (2 s), so it is seen, then stays. */
+export const FLASH_TICKS = 120
+/** Ticks the card shows white, then red, as it flashes. */
+const FLASH_HALF_TICKS = 8
+
+/**
+ * Whether a side's cards show white this tick, `ageTicks` after its newest one: they flash
+ * white and red for `FLASH_TICKS`, starting white, then stay red.
+ *
+ * @example flashesWhite(0) // true
+ */
+export function flashesWhite(ageTicks: number): boolean {
+  return ageTicks < FLASH_TICKS && Math.floor(ageTicks / FLASH_HALF_TICKS) % 2 === 0
+}
 
 /** The width of `count` stacked cards, edges included: 0 for none. */
 export function stackWidth(count: number): number {

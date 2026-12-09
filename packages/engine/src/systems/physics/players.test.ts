@@ -3,6 +3,8 @@ import { aSheet } from '@aftertouch/contract/testing'
 import { matchInPlay } from '../../testing.ts'
 import type { MatchState } from '../../model/state.ts'
 import { SPRINT_BOOST, SPRINT_RESUME_ENERGY } from '../../model/tuning/physics.ts'
+import { PITCH_HALF_WIDTH_M } from '../../model/pitch.ts'
+import { SENT_OFF_BEYOND_M } from '../../model/tuning/referee.ts'
 import { advancePlayers } from './players.ts'
 
 /** Everyone standing far apart; home 5 and home 6 side by side on the halfway line. */
@@ -158,5 +160,20 @@ describe('the runner of a pass into space (#92)', () => {
     state.ball.passIntoSpace = false
     run(state, 120)
     expect(state.players[5]).toMatchObject({ x: -2, y: 0 })
+  })
+})
+
+describe('a sent-off player walks off (#17)', () => {
+  it('walks to the nearer touchline at walking pace, then is parked beyond it', () => {
+    const state = scene()
+    const p = state.players[6]!
+    Object.assign(p, { x: 20, outOfPlay: true, walkingOff: true, facing: 0 })
+    run(state, 60)
+    // 2.5 m in a second, straight towards +x, and nobody else's system moves them.
+    expect(p.x).toBeCloseTo(22.5, 6)
+    expect([p.y, p.walkingOff]).toEqual([0, true])
+    run(state, 60 * 10)
+    expect(p.walkingOff).toBe(false)
+    expect([p.x, p.vx, p.vy]).toEqual([-(PITCH_HALF_WIDTH_M + SENT_OFF_BEYOND_M), 0, 0])
   })
 })
