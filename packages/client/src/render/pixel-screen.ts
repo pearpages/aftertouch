@@ -63,8 +63,9 @@ export interface PixelScreen {
  * 384 × 216), copied onto a visible canvas at the largest whole-number scale that fits the
  * host, with smoothing off, so pixels stay square without CSS. It rescales with the window.
  * `scaleWith` takes the scale of another screen showing the 384-pixel-wide match view instead,
- * so a strip keeps the pitch's pixels (#127); it must be created after that screen, so it
- * rescales after it.
+ * so a strip keeps the pitch's width (#127); it must be created after that screen, so it
+ * rescales after it. `fine` draws on a grid twice as fine, 768 × 432 by default, shown at the
+ * size the 384 grid would have (ADR-0025): sizes are then given in fine pixels.
  *
  * @example
  * const screen = pixelScreen(host)
@@ -75,10 +76,16 @@ export interface PixelScreen {
  */
 export function pixelScreen(
   host: HTMLElement,
-  options: { widthPx?: number; heightPx?: number; scaleWith?: HTMLCanvasElement } = {},
+  options: {
+    widthPx?: number
+    heightPx?: number
+    scaleWith?: HTMLCanvasElement
+    fine?: boolean
+  } = {},
 ): PixelScreen {
-  const widthPx = options.widthPx ?? VIEW_WIDTH_PX
-  const heightPx = options.heightPx ?? VIEW_HEIGHT_PX
+  const density = options.fine === true ? 2 : 1
+  const widthPx = options.widthPx ?? VIEW_WIDTH_PX * density
+  const heightPx = options.heightPx ?? VIEW_HEIGHT_PX * density
   const element = document.createElement('canvas')
   element.className = 'aftertouch-screen'
   host.append(element)
@@ -97,8 +104,9 @@ export function pixelScreen(
       other !== undefined
         ? Math.max(1, Math.round(other.width / VIEW_WIDTH_PX))
         : integerScale(host.clientWidth || innerWidth, host.clientHeight || innerHeight)
-    element.width = widthPx * scale
-    element.height = heightPx * scale
+    const size = canvasSize(widthPx, heightPx, scale, density)
+    element.width = size.width
+    element.height = size.height
     screenCtx.imageSmoothingEnabled = false
   }
   resize()
@@ -157,6 +165,24 @@ export function pixelScreen(
       removeEventListener('resize', resize)
       element.remove()
     },
+  }
+}
+
+/**
+ * The visible canvas's size for a `widthPx` × `heightPx` view, at `scale` screen pixels per
+ * pixel of the match's grid, with `density` view pixels to each of those (1, or 2 when fine).
+ *
+ * @example canvasSize(768, 432, 2, 2) // { width: 768, height: 432 }
+ */
+export function canvasSize(
+  widthPx: number,
+  heightPx: number,
+  scale: number,
+  density: number,
+): { readonly width: number; readonly height: number } {
+  return {
+    width: Math.round((widthPx * scale) / density),
+    height: Math.round((heightPx * scale) / density),
   }
 }
 

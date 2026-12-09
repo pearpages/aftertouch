@@ -139,6 +139,14 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   listen to the keys and pointer; `main.ts` mounts one screen at a time and follows the hash,
   so only Training has a route. In a drill (#127) the strip above the pitch is its own
   `pixelScreen` that takes the pitch canvas's scale (`scaleWith`).
+- **The fine grid** (ADR-0025): every demo screen draws on a 768 × 432 view, twice as fine as
+  the match's, shown at the size the match would have. `backdrop-view.ts` draws the night
+  stadium (sky, two floodlight pylons, the stand's roof and crowd, the boards, the pitch in
+  perspective); its still parts are drawn once into an image, and each frame adds the
+  lights, stars and camera flashes. `logo-view.ts` draws each letter of the logo once
+  (`letterMask`: the 8 × 10 design at 6 ×, outer corners cut) with its face, outline, bevel
+  and block, and copies it after that. `ball-view.ts` shades a panelled ball that turns as it
+  rolls. The intro's ball comes to rest where the menu keeps it.
 
 ### Inside the client
 
@@ -149,7 +157,8 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   bitmap font, integer scale, sprites, ball, goal, flag, referee, lock ring, kits, markers, red cards, moments, depth, renderer), `ports.ts`, `index.ts` (`startMatch`).
 - **Pixels:** a 384 × 216 canvas at 5 px per metre, integer-scaled, smoothing off.
   `pixelScreen(host)` (#125) owns that canvas for the match and every demo screen: the view,
-  the whole-number upscale, resizing, and `toView` for pointers. It draws text in the game's
+  the whole-number upscale, resizing, and `toView` for pointers. With `fine: true` its view
+  is twice as fine and still shown at the match's size (ADR-0025; `canvasSize`). It draws text in the game's
   own 5 × 7 bitmap font (`pixel-font.ts`), each glyph cached per colour and size, and shares
   `PALETTE` with the match; the match's own HUD text is still the browser's monospace (#31).
   Players: 13 × 22 px, outlined, cached per kit; plain or striped shirts (stripes 2 px, socks plain); eight directions,

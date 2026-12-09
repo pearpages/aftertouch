@@ -42,7 +42,7 @@ export function mountTrainingList(
     onBack: () => void
   },
 ): () => void {
-  const screen = pixelScreen(host)
+  const screen = pixelScreen(host, { fine: true })
   let list: ListState = listStart(rows, options.selected)
   let frameId = 0
   let done = false
@@ -70,38 +70,39 @@ export function mountTrainingList(
     screen.draw((p) => {
       const mid = p.widthPx / 2
       p.fill(PALETTE.night)
-      p.text('TRAINING', mid, 8, {
-        size: 2,
+      p.text('TRAINING', mid, 18, {
+        size: 3,
         align: 'center',
         colour: PALETTE.marker,
         shadow: PALETTE.rival,
       })
       const blinkOn = Math.floor(ms / 400) % 2 === 0
       shownRows(list, rows).forEach((row, i) => {
-        const y = LIST.topPx + i * LIST.rowPx + 1
+        const y = LIST.topPx + i * LIST.rowPx + 3
         if (row.kind === 'group') {
-          p.text(row.label, 16, y, { colour: PALETTE.leaf })
+          p.text(row.label, 32, y, { size: 2, colour: PALETTE.leaf })
           return
         }
         const selected = row.drill === list.selected
         if (selected) {
-          p.rect(22, y - 2, 300, LIST.rowPx - 1, PALETTE.grass)
-          if (blinkOn) p.text('>', 24, y, { colour: PALETTE.marker })
+          p.rect(44, y - 4, 600, LIST.rowPx - 2, PALETTE.grass)
+          if (blinkOn) p.text('>', 48, y, { size: 2, colour: PALETTE.marker })
         }
-        p.text(row.label, 34, y, { colour: selected ? PALETTE.marker : PALETTE.ink })
+        p.text(row.label, 68, y, { size: 2, colour: selected ? PALETTE.marker : PALETTE.ink })
       })
-      if (list.firstRow > 0) p.bitmap(MORE_ABOVE, 362, LIST.topPx, PALETTE.dim, 2)
+      if (list.firstRow > 0) p.bitmap(MORE_ABOVE, 724, LIST.topPx, PALETTE.dim, 4)
       if (list.firstRow + LIST.visibleRows < rows.length)
-        p.bitmap(MORE_BELOW, 362, LIST.topPx + LIST.visibleRows * LIST.rowPx - 8, PALETTE.dim, 2)
-      const bottom = LIST.topPx + LIST.visibleRows * LIST.rowPx + 4
-      p.rect(16, bottom, p.widthPx - 32, 1, PALETTE.dim)
+        p.bitmap(MORE_BELOW, 724, LIST.topPx + LIST.visibleRows * LIST.rowPx - 16, PALETTE.dim, 4)
+      const bottom = LIST.topPx + LIST.visibleRows * LIST.rowPx + 8
+      p.rect(32, bottom, p.widthPx - 64, 2, PALETTE.dim)
       const lines =
         options.notice !== null
           ? [options.notice]
           : wrapWords(drills[list.selected]?.tryThis ?? '', TRY_CHARS, TRY_LINES)
       const colour = options.notice !== null ? PALETTE.rival : PALETTE.ink
-      lines.forEach((line, i) => p.text(line, 16, bottom + 6 + i * 9, { colour }))
-      p.text('ENTER PLAY · ESC MENU', mid, p.heightPx - 10, {
+      lines.forEach((line, i) => p.text(line, 32, bottom + 12 + i * 18, { size: 2, colour }))
+      p.text('ENTER PLAY · ESC MENU', mid, p.heightPx - 20, {
+        size: 2,
         align: 'center',
         colour: PALETTE.dim,
       })

@@ -7,8 +7,8 @@ export const MENU_ITEMS: readonly { readonly label: string; readonly event: Flow
   { label: 'TRAINING', event: 'training' },
 ]
 
-/** Where the items sit on the 384 × 216 view: their top, the step between them and their height, in pixels. */
-export const MENU_ROWS = { topPx: 104, rowPx: 26, heightPx: 18, count: MENU_ITEMS.length } as const
+/** Where the items sit on the 768 × 432 fine view (ADR-0025): their top, the step between them and their height, in pixels. */
+export const MENU_ROWS = { topPx: 292, rowPx: 48, heightPx: 36, count: MENU_ITEMS.length } as const
 
 /** The highlighted item, and the item chosen, if one was. */
 export interface MenuState {
@@ -36,7 +36,7 @@ export function menuAfterKey(menu: MenuState, code: string): MenuState {
  * The menu after the pointer moved to, or pressed at, `y` view pixels down: over an item it
  * highlights it, and a press chooses it.
  *
- * @example menuAfterPointer(MENU_START, 130, true) // { selected: 1, chosen: 'training' }
+ * @example menuAfterPointer(MENU_START, 342, true) // { selected: 1, chosen: 'training' }
  */
 export function menuAfterPointer(menu: MenuState, y: number, pressed: boolean): MenuState {
   const row = rowAt(y, MENU_ROWS)
