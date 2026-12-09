@@ -162,8 +162,13 @@ export const HANDS_RELEASE_POWER = 1
  * team-mate on the diagonal (#105)...
  */
 export const PASS_AIM_ANGLE = 64
-/** ...then within this angle (45°), then anywhere. */
+/** ...then within this angle (45°)... */
 export const PASS_CONE_ANGLE = 128
+/**
+ * ...then within this one (90°): in front or level beside, never behind. With nobody there,
+ * the pass goes into space the way the passer faces.
+ */
+export const PASS_SIDE_ANGLE = 256
 /**
  * From this power up, half the pass bar (D held about 0.4 s, #100), a pass goes into space, not
  * to a team-mate (#70).

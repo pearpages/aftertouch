@@ -36,6 +36,7 @@ import {
   NET_KEEP,
   PASS_AIM_ANGLE,
   PASS_CONE_ANGLE,
+  PASS_SIDE_ANGLE,
   PASS_LOFT_FROM_M,
   PASS_LOFT_LIFT_M_PER_TICK,
   PASS_INTO_SPACE_FROM,
@@ -136,7 +137,8 @@ function kick(state: MatchState): void {
     let angle = p.facing
     let passM = 0
     if (p.kickIsPass) {
-      // A pass to the nearest team-mate (#69), or held past PASS_INTO_SPACE_FROM into space (#70).
+      // A pass to the nearest team-mate in front or level (#69), or held past
+      // PASS_INTO_SPACE_FROM into space (#70); with nobody in front or level, into space too.
       const mate = power < PASS_INTO_SPACE_FROM ? passTarget(state, i) : -1
       let aimX: number
       let aimY: number
@@ -226,8 +228,8 @@ function runnerFor(state: MatchState, passer: number, x: number, y: number): num
 
 /**
  * Who a pass goes to (#69): the nearest team-mate within 22.5° of the passer's facing, its own
- * eighth of the turn (#105); else the nearest within 45°; else the nearest of all; −1 with no
- * team-mate on the pitch.
+ * eighth of the turn (#105); else the nearest within 45°; else the nearest within 90°, level
+ * beside them; never one behind: −1 with nobody in front or level, and the pass goes into space.
  */
 function passTarget(state: MatchState, passer: number): number {
   const p = state.players[passer]!
@@ -235,18 +237,14 @@ function passTarget(state: MatchState, passer: number): number {
   let aimedD2 = Infinity
   let inFront = -1
   let inFrontD2 = Infinity
-  let any = -1
-  let anyD2 = Infinity
+  let level = -1
+  let levelD2 = Infinity
   for (let i = 0; i < state.players.length; i++) {
     const mate = state.players[i]!
     if (i === passer || mate.side !== p.side || mate.outOfPlay) continue
     const dx = mate.x - p.x
     const dy = mate.y - p.y
     const d2 = dx * dx + dy * dy
-    if (d2 < anyD2) {
-      any = i
-      anyD2 = d2
-    }
     let off = toAngle(angleOf(dx, dy) - p.facing)
     if (off > 512) off = 1024 - off
     if (off <= PASS_AIM_ANGLE && d2 < aimedD2) {
@@ -257,8 +255,12 @@ function passTarget(state: MatchState, passer: number): number {
       inFront = i
       inFrontD2 = d2
     }
+    if (off <= PASS_SIDE_ANGLE && d2 < levelD2) {
+      level = i
+      levelD2 = d2
+    }
   }
-  return aimed !== -1 ? aimed : inFront !== -1 ? inFront : any
+  return aimed !== -1 ? aimed : inFront !== -1 ? inFront : level
 }
 
 /**
