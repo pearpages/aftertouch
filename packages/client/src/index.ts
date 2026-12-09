@@ -19,7 +19,11 @@ import { canvasRenderer } from './render/canvas-renderer.ts'
 export function startMatch(
   host: HTMLElement,
   sheet: MatchSheet,
-  options: { onFullTime?: (report: MatchReport) => void } = {},
+  options: {
+    onFullTime?: (report: MatchReport) => void
+    /** Lets Q on the pause screen quit (#126): called once, then the host stops the match. */
+    onQuit?: () => void
+  } = {},
 ): { stop(): void; loop: MatchLoop } {
   const renderer = canvasRenderer(host)
   const input = keyboardInput(window)

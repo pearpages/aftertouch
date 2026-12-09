@@ -2,9 +2,14 @@ import type { MatchEvent, MatchReport, MatchSheet, SideStats } from '@aftertouch
 
 /**
  * The match report as a small HTML card for the demo page: the score, the goals with their
- * minute and scorer, and each side's stats. Player names come from the sheet.
+ * minute and scorer, and each side's stats, then a button back to the menu (#126). Player
+ * names come from the sheet.
  */
-export function reportView(report: MatchReport, sheet: MatchSheet): HTMLElement {
+export function reportView(
+  report: MatchReport,
+  sheet: MatchSheet,
+  onBack: () => void,
+): HTMLElement {
   const names = new Map(
     [...sheet.home.starters, ...sheet.home.bench, ...sheet.away.starters, ...sheet.away.bench].map(
       (p) => [p.id, p.name],
@@ -47,6 +52,9 @@ export function reportView(report: MatchReport, sheet: MatchSheet): HTMLElement 
   row('On target', (s) => s.shotsOnTarget)
   row('Possession', (s) => `${s.possession}%`)
   card.append(table)
+  const back = element('button', 'demo__report-back', 'Back to menu')
+  back.addEventListener('click', onBack)
+  card.append(back)
   return card
 }
 

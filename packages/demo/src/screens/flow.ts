@@ -1,0 +1,49 @@
+/**
+ * The demo's screens (#126) and how the player moves between them: the intro, then the menu,
+ * from which a match or Training mode. Training is the only one with a route, `#/training`, so
+ * a link to it skips the intro and the menu.
+ */
+export type Screen = 'intro' | 'menu' | 'match' | 'training'
+
+/** What moves the player on: the intro ending, a menu choice, quitting, or going back. */
+export type FlowEvent = 'introDone' | 'playMatch' | 'training' | 'quit' | 'backToMenu'
+
+/** Training's route: `#/training`, and `#/training/<drill>` for one drill. */
+export const isTrainingHash = (hash: string): boolean =>
+  hash === '#/training' || hash.startsWith('#/training/')
+
+/**
+ * The screen a page load opens on: Training for its route, else the intro.
+ *
+ * @example firstScreen('#/training/short-pass') // 'training'
+ */
+export const firstScreen = (hash: string): Screen => (isTrainingHash(hash) ? 'training' : 'intro')
+
+/**
+ * The screen after `event` on `screen`; an event that means nothing there leaves it.
+ *
+ * @example nextScreen('menu', 'training') // 'training'
+ */
+export function nextScreen(screen: Screen, event: FlowEvent): Screen {
+  switch (screen) {
+    case 'intro':
+      return event === 'introDone' ? 'menu' : screen
+    case 'menu':
+      return event === 'playMatch' ? 'match' : event === 'training' ? 'training' : screen
+    case 'match':
+      return event === 'quit' || event === 'backToMenu' ? 'menu' : screen
+    case 'training':
+      return event === 'backToMenu' ? 'menu' : screen
+  }
+}
+
+/**
+ * The screen once the hash changed under `screen` (the browser's back and forward, or a link):
+ * into Training on its route, out of it to the menu when the route is gone.
+ *
+ * @example screenForHash('training', '') // 'menu'
+ */
+export function screenForHash(screen: Screen, hash: string): Screen {
+  if (isTrainingHash(hash)) return 'training'
+  return screen === 'training' ? 'menu' : screen
+}

@@ -791,7 +791,11 @@ let paused: { state: Frame['state']; tick: number; text: ReturnType<typeof pause
 function drawPauseScreen(ctx: CanvasRenderingContext2D, frame: Frame): void {
   const { tick } = frame.state
   if (paused === null || paused.state !== frame.state || paused.tick !== tick) {
-    paused = { state: frame.state, tick, text: pauseScreen(buildReport(frame.state), frame.sheet) }
+    paused = {
+      state: frame.state,
+      tick,
+      text: pauseScreen(buildReport(frame.state), frame.sheet, frame.canQuit),
+    }
   }
   const { summary, keys } = paused.text
   ctx.fillStyle = 'rgba(0, 0, 0, 0.8)'
