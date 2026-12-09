@@ -71,17 +71,20 @@ export const SHOT_WIDE_M = 6
 export const THROW_SPEED_M_PER_TICK = { min: perTick(6), max: perTick(15) }
 export const THROW_LIFT_M_PER_TICK = perTick(3)
 
-/** A slide tackle: the player shoots forward at 7 m/s, slowing over 0.4 s, then is down 0.6 s. */
-export const SLIDE_SPEED_M_PER_TICK = perTick(7)
+/** A slide tackle: the player shoots forward at 11 m/s (#132), slowing over 0.4 s, then is down 0.6 s. */
+export const SLIDE_SPEED_M_PER_TICK = perTick(11)
 export const SLIDE_TICKS = 24
 export const SLIDE_DOWN_TICKS = 36
 /** A player slower than this tackles standing: a short poke, for 0.15 s. */
 export const STAND_TACKLE_BELOW_M_PER_TICK = perTick(2)
 export const STAND_TACKLE_TICKS = 9
-/** A sprint runs this much over top speed (#56). */
-export const SPRINT_BOOST = 1.25
-/** Energy back per tick when not sprinting: a full bar in 10 s on the move, 5 s standing. */
-export const ENERGY_REFILL_PER_TICK = { moving: 1 / 600, standing: 1 / 300 }
+/**
+ * A sprint runs this much over top speed (#56, #132): up to about 16.9 m/s, under the softest
+ * pass's 18 m/s, so nobody outruns a pass.
+ */
+export const SPRINT_BOOST = 1.5
+/** Energy back per tick when not sprinting: a full bar in 4 s on the move, 2 s standing (#132). */
+export const ENERGY_REFILL_PER_TICK = { moving: 1 / 240, standing: 1 / 120 }
 /** Once empty, a sprint starts again only from this much energy, so it does not flicker. */
 export const SPRINT_RESUME_ENERGY = 0.2
 /**

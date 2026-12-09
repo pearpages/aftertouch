@@ -94,7 +94,7 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   10–55 m (#70), run onto by the team-mate there first, controlled (#92); it leaves at 33+ m/s,
   arrives at 27, or flies 1 s lofted past 25 m (#101).
   Players stop, turn at once (#67).
-  Sprinting is 25% faster while energy lasts. The carrier keeps it at their feet ([ADR-0016](docs/adr/0016-close-control.md)); a kick frees it, a nearer rival takes it. Posts and bar bounce it; nets stop it.
+  Sprinting is 50% faster while energy lasts (#132). The carrier keeps it at their feet ([ADR-0016](docs/adr/0016-close-control.md)); a kick frees it, a nearer rival takes it. Posts and bar bounce it; nets stop it.
 - **Restarts.** The referee sets the ball down and teleports the taker beside it, opponents
   9.15 m away (2 m at a throw-in). At the kickoff the taker faces a partner, so an unaimed
   kick is a pass. Until the kick only the taker plays the ball, turning on the spot: the human
@@ -119,7 +119,7 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   posts; on target between them. Possession: live ticks by last touch. Corners, fouls, cards and penalty goals counted; assists, subs later.
 - **The event log is the source of truth**: report, sound, on-screen score.
 - **The state is mutated inside `step`, but stays plain data**, so it can be cloned and hashed.
-- **AI v0**: the player nearest the ball (the human, on their side) chases, sprinting from 5 m, steals
+- **AI v0**: the player nearest the ball (the human, on their side) chases, sprinting from 8 m, steals
   when locked, else tackles a carrier in 2 m (booked, or in their box: standing), dribbles, shoots from 25 m; the others hold their place (kickoff or drill spot) carried with the ball, 8 m beyond it in attack (defenders stop at halfway), 30% toward its side, never deeper than the goal area; pressed, the two nearest support it 8–14 m off, others step 4 m to clear lanes; receivers wait (#104, #106, #107). The
   keeper keeps the line, holds a catch 1 s; with the ball, passes to the nearest free team-mate 8–45 m
   off, else clears long. The tactic sets line, push, width and pressers ([ADR-0021](docs/adr/0021-tactics-change-in-play.md)).

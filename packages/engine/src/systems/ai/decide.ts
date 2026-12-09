@@ -59,7 +59,7 @@ import { PASS_CONE_ANGLE, STAND_TACKLE_BELOW_M_PER_TICK } from '../../model/tuni
  *   it (#57), and otherwise tackle an opponent who has it within 2 m (once booked, only
  *   standing); with the ball at their feet they dribble at goal and shoot from 25 m. On
  *   the human's side the human is that player.
- * - The chaser sprints to a ball more than 5 m away, while their energy lasts (#56).
+ * - The chaser sprints to a ball more than 8 m away, while their energy lasts (#56).
  * - The others hold their place in the formation (their kickoff spot, or a drill's starting
  *   spot), with the block shifted up and down with the ball, but never deeper than the
  *   goal-area line: the keeper is always the last man. When their side has the ball they
@@ -175,7 +175,7 @@ function decideSide(state: MatchState, side: Side, deadBall: boolean, out: Comma
     // hands): judged by distance, a player just out of touching reach thought they had it,
     // turned for goal, left it, and turned back, running on the spot in front of it.
     const atFeet = ball.carrier === i
-    // The chaser sprints to a ball more than 5 m away (#56); nobody else does.
+    // The chaser sprints to a ball more than 8 m away (#56); nobody else does.
     const sprint = i === chaser && !atFeet && distanceTo(state, i, ball.x, ball.y) > SPRINT_FROM_M
     if (p.sprinting !== sprint) pushCommand(out, sprintCommand(i, sprint))
     if (p.position === 'GK') {

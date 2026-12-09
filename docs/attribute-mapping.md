@@ -25,8 +25,8 @@ Provisional and linear until #5 tunes them. `a` is the attribute, 1–99.
 
 | Parameter | Curve | At 1 | At 62 | At 99 |
 |---|---|---|---|---|
-| Top speed (pace) | 6 + 3 × (a − 1) / 98 m/s | 6.0 | 7.9 | 9.0 |
-| Time to top speed from standing (pace) | 2.0 − 0.8 × (a − 1) / 98 s | 2.0 | 1.5 | 1.2 |
+| Top speed (pace; 25% faster, #132) | 7.5 + 3.75 × (a − 1) / 98 m/s | 7.5 | 9.8 | 11.25 |
+| Time to top speed from standing (pace; #132) | 1.6 − 0.64 × (a − 1) / 98 s | 1.6 | 1.2 | 0.96 |
 | Dribble lead: how far ahead of a running carrier the ball stays (dribbling; 0.3 m standing) | 0.7 − 0.4 × (a − 1) / 98 m | 0.7 | 0.45 | 0.3 |
 | Tackle reach: how far ahead a tackle gets the ball or the player (tackling) | 0.8 + 0.6 × (a − 1) / 98 m | 0.8 | 1.17 | 1.4 |
 | Clean chance: when a tackle reaches both, the chance it takes the ball, not the player (tackling) | 0.5 + 0.4 × (a − 1) / 98 | 0.50 | 0.75 | 0.90 |
@@ -36,9 +36,9 @@ Provisional and linear until #5 tunes them. `a` is the attribute, 1–99.
 | Pass error: half the most a 55 m pass into space misses by (passing; a pass to a team-mate, or into space up to 32.5 m, is exact) | 4 − 3.5 × (a − 1) / 98 m | 4.0 | 1.82 | 0.5 |
 | Steal skill: added to a steal's chance (tackling) | 0.3 × (a − 1) / 98 | 0 | 0.19 | 0.3 |
 | Hold skill: taken off a steal's chance against this carrier (dribbling) | 0.3 × (a − 1) / 98 | 0 | 0.19 | 0.3 |
-| Sprint: how long a full energy bar lasts sprinting (stamina) | 4 + 4 × (a − 1) / 98 s | 4.0 | 6.5 | 8.0 |
+| Sprint: how long a full energy bar lasts sprinting (stamina; #132) | 2 + 2 × (a − 1) / 98 s | 2.0 | 3.2 | 4.0 |
 
-The engine stores them per tick (÷ 60), so a player with pace 99 gains 0.125 m/s each tick.
+The engine stores them per tick (÷ 60), so a player with pace 99 gains about 0.195 m/s each tick.
 
 Players are not cars (#67): letting go of the direction stops them dead, and a new direction
 is taken at once at the speed they had. Only getting up to speed takes time, by pace.
@@ -84,8 +84,9 @@ stealer's steal skill minus the carrier's hold skill, 0.2 to 0.8, times the forc
 rolled on the seeded PRNG. A failed one waits 0.5 s before the next. A tackle needs no lock,
 only an opponent within 4 m.
 
-A sprint (#56) runs 25% over top speed while the player has energy, a bar from 0 to 1 that
-stamina makes last longer. It refills in 10 s running or walking, 5 s standing, whatever the
+A sprint (#56) runs 50% over top speed (#132; up to about 16.9 m/s, under the softest pass's
+18 m/s, so nobody outruns a pass) while the player has energy, a bar from 0 to 1 that
+stamina makes last longer. It refills in 4 s running or walking, 2 s standing, whatever the
 attribute; once empty, a sprint starts again only from a fifth of the bar. Tiring over the
 match is #20.
 

@@ -8,7 +8,12 @@ import {
   GOAL_HEIGHT_M,
   PITCH_HALF_LENGTH_M,
 } from '../../model/pitch.ts'
-import { AFTERTOUCH_TICKS, DIVE_GUESS, DIVE_TICKS } from '../../model/tuning/physics.ts'
+import {
+  AFTERTOUCH_TICKS,
+  DIVE_GUESS,
+  DIVE_TICKS,
+  KICK_REACH_M,
+} from '../../model/tuning/physics.ts'
 import { angleOf } from '../../math/angle.ts'
 import { nextFloat } from '../../math/rng.ts'
 import { heldDirection, type AftertouchStrategy } from './aftertouch.ts'
@@ -209,6 +214,20 @@ describe('close control (#68, ADR-0016)', () => {
 
   it('keeps the ball closer to a better dribbler', () => {
     expect(gap(dribble(0.3, 180), 0)).toBeLessThan(gap(dribble(0.7, 180), 0))
+  })
+
+  it('keeps the ball within kicking reach when a poor dribbler turns right round at a sprint (#132)', () => {
+    const state = dribble(0.7, 1)
+    const p = state.players[0]!
+    p.sprinting = true
+    run(state, 89)
+    p.intent = 768
+    for (let t = 0; t < 30; t++) {
+      run(state, 1)
+      expect(gap(state, 0)).toBeLessThanOrEqual(KICK_REACH_M)
+    }
+    expect(state.ball.lastTouch).toBe(0)
+    expect(state.ball.y).toBeLessThan(p.y)
   })
 
   it('never leaves the ball behind on a turn or a stop', () => {
