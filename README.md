@@ -89,7 +89,7 @@ goal kick, they are yours: a caught ball is safe in their hands inside the box u
 or kick it (after 6 s they kick it long); run with them anywhere and pass or kick it out;
 once the other side has the ball, the keeper goes back to guarding the goal. A match is two
 halves of 3 minutes; the ends change at half-time, and the report shows at full time. Space
-pauses and resumes. Players stop dead and turn at once when you let go or change direction. Hold W to sprint, 25% faster, while the energy bar over your player
+pauses and resumes. Players stop dead and turn at once when you let go or change direction. Hold W to sprint, 50% faster, while the energy bar over your player
 lasts; it refills when you stop sprinting, faster standing still.
 
 ## Documentation

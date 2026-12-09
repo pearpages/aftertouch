@@ -77,6 +77,13 @@ export function advanceBall(state: MatchState, aftertouch: AftertouchStrategy): 
     state.players[i]!.kickIsPass = false
   }
   if (ball.hands !== -1 && hold(state)) return
+  // A ball at a carrier's feet moves as they move this tick, not as they moved the last: a
+  // turn right round at a sprint would otherwise carry it out of their reach (#132).
+  const held = carrier(state)
+  if (held !== -1 && ball.z === 0) {
+    ball.vx = state.players[held]!.vx
+    ball.vy = state.players[held]!.vy
+  }
   steer(state, aftertouch)
   fly(ball)
   let homeKeeper = -1

@@ -71,7 +71,8 @@ describe('sprinting (#56)', () => {
   it('outruns a team-mate of the same pace running beside them', () => {
     const state = scene()
     state.players[5]!.sprinting = true
-    run(state, 240)
+    // Within the bar: about 3.2 s at stamina 62 (#132).
+    run(state, 150)
     const sprinter = state.players[5]!
     const runner = state.players[6]!
     expect(sprinter.y).toBeGreaterThan(runner.y + 3)
@@ -88,12 +89,12 @@ describe('sprinting (#56)', () => {
     run(state, 60)
     expect(p.energy).toBeCloseTo(1 - 60 * p.params.sprintDrainPerTick, 9)
     p.sprinting = false
-    p.energy = 0.3
+    p.energy = 0.1
     const after = p.energy
-    run(state, 60)
+    run(state, 30)
     const moving = p.energy - after
     p.intent = null
-    run(state, 60)
+    run(state, 30)
     expect(p.energy - after - moving).toBeCloseTo(2 * moving, 9)
   })
 

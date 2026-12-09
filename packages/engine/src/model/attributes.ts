@@ -29,17 +29,17 @@ export interface PlayerParams {
   readonly stealSkill: number
   /** Taken off the chance of a steal tried against this player, 0–0.3 (`stealChance`). */
   readonly holdSkill: number
-  /** Energy a sprint uses each tick (#56): a full bar lasts 4 s at stamina 1 to 8 s at 99. */
+  /** Energy a sprint uses each tick (#56): a full bar lasts 2 s at stamina 1 to 4 s at 99 (#132). */
   readonly sprintDrainPerTick: number
 }
 
 /** Where an attribute sits between 1 and 99, as 0–1. */
 const unit = (a: number): number => (a - 1) / 98
 
-/** Top speed: 6 m/s at pace 1 to 9 m/s at pace 99. */
-const TOP_SPEED_MPS = { at1: 6, at99: 9 }
-/** Seconds from standing to top speed: 2.0 at pace 1 to 1.2 at pace 99. */
-const TIME_TO_TOP_SPEED_S = { at1: 2.0, at99: 1.2 }
+/** Top speed: 7.5 m/s at pace 1 to 11.25 m/s at pace 99 (#132). */
+const TOP_SPEED_MPS = { at1: 7.5, at99: 11.25 }
+/** Seconds from standing to top speed: 1.6 at pace 1 to 0.96 at pace 99 (#132). */
+const TIME_TO_TOP_SPEED_S = { at1: 1.6, at99: 0.96 }
 /** Dribble lead: 0.7 m at dribbling 1 to 0.3 m at dribbling 99. */
 const DRIBBLE_LEAD_M = { at1: 0.7, at99: 0.3 }
 /** Tackle reach: 0.8 m at tackling 1 to 1.4 m at tackling 99. */
@@ -58,8 +58,8 @@ const PASS_ERROR_M = { at1: 4, at99: 0.5 }
 /** Steal and hold skill: 0 at 1 to 0.3 at 99, from tackling and dribbling. */
 const STEAL_SKILL = { at1: 0, at99: 0.3 }
 const HOLD_SKILL = { at1: 0, at99: 0.3 }
-/** Seconds a full energy bar lasts sprinting: 4 at stamina 1 to 8 at stamina 99. */
-const SPRINT_SECONDS = { at1: 4, at99: 8 }
+/** Seconds a full energy bar lasts sprinting: 2 at stamina 1 to 4 at stamina 99 (#132). */
+const SPRINT_SECONDS = { at1: 2, at99: 4 }
 
 const along = (curve: { at1: number; at99: number }, a: number): number =>
   curve.at1 + (curve.at99 - curve.at1) * unit(a)

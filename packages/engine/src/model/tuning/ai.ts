@@ -54,8 +54,8 @@ export const BLOCK_FROM_TOUCHLINE_M = 2
  * the goal-area line, well ahead of the keeper (#58). Only the chaser goes deeper.
  */
 export const DEEPEST_FROM_GOAL_LINE_M = 5.5
-/** The chaser sprints to a ball further than this (#56). */
-export const SPRINT_FROM_M = 5
+/** The chaser sprints to a ball further than this (#56; 8 m since the bar is shorter, #132). */
+export const SPRINT_FROM_M = 8
 /**
  * Off the ball, a player of the side with it looks for a passing angle (#104): besides their
  * place in the block, they weigh 8 spots this far around it...

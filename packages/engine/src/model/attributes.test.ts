@@ -7,16 +7,16 @@ const withPace = (pace: number) =>
   toParams(aPlayer({ attributes: { ...aPlayer().attributes, pace } }))
 
 describe('toParams: pace (docs/attribute-mapping.md, provisional linear curves)', () => {
-  it('gives a top speed from 6 m/s at pace 1 to 9 m/s at pace 99', () => {
-    expect(withPace(1).topSpeedMPerTick * TICKS_PER_SECOND).toBeCloseTo(6, 10)
-    expect(withPace(99).topSpeedMPerTick * TICKS_PER_SECOND).toBeCloseTo(9, 10)
+  it('gives a top speed from 7.5 m/s at pace 1 to 11.25 m/s at pace 99 (#132)', () => {
+    expect(withPace(1).topSpeedMPerTick * TICKS_PER_SECOND).toBeCloseTo(7.5, 10)
+    expect(withPace(99).topSpeedMPerTick * TICKS_PER_SECOND).toBeCloseTo(11.25, 10)
   })
 
-  it('takes 2.0 s to reach top speed at pace 1 and 1.2 s at pace 99', () => {
+  it('takes 1.6 s to reach top speed at pace 1 and 0.96 s at pace 99 (#132)', () => {
     const seconds = (p: ReturnType<typeof toParams>) =>
       p.topSpeedMPerTick / p.accelerationMPerTick2 / TICKS_PER_SECOND
-    expect(seconds(withPace(1))).toBeCloseTo(2.0, 10)
-    expect(seconds(withPace(99))).toBeCloseTo(1.2, 10)
+    expect(seconds(withPace(1))).toBeCloseTo(1.6, 10)
+    expect(seconds(withPace(99))).toBeCloseTo(0.96, 10)
   })
 
   it('makes a faster player faster and quicker off the mark', () => {
@@ -63,5 +63,14 @@ describe('toParams: passing (docs/attribute-mapping.md, provisional linear curve
   it('lands a pass up to 4 m from the team-mate at passing 1 and 0.5 m at 99 (#69)', () => {
     expect(withPassing(1).passErrorM).toBeCloseTo(4, 10)
     expect(withPassing(99).passErrorM).toBeCloseTo(0.5, 10)
+  })
+})
+
+describe('toParams: sprint (#56, #132)', () => {
+  const withStamina = (stamina: number) =>
+    toParams(aPlayer({ attributes: { ...aPlayer().attributes, stamina } }))
+  it('empties a full bar in 2 s at stamina 1 and 4 s at stamina 99', () => {
+    expect(1 / withStamina(1).sprintDrainPerTick / TICKS_PER_SECOND).toBeCloseTo(2, 10)
+    expect(1 / withStamina(99).sprintDrainPerTick / TICKS_PER_SECOND).toBeCloseTo(4, 10)
   })
 })

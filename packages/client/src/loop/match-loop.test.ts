@@ -84,7 +84,9 @@ describe('the match loop', () => {
     const slot = loop.controlled
     const startY = loop.state.players[slot]!.y
     input.hold({ up: true })
-    for (let i = 0; i < 120; i++) clock.frame(STEP_MS)
+    // One second: long enough to cover ground, short enough that control stays with them (#132).
+    for (let i = 0; i < 60; i++) clock.frame(STEP_MS)
+    expect(loop.controlled).toBe(slot)
     expect(loop.state.players[slot]!.y).toBeGreaterThan(startY + 3)
     expect(loop.state.players[slot]!.intent).toBe(256)
     expect(loop.commandsSent).toBe(1)
