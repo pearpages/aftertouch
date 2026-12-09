@@ -11,7 +11,7 @@ const BEHIND_M = 8
 const ASIDE_M = 10
 /** Their top speed, metres per tick. */
 const SPEED_M_PER_TICK = 6 / TICKS_PER_SECOND
-/** A jump in time larger than this (a scenario run again, a new match) puts them back on their spot. */
+/** A jump in time larger than this (a drill run again, a new match) puts them back on their spot. */
 const SNAP_TICKS = 30
 
 /** The referee as drawn: where, how fast (metres per tick, like a player) and facing what. */

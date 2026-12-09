@@ -6,7 +6,7 @@ import { LOCK_BREAK_M, LOCK_M } from '../../model/tuning/physics.ts'
  * Locks defenders on the opposing carrier, once a tick before the players move (#57). A player
  * within `LOCK_M` of an opponent with the ball at their feet locks on, and stays locked until
  * `LOCK_BREAK_M` or the carrier loses the ball. Down, sliding, out of play, or with the ball dead,
- * nobody is locked; nor is a scenario's still player while the AI plays them (#85). A locked player may steal; holding no direction, they shadow the carrier.
+ * nobody is locked; nor is a drill's still player while the AI plays them (#85). A locked player may steal; holding no direction, they shadow the carrier.
  * Allocates nothing (P11).
  */
 export function advanceLocks(state: MatchState): void {

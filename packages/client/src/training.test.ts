@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { SCENARIOS, slotOf, type Scenario, type ScenarioEnd } from '@aftertouch/engine/testing'
+import { DRILLS, slotOf, type Drill, type DrillEnd } from '@aftertouch/engine/training'
 import { NO_INPUT, type Frame, type Renderer, type WallClock } from './ports.ts'
 import { STEP_MS } from './loop/fixed-step.ts'
-import { createScenarioLoop } from './testing.ts'
+import { createDrillLoop } from './training.ts'
 
 const fakeClock = () => {
   let now = 0
@@ -21,27 +21,27 @@ const fakeClock = () => {
   return { clock, frame }
 }
 
-const scenario: Scenario = { ...SCENARIOS[0]!, limitSeconds: 1 }
+const drill: Drill = { ...DRILLS[0]!, limitSeconds: 1 }
 
 const run = () => {
   const clock = fakeClock()
   const frames: Frame[] = []
   const renderer: Renderer = { draw: (f) => frames.push({ ...f }) }
-  const ends: ScenarioEnd[] = []
-  const loop = createScenarioLoop(
-    scenario,
+  const ends: DrillEnd[] = []
+  const loop = createDrillLoop(
+    drill,
     { clock: clock.clock, input: { read: () => NO_INPUT, dispose: () => {} }, renderer },
     { onEnd: (end) => ends.push(end) },
   )
   return { clock, frames, ends, loop }
 }
 
-describe('createScenarioLoop: a scenario played in the match loop (#85)', () => {
-  it('starts from the placed scenario, with the human on the player it names', () => {
+describe('createDrillLoop: a drill played in the match loop (#85)', () => {
+  it('starts from the placed drill, with the human on the player it names', () => {
     const { loop } = run()
-    const human = scenario.players.find((p) => slotOf(p) === slotOf(scenario.human))!
+    const human = drill.players.find((p) => slotOf(p) === slotOf(drill.human))!
     expect(loop.state.tick).toBe(0)
-    expect(loop.controlled).toBe(slotOf(scenario.human))
+    expect(loop.controlled).toBe(slotOf(drill.human))
     expect(loop.state.players[loop.controlled]).toMatchObject({ x: human.x, y: human.y })
   })
 

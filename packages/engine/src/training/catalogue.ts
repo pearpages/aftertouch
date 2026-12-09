@@ -1,10 +1,10 @@
-import type { Scenario } from './scenario.ts'
+import type { Drill } from './drill.ts'
 
 /**
- * Every scenario, in the order the list and N and P go through them (#84). In a team sheet,
+ * Every drill, in the order the list and N and P go through them (#84). In a team sheet,
  * `n` 0 is the keeper, 1–4 the defenders, 5–8 the midfielders and 9–10 the forwards (4-4-2).
  */
-export const SCENARIOS: readonly Scenario[] = [
+export const DRILLS: readonly Drill[] = [
   {
     name: 'short-pass',
     group: 'Passing',

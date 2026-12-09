@@ -1,25 +1,25 @@
 import { describe, expect, it } from 'vitest'
-import { describeEnd, routeOf, stepThrough } from './scenario-route.ts'
+import { describeEnd, routeOf, stepThrough } from './training-route.ts'
 
 const names = ['short-pass', 'one-two', 'through-ball']
 
 describe('routeOf: what the hash asks for', () => {
-  it('is the match with no scenario route', () => {
+  it('is the match with no drill route', () => {
     expect(routeOf('', names)).toEqual({ page: 'match' })
     expect(routeOf('#/other', names)).toEqual({ page: 'match' })
   })
 
-  it('is the list at #/scenarios, with or without a trailing slash', () => {
-    expect(routeOf('#/scenarios', names)).toEqual({ page: 'list' })
-    expect(routeOf('#/scenarios/', names)).toEqual({ page: 'list' })
+  it('is the list at #/training, with or without a trailing slash', () => {
+    expect(routeOf('#/training', names)).toEqual({ page: 'list' })
+    expect(routeOf('#/training/', names)).toEqual({ page: 'list' })
   })
 
-  it('is one scenario at #/scenarios/<name>, with its place in the list', () => {
-    expect(routeOf('#/scenarios/one-two', names)).toEqual({ page: 'scenario', index: 1 })
+  it('is one drill at #/training/<name>, with its place in the list', () => {
+    expect(routeOf('#/training/one-two', names)).toEqual({ page: 'drill', index: 1 })
   })
 
   it('is a not-found page for a name nobody wrote', () => {
-    expect(routeOf('#/scenarios/rabona', names)).toEqual({ page: 'unknown', name: 'rabona' })
+    expect(routeOf('#/training/rabona', names)).toEqual({ page: 'unknown', name: 'rabona' })
   })
 })
 

@@ -196,7 +196,7 @@ function kick(state: MatchState): void {
 
 /**
  * The runner of a pass into space (#92): the team-mate who reaches (x, y) first at top speed,
- * never the keeper; a scenario's still player too, who runs onto it (#100); −1 with nobody.
+ * never the keeper; a drill's still player too, who runs onto it (#100); −1 with nobody.
  */
 function runnerFor(state: MatchState, passer: number, x: number, y: number): number {
   const p = state.players[passer]!

@@ -21,7 +21,7 @@ export function updateControl(state: MatchState): void {
   const before = control.player
   pickControlled(state)
   // The player left behind drops the human's last move, so they do not run on by themselves:
-  // the AI, or nothing for a scenario's still player, decides for them from now on.
+  // the AI, or nothing for a drill's still player, decides for them from now on.
   const left = state.players[before]
   if (left !== undefined && control.player !== before) {
     left.intent = null

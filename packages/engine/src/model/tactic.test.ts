@@ -88,7 +88,7 @@ describe('changeTactic', () => {
     expect(df.every((p) => Math.abs(before.get(p)!) < 17)).toBe(true)
   })
 
-  it('keeps the team as far up the pitch as it stood, as a scenario lays it out', () => {
+  it('keeps the team as far up the pitch as it stood, as a drill lays it out', () => {
     const state = matchInPlay(aSheet())
     for (const p of homeOutfield(state)) p.kickoffY += 10
     changeTactic(state, 'home', '4-3-3', 80)

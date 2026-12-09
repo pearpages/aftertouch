@@ -160,8 +160,8 @@ export default tseslint.config(
     tickPath: true,
   }),
   engineFolder([`${ENGINE}/pipeline/**/*.ts`], [TO_FACADE], { tickPath: true }),
-  // The scenarios (#84) sit beside the facade: they place a match, and never run a system.
-  engineFolder([`${ENGINE}/scenarios/**/*.ts`], [TO_SYSTEMS, TO_FACADE]),
+  // The drills (#84, #123) sit beside the facade: they place a match, and never run a system.
+  engineFolder([`${ENGINE}/training/**/*.ts`], [TO_SYSTEMS, TO_FACADE]),
 
   // engine determinism (P2); tests may compare against Math.sin and read attributes.
   {
@@ -206,16 +206,16 @@ export default tseslint.config(
       }),
     },
   },
-  // The client's scenario runner (#85) is the one door to the engine's scenarios.
+  // The client's drill runner (#85, ADR-0024) is the one door to the engine's drills.
   {
-    files: ['packages/client/src/testing.ts', 'packages/client/src/testing.test.ts'],
+    files: ['packages/client/src/training.ts', 'packages/client/src/training.test.ts'],
     rules: {
       'no-restricted-imports': imports({
         patterns: [
           forbid(['@aftertouch/demo'], 'The demo mounts the client, not the other way.'),
           {
-            group: ['@aftertouch/engine/*', '!@aftertouch/engine/testing'],
-            message: `${P7} Use the engine's facade, '@aftertouch/engine', or its scenarios, '@aftertouch/engine/testing'.`,
+            group: ['@aftertouch/engine/*', '!@aftertouch/engine/training'],
+            message: `${P7} Use the engine's facade, '@aftertouch/engine', or its drills, '@aftertouch/engine/training'.`,
           },
         ],
       }),

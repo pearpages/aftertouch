@@ -6,10 +6,10 @@ import { kickOff } from '../model/kickoff.ts'
 import { PITCH_HALF_WIDTH_M } from '../model/pitch.ts'
 import { IN_POSITION_M, LANE_STEP_M } from '../model/tuning/ai.ts'
 import { step } from '../pipeline/step.ts'
-import { SCENARIOS } from './catalogue.ts'
-import { placeScenario, scenarioEnd, slotOf, type Scenario } from './scenario.ts'
+import { DRILLS } from './catalogue.ts'
+import { placeDrill, drillEnd, slotOf, type Drill } from './drill.ts'
 
-const pass: Scenario = {
+const pass: Drill = {
   name: 'test-pass',
   group: 'Passing',
   tryThis: 'Pass to the free team-mate.',
@@ -22,13 +22,13 @@ const pass: Scenario = {
   withBall: { side: 'home', n: 6 },
 }
 
-const at = (s: Scenario, side: 'home' | 'away', n: number) => {
-  const { state } = placeScenario(s)
+const at = (s: Drill, side: 'home' | 'away', n: number) => {
+  const { state } = placeDrill(s)
   return state.players[slotOf({ side, n })]!
 }
 
-describe('placeScenario: a scenario becomes a match state', () => {
-  it('stands each listed player exactly where the scenario says, still and facing as written', () => {
+describe('placeDrill: a drill becomes a match state', () => {
+  it('stands each listed player exactly where the drill says, still and facing as written', () => {
     const p = at(pass, 'away', 3)
     expect([p.x, p.y, p.vx, p.vy, p.facing, p.intent]).toEqual([4, -2, 0, 0, 768, null])
     expect(at(pass, 'home', 6).facing).toBe(256)
@@ -38,7 +38,7 @@ describe('placeScenario: a scenario becomes a match state', () => {
   })
 
   it('sets every unlisted player aside: out of play, beside the pitch', () => {
-    const { state } = placeScenario(pass)
+    const { state } = placeDrill(pass)
     const aside = state.players.filter((p) => p.setAside)
     expect(aside).toHaveLength(19)
     for (const p of aside) {
@@ -47,8 +47,8 @@ describe('placeScenario: a scenario becomes a match state', () => {
     }
   })
 
-  it('gives the human the player the scenario names, and puts the ball at the carrier’s feet', () => {
-    const { state } = placeScenario(pass)
+  it('gives the human the player the drill names, and puts the ball at the carrier’s feet', () => {
+    const { state } = placeDrill(pass)
     const me = slotOf({ side: 'home', n: 6 })
     expect(state.control).toMatchObject({ side: 'home', player: me })
     expect(state.ball).toMatchObject({ lastTouch: me, carrier: me, vx: 0, vy: 0, z: 0 })
@@ -56,22 +56,22 @@ describe('placeScenario: a scenario becomes a match state', () => {
     expect(state.ball.y).toBeLessThan(-9)
   })
 
-  it('puts the ball where the scenario says when nobody has it', () => {
+  it('puts the ball where the drill says when nobody has it', () => {
     const { name, group, tryThis, players, human } = pass
-    const loose: Scenario = { name, group, tryThis, players, human, ball: { x: 3, y: 5 } }
-    const { state } = placeScenario(loose)
+    const loose: Drill = { name, group, tryThis, players, human, ball: { x: 3, y: 5 } }
+    const { state } = placeDrill(loose)
     expect(state.ball).toMatchObject({ x: 3, y: 5, lastTouch: -1, carrier: -1 })
   })
 
   it('starts in play: no kickoff to wait for, nothing dead', () => {
-    const { state } = placeScenario(pass)
+    const { state } = placeDrill(pass)
     expect(state.restart).toMatchObject({ waiting: false, taker: -1, inTicks: 0 })
     expect(state.tick).toBe(0)
     expect(state.events).toEqual([])
   })
 
   it('passes attribute overrides through the attribute mapping (P4)', () => {
-    const { sheet, state } = placeScenario(pass)
+    const { sheet, state } = placeDrill(pass)
     const fast = toParams(withAttributes(aPlayer(), { pace: 95 }))
     expect(state.players[slotOf({ side: 'home', n: 7 })]!.params.topSpeedMPerTick).toBe(
       fast.topSpeedMPerTick,
@@ -80,7 +80,7 @@ describe('placeScenario: a scenario becomes a match state', () => {
   })
 
   it('lines up a kickoff for a side with one player in play, the taker alone, without a partner', () => {
-    const { state } = placeScenario(pass)
+    const { state } = placeDrill(pass)
     const taker = slotOf({ side: 'away', n: 3 })
     state.restart.side = 'away'
     expect(() => kickOff(state)).not.toThrow()
@@ -91,8 +91,8 @@ describe('placeScenario: a scenario becomes a match state', () => {
   })
 
   it("makes each player's place in the block their starting spot, so the AI holds the layout (#104)", () => {
-    const shortPass = SCENARIOS.find((s) => s.name === 'short-pass')!
-    const { state } = placeScenario(shortPass)
+    const shortPass = DRILLS.find((s) => s.name === 'short-pass')!
+    const { state } = placeDrill(shortPass)
     const mates = shortPass.players.filter((p) => p.side === 'home' && p.n !== shortPass.human.n)
     expect(mates.every((p) => p.does === undefined)).toBe(true)
     // Two seconds with the human standing on the ball: the AI's team-mates stay near their
@@ -106,55 +106,55 @@ describe('placeScenario: a scenario becomes a match state', () => {
 
   it('plays the same run from the same seed and the same commands (P2)', () => {
     const run = (seed: number) => {
-      const { state } = placeScenario({ ...pass, seed })
+      const { state } = placeDrill({ ...pass, seed })
       for (let t = 0; t < 300; t++) step(state, [])
       return hashState(state)
     }
     expect(run(7)).toBe(run(7))
   })
 
-  it('refuses a scenario it cannot place, saying which and why', () => {
-    expect(() => placeScenario({ ...pass, human: { side: 'away', n: 3 } })).toThrow(
+  it('refuses a drill it cannot place, saying which and why', () => {
+    expect(() => placeDrill({ ...pass, human: { side: 'away', n: 3 } })).toThrow(
       /test-pass: the human plays home/,
     )
-    expect(() => placeScenario({ ...pass, human: { side: 'home', n: 2 } })).toThrow(
-      /test-pass: the human, home 2, is not in the scenario/,
+    expect(() => placeDrill({ ...pass, human: { side: 'home', n: 2 } })).toThrow(
+      /test-pass: the human, home 2, is not in the drill/,
     )
-    expect(() => placeScenario({ ...pass, ball: { x: 0, y: 0 } })).toThrow(
+    expect(() => placeDrill({ ...pass, ball: { x: 0, y: 0 } })).toThrow(
       /test-pass: give the ball a spot or a player, not both/,
     )
     expect(() =>
-      placeScenario({ ...pass, players: [...pass.players, { side: 'away', n: 3, x: 0, y: 0 }] }),
+      placeDrill({ ...pass, players: [...pass.players, { side: 'away', n: 3, x: 0, y: 0 }] }),
     ).toThrow(/test-pass: away 3 is listed twice/)
     expect(() =>
-      placeScenario({ ...pass, players: [...pass.players, { side: 'away', n: 11, x: 0, y: 0 }] }),
+      placeDrill({ ...pass, players: [...pass.players, { side: 'away', n: 11, x: 0, y: 0 }] }),
     ).toThrow(/test-pass: away 11 is not a player: n goes from 0 \(the keeper\) to 10/)
   })
 })
 
-describe('scenarioEnd: how a run ended, from the state and the event log', () => {
+describe('drillEnd: how a run ended, from the state and the event log', () => {
   it('runs on while nothing has happened', () => {
-    const { state } = placeScenario(pass)
-    expect(scenarioEnd(state, pass)).toBe(null)
+    const { state } = placeDrill(pass)
+    expect(drillEnd(state, pass)).toBe(null)
   })
 
-  it('ends at the time limit, 10 s unless the scenario says otherwise', () => {
-    const { state } = placeScenario(pass)
+  it('ends at the time limit, 10 s unless the drill says otherwise', () => {
+    const { state } = placeDrill(pass)
     state.tick = 599
-    expect(scenarioEnd(state, pass)).toBe(null)
+    expect(drillEnd(state, pass)).toBe(null)
     state.tick = 600
-    expect(scenarioEnd(state, pass)).toEqual({ kind: 'time', seconds: 10 })
-    expect(scenarioEnd(state, { ...pass, limitSeconds: 20 })).toBe(null)
+    expect(drillEnd(state, pass)).toEqual({ kind: 'time', seconds: 10 })
+    expect(drillEnd(state, { ...pass, limitSeconds: 20 })).toBe(null)
   })
 
   it('ends on a goal, a foul, or the ball going out, in that order', () => {
-    const { state } = placeScenario(pass)
+    const { state } = placeDrill(pass)
     const when = { tick: 5, at: { minute: 0, stoppage: 0 } }
     state.restart.inTicks = 60
     state.restart.kind = 'corner'
-    expect(scenarioEnd(state, pass)).toEqual({ kind: 'out', restart: 'corner' })
+    expect(drillEnd(state, pass)).toEqual({ kind: 'out', restart: 'corner' })
     state.events.push({ ...when, type: 'foul', side: 'away', by: 14, on: 6 })
-    expect(scenarioEnd(state, pass)).toEqual({ kind: 'foul', by: 14, on: 6 })
+    expect(drillEnd(state, pass)).toEqual({ kind: 'foul', by: 14, on: 6 })
     state.events.push({
       ...when,
       type: 'goal',
@@ -163,28 +163,28 @@ describe('scenarioEnd: how a run ended, from the state and the event log', () =>
       ownGoal: false,
       penalty: false,
     })
-    expect(scenarioEnd(state, pass)).toEqual({ kind: 'goal', side: 'home', scorer: 6 })
+    expect(drillEnd(state, pass)).toEqual({ kind: 'goal', side: 'home', scorer: 6 })
   })
 })
 
-describe('the win-it-back scenario', () => {
-  const winItBack = SCENARIOS.find((s) => s.name === 'win-it-back')!
+describe('the win-it-back drill', () => {
+  const winItBack = DRILLS.find((s) => s.name === 'win-it-back')!
   const rival = slotOf(winItBack.withBall!)
 
   it('lets the blue forward score when nobody chases', () => {
-    const { state } = placeScenario(winItBack)
+    const { state } = placeDrill(winItBack)
     let end = null
     while (end === null) {
       step(state, [])
-      end = scenarioEnd(state, winItBack)
+      end = drillEnd(state, winItBack)
     }
     expect(end).toMatchObject({ kind: 'goal', side: 'away' })
   })
 
   it('can be won: chasing at a sprint and stealing up close wins the ball back', () => {
-    const { state } = placeScenario(winItBack)
+    const { state } = placeDrill(winItBack)
     let wonAtTick = -1
-    while (wonAtTick === -1 && scenarioEnd(state, winItBack) === null) {
+    while (wonAtTick === -1 && drillEnd(state, winItBack) === null) {
       const me = state.control.player
       const dx = state.players[rival]!.x - state.players[me]!.x
       const dy = state.players[rival]!.y - state.players[me]!.y
@@ -201,9 +201,9 @@ describe('the win-it-back scenario', () => {
   })
 })
 
-describe('the switch-cycle scenario', () => {
+describe('the switch-cycle drill', () => {
   it('takes S round all ten outfield players along the spiral, then back to the nearest', () => {
-    const { state } = placeScenario(SCENARIOS.find((s) => s.name === 'switch-cycle')!)
+    const { state } = placeDrill(DRILLS.find((s) => s.name === 'switch-cycle')!)
     const seen: number[] = [state.control.player]
     for (let k = 0; k < 10; k++) {
       step(state, [{ type: 'switch' }])
@@ -213,11 +213,11 @@ describe('the switch-cycle scenario', () => {
   })
 })
 
-describe('the tactics scenario (ADR-0021)', () => {
-  const tactics = SCENARIOS.find((s) => s.name === 'tactics')!
+describe('the tactics drill (ADR-0021)', () => {
+  const tactics = DRILLS.find((s) => s.name === 'tactics')!
 
   it('has the home eleven alone, the forward with the ball on the centre spot, and the keys on', () => {
-    const { state } = placeScenario(tactics)
+    const { state } = placeDrill(tactics)
     expect(state.players.filter((p) => !p.outOfPlay).every((p) => p.side === 'home')).toBe(true)
     expect(state.players.filter((p) => !p.outOfPlay)).toHaveLength(11)
     expect(state.control.player).toBe(9)
@@ -226,7 +226,7 @@ describe('the tactics scenario (ADR-0021)', () => {
   })
 
   it('re-forms the eleven when a tactic command comes', () => {
-    const { state } = placeScenario(tactics)
+    const { state } = placeDrill(tactics)
     step(state, [{ type: 'tactic', side: 'home', formation: '5-4-1', tactic: 0 }])
     expect(state.teams.home).toEqual({ formation: '5-4-1', tactic: 0 })
     expect(state.players.filter((p) => p.side === 'home' && p.position === 'DF')).toHaveLength(5)
@@ -250,7 +250,7 @@ describe('every tactic holds its formation in team-layout (ADR-0021)', () => {
   it.each(KEYS)(
     '%s at %i: each line level and as many as the formation says',
     (formation, tactic) => {
-      const { state } = placeScenario(SCENARIOS.find((s) => s.name === 'team-layout')!)
+      const { state } = placeDrill(DRILLS.find((s) => s.name === 'team-layout')!)
       step(state, [{ type: 'tactic', side: 'home', formation, tactic }])
       for (let k = 0; k < 600; k++) step(state, [])
       const human = state.control.player
@@ -266,13 +266,13 @@ describe('every tactic holds its formation in team-layout (ADR-0021)', () => {
   )
 })
 
-describe('the scenario catalogue', () => {
-  it('has names fit for a route, each once, and every scenario places', () => {
-    const names = SCENARIOS.map((s) => s.name)
+describe('the drill catalogue', () => {
+  it('has names fit for a route, each once, and every drill places', () => {
+    const names = DRILLS.map((s) => s.name)
     expect(new Set(names).size).toBe(names.length)
-    for (const s of SCENARIOS) {
+    for (const s of DRILLS) {
       expect(s.name).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/)
-      expect(() => placeScenario(s)).not.toThrow()
+      expect(() => placeDrill(s)).not.toThrow()
     }
   })
 })

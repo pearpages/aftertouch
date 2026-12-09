@@ -32,7 +32,7 @@ imports `client` and `contract`.
 | contract | The match sheet and match report types, their version, `validateSheet`, and builders for tests (`@aftertouch/contract/testing`) | No dependencies |
 | engine | Simulation, rules, AI, clock, the event log and the report | Its tsconfig has no DOM lib, so it cannot touch the browser |
 | client | Game loop, renderer, camera, input, menus, sound, i18n | Reads engine state; never writes it |
-| demo | The standalone friendlies site | Mounts the client with two sample sheets; shows the report at full time. Dev only: `window.aftertouch` (the match), `#/scenarios`, `#/sprites` |
+| demo | The standalone friendlies site | Mounts the client with two sample sheets; shows the report at full time; Training mode at `#/training` (#124). Dev only: `window.aftertouch` (the match), `#/sprites` |
 
 ### Inside the engine
 
@@ -48,7 +48,7 @@ each other (P8, [ADR-0010](docs/adr/0010-layered-deep-modules.md)):
 ```
 
 Folders in `packages/engine/src/`: `math/`, `model/`, `systems/<system>/`, `pipeline/`,
-`index.ts`, and beside the facade `scenarios/` with `testing.ts`.
+`index.ts`, and beside the facade `training/` (behind `training.ts`) and `testing.ts`.
 
 | Layer | Module | Owns | Interface |
 |---|---|---|---|
@@ -120,7 +120,7 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
 - **The event log is the source of truth**: report, sound, on-screen score.
 - **The state is mutated inside `step`, but stays plain data**, so it can be cloned and hashed.
 - **AI v0**: the player nearest the ball (the human, on their side) chases, sprinting from 5 m, steals
-  when locked, else tackles a carrier in 2 m (booked, or in their box: standing), dribbles, shoots from 25 m; the others hold their place (kickoff or scenario spot) carried with the ball, 8 m beyond it in attack (defenders stop at halfway), 30% toward its side, never deeper than the goal area; pressed, the two nearest support it 8–14 m off, others step 4 m to clear lanes; receivers wait (#104, #106, #107). The
+  when locked, else tackles a carrier in 2 m (booked, or in their box: standing), dribbles, shoots from 25 m; the others hold their place (kickoff or drill spot) carried with the ball, 8 m beyond it in attack (defenders stop at halfway), 30% toward its side, never deeper than the goal area; pressed, the two nearest support it 8–14 m off, others step 4 m to clear lanes; receivers wait (#104, #106, #107). The
   keeper keeps the line, holds a catch 1 s; with the ball, passes to the nearest free team-mate 8–45 m
   off, else clears long. The tactic sets line, push, width and pressers ([ADR-0021](docs/adr/0021-tactics-change-in-play.md)).
 - **Floats, kept deterministic** ([ADR-0007](docs/adr/0007-deterministic-floats.md),
@@ -149,17 +149,19 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   when let go, with power from how long it was held (full at 0.5 s, a pass 0.8 s; a bar shows it); without the ball F
   tackles and D steals at once. Aftertouch is the
   direction still held just after a kick, never after a pass. Space pauses, showing summary and keys. 1–0 set
-  our tactic (in scenarios: Shift, rival's).
+  our tactic (in drills: Shift, rival's).
 - **A recording is the sheet, the seed and the human's commands:** replays, tests, bug reports.
 - **Menus (pause, tactic, subs) are drawn on the canvas in pixel art**, no HTML overlay
   ([ADR-0009](docs/adr/0009-canvas-menus.md)).
 - **The outside world sits behind small interfaces** (`ports.ts`): `Renderer`, `InputSource`,
   `WallClock`, later `AudioOut`. Its logic is tested with fakes.
-- **Scenarios** (#84), in `pnpm dev` only: the engine's `scenarios/` holds them as data,
-  places one (`placeScenario`: unlisted players out of play, `still` ones without AI) and
-  says how a run ended (`scenarioEnd`), via `@aftertouch/engine/testing`. Only
-  `@aftertouch/client/testing` (`startScenario`, frozen at the end) may import it. The
-  demo loads them on demand; `pnpm build` leaves them out.
+- **Training mode: drills** (#84, #124), shipped in the demo
+  ([ADR-0024](docs/adr/0024-demo-screens-on-canvas-and-public-training.md)): the engine's
+  `training/` holds them as data, places one (`placeDrill`: unlisted players out of play,
+  `still` ones without AI) and says how a run ended (`drillEnd`), via the public
+  `@aftertouch/engine/training`. Only `@aftertouch/client/training` (`startDrill`, frozen at
+  the end) may import it; the demo loads it on demand at `#/training`. `testing` entries hold
+  only test helpers and the dev-only sprite sheet.
 - **The API Futbol Manager uses:**
 
   ```ts

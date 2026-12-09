@@ -7,32 +7,31 @@ const host = document.querySelector<HTMLElement>('.demo')
 if (host === null) throw new Error('demo: index.html has no .demo element')
 
 /**
- * The dev-only pages, in `pnpm dev` only: the scenario routes (#84) under `#/scenarios`, and
+ * The pages, read from the hash: Training mode (#124) under `#/training`; in `pnpm dev` only,
  * the sprite sheet (#95) at `#/sprites`. Anything else is the match.
  */
-const devPage = (): 'scenarios' | 'sprites' | null =>
-  location.hash.startsWith('#/scenarios')
-    ? 'scenarios'
-    : location.hash.startsWith('#/sprites')
+type Page = 'training' | 'sprites' | 'match'
+const pageOf = (hash: string): Page =>
+  hash.startsWith('#/training')
+    ? 'training'
+    : import.meta.env.DEV && hash.startsWith('#/sprites')
       ? 'sprites'
-      : null
+      : 'match'
 
-const page = import.meta.env.DEV ? devPage() : null
-// Loaded on demand, so `pnpm build` drops the dev pages and what they use altogether.
-if (page === 'scenarios') {
-  void import('./scenarios/scenario-page.ts').then((page) => page.mountScenarios(host))
-} else if (page === 'sprites') {
+const page = pageOf(location.hash)
+// Loaded on demand: the match never loads the drills, and `pnpm build` drops the sprite page.
+if (page === 'training') {
+  void import('./training/training-page.ts').then((page) => page.mountTraining(host))
+} else if (import.meta.env.DEV && page === 'sprites') {
   void import('./sprites/sprite-page.ts').then((page) => page.mountSprites(host))
 } else {
   playMatch(host)
 }
 
-// In `pnpm dev`, moving between the match and a dev page starts the page afresh.
-if (import.meta.env.DEV) {
-  window.addEventListener('hashchange', () => {
-    if (devPage() !== page) location.reload()
-  })
-}
+// Moving between the match and another page starts the page afresh.
+window.addEventListener('hashchange', () => {
+  if (pageOf(location.hash) !== page) location.reload()
+})
 
 function playMatch(host: HTMLElement): void {
   // A fresh seed for every friendly, so the toss, and everything else left to chance, differs

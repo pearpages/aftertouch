@@ -444,7 +444,7 @@ describe('the coin toss before kickoff', () => {
     expect(render.frames.at(-1)!.paused).toBe(false)
   })
 
-  it('has none without the option: a scenario starts at once', () => {
+  it('has none without the option: a drill starts at once', () => {
     const { clock, render, loop } = setup()
     loop.start()
     clock.frame(STEP_MS)

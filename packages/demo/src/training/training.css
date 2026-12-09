@@ -1,12 +1,12 @@
-.scenarios__band,
-.scenarios__list {
+.training__band,
+.training__list {
   color: #e8f5e9;
   font: 14px/1.5 monospace;
   max-width: 40rem;
 }
 
 /* The band floats in the top-right corner, so the pitch keeps the whole window. */
-.scenarios__band {
+.training__band {
   position: fixed;
   top: 0.75rem;
   right: 0.75rem;
@@ -19,55 +19,55 @@
 }
 
 /* The whole window, as the match's host has: the renderer scales the pitch to fit it. */
-.scenarios__pitch {
+.training__pitch {
   position: fixed;
   inset: 0;
   display: grid;
   place-content: center;
 }
 
-.scenarios__band p {
+.training__band p {
   margin: 0;
 }
 
-.scenarios__group,
-.scenarios__group-heading {
+.training__group,
+.training__group-heading {
   color: #a5d6a7;
 }
 
-.scenarios__position,
-.scenarios__keys {
+.training__position,
+.training__keys {
   color: #8a8f8a;
 }
 
-.scenarios__tactics {
+.training__tactics {
   color: #e8d36a;
 }
 
-.scenarios__outcome--ended {
+.training__outcome--ended {
   color: #ffd54f;
 }
 
-.scenarios__heading {
+.training__heading {
   font-size: 18px;
 }
 
-.scenarios__group-heading {
+.training__group-heading {
   font-size: 15px;
   font-weight: normal;
   margin: 1rem 0 0.25rem;
 }
 
-.scenarios__items {
+.training__items {
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
-.scenarios__link {
+.training__link {
   color: #e8f5e9;
 }
 
-.scenarios__item-try {
+.training__item-try {
   color: #8a8f8a;
 }

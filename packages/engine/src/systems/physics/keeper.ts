@@ -27,7 +27,7 @@ const DOWN = 768
  * The keepers' reflexes (#45), before the players move. A keeper reads a rival's ball coming at
  * the goal they defend; after their reaction time (`keeping`), once it will reach them within
  * `DIVE_WITHIN_TICKS` and they could not take it standing, they dive toward where it will
- * reach them. The dive is always this reflex, whoever controls the keeper; a scenario's still
+ * reach them. The dive is always this reflex, whoever controls the keeper; a drill's still
  * keeper never dives (#85). A keeper holding the
  * ball counts the ticks, and past `HANDS_MAX_TICKS` kicks it long up the pitch. Allocates
  * nothing (P11).

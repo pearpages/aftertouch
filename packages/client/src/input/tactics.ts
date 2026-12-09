@@ -1,6 +1,6 @@
 import type { Formation } from '@aftertouch/contract'
 
-/** A tactic a number key picks in scenarios (ADR-0021): a formation and a slider value. */
+/** A tactic a number key picks in drills (ADR-0021): a formation and a slider value. */
 export interface TacticKey {
   readonly formation: Formation
   /** The tactic slider, 0 (defensive) to 100 (attacking). */

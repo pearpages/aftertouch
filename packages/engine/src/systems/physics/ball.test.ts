@@ -635,7 +635,7 @@ describe('a pass (#69)', () => {
     expect(state.ball.passIntoSpace).toBe(true)
   })
 
-  it("runs a scenario's still team-mate onto a pass into space when they get there first (#100)", () => {
+  it("runs a drill's still team-mate onto a pass into space when they get there first (#100)", () => {
     const state = emptyPitch()
     passer(state, 0.6) // into space, 19 m up the pitch
     place(state, 9, 4, 12)
@@ -708,7 +708,7 @@ describe('a pass (#69)', () => {
 
   it('takes no aftertouch to a team-mate: a direction still held does not bend it off their feet (#100)', () => {
     // The team-mate up and to the right; the passer still holding up the pitch, which would
-    // curl it away (in the short-pass scenario it passed them by 0.75 m, out of their reach).
+    // curl it away (in the short-pass drill it passed them by 0.75 m, out of their reach).
     const up: AftertouchStrategy = { name: 'up', steer: () => 256 }
     const state = emptyPitch()
     passer(state, 0)

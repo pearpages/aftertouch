@@ -125,7 +125,7 @@ until they kick or pass it.
   ordered defenders first, then the deepest, then the most central, fill the new formation's
   banks in that order. Within a bank they take its places from one touchline to the other as
   they stand, so nobody crosses the pitch. The new places keep the team's depth: as far up or
-  back from the formation's own as the old ones were (none in a match; a scenario's layout
+  back from the formation's own as the old ones were (none in a match; a drill's layout
   sets one). A player keeps their attributes in a new position.
 
 ## Open
