@@ -33,6 +33,8 @@ export interface DrillPlayer extends PlayerRef {
   readonly does?: 'ai' | 'still'
   /** What to change in the average player's attribute values; they reach the game through the mapping (P4). */
   readonly overrides?: AttributeOverrides
+  /** They start on a yellow card, so the next one sends them off. */
+  readonly booked?: boolean
 }
 
 /**
@@ -60,16 +62,23 @@ export interface Drill {
   readonly limitSeconds?: number
   /** Shift with a number key picks the rival's tactic, and both start on key 5 (ADR-0021); off by default. */
   readonly tacticKeys?: boolean
+  /** The card the referee shows for every foul, instead of rolling one; rolled by default. */
+  readonly booking?: 'yellow'
 }
+
+/** The card a foul ended a run with: none, a yellow, a second yellow (a red), or a straight red. */
+export type DrillCard = 'none' | 'yellow' | 'secondYellow' | 'red'
 
 /** How a run ended: what `drillEnd` returns, read by the demo's band. */
 export type DrillEnd =
   | { readonly kind: 'goal'; readonly side: Side; readonly scorer: number }
-  | { readonly kind: 'foul'; readonly by: number; readonly on: number }
+  | { readonly kind: 'foul'; readonly by: number; readonly on: number; readonly card: DrillCard }
   | { readonly kind: 'out'; readonly restart: RestartKind }
   | { readonly kind: 'time'; readonly seconds: number }
 
 const STARTERS = 11
+/** After a foul with a card, a run plays on this long (2 s, the card's flash) before it ends. */
+const CARD_SHOWN_TICKS = 2 * TICKS_PER_SECOND
 /** How far in front of the carrier the ball lies, in metres. */
 const AT_FEET_M = 0.5
 /** Set-aside players stand this far outside the touchline, one every `ASIDE_GAP_M` up it. */
@@ -120,9 +129,11 @@ export function placeDrill(drill: Drill): { sheet: MatchSheet; state: MatchState
     }
     p.x = listed.x
     p.y = listed.y
+    p.yellowCards = listed.booked === true ? 1 : 0
     p.facing = listed.facing ?? (p.side === 'home' ? 256 : 768)
     p.still = listed.does === 'still'
   })
+  state.drillBooking = drill.booking ?? null
   const { ball, control } = state
   ball.vx = 0
   ball.vy = 0
@@ -172,7 +183,8 @@ const attacking = (side: Side): number => (side === 'home' ? 1 : -1)
 
 /**
  * How a run of `drill` ended, or null while it goes on: a goal, then a foul, then the ball
- * going out (a restart called), then the time limit.
+ * going out (a restart called), then the time limit. A foul with a card ends it only once the
+ * card has been seen for `CARD_SHOWN_TICKS` and any sent-off player has walked off.
  *
  * @example
  * const end = drillEnd(state, drill) // { kind: 'out', restart: 'corner' }
@@ -181,11 +193,24 @@ export function drillEnd(state: MatchState, drill: Drill): DrillEnd | null {
   const goal = state.events.find((e) => e.type === 'goal')
   if (goal?.type === 'goal') return { kind: 'goal', side: goal.side, scorer: goal.scorer }
   const foul = state.events.find((e) => e.type === 'foul')
-  if (foul?.type === 'foul') return { kind: 'foul', by: foul.by, on: foul.on }
+  if (foul?.type === 'foul') {
+    const card = cardFor(state)
+    // A card is shown, and a sent-off player walks off, before the run ends.
+    if (card !== 'none' && state.tick - foul.tick < CARD_SHOWN_TICKS) return null
+    if (state.players.some((p) => p.walkingOff)) return null
+    return { kind: 'foul', by: foul.by, on: foul.on, card }
+  }
   if (state.restart.inTicks > 0) return { kind: 'out', restart: state.restart.kind }
   const seconds = drill.limitSeconds ?? 10
   if (state.tick >= seconds * TICKS_PER_SECOND) return { kind: 'time', seconds }
   return null
+}
+
+/** The card the referee showed for a run's foul: the red outranks the yellow it came with. */
+function cardFor(state: MatchState): DrillCard {
+  const red = state.events.find((e) => e.type === 'redCard')
+  if (red?.type === 'redCard') return red.secondYellow ? 'secondYellow' : 'red'
+  return state.events.some((e) => e.type === 'yellowCard') ? 'yellow' : 'none'
 }
 
 function check(s: Drill): void {

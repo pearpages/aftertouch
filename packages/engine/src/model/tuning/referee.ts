@@ -1,3 +1,5 @@
+import { TICKS_PER_SECOND } from '../time.ts'
+
 /** How the referee restarts play (#15): pauses and spots. The laws themselves are in `systems/referee/laws.ts`. */
 
 /** Ticks the ball rests in the net before the kickoff (1.5 s). */
@@ -22,3 +24,5 @@ export const PENALTY_KEEPER_OFF_LINE_M = 0.2
 export const PENALTY_WAIT_OUTSIDE_M = 1
 /** A sent-off player is parked this far beyond the touchline, out of every system's way. */
 export const SENT_OFF_BEYOND_M = 12
+/** A sent-off player walks off the pitch at 2.5 m/s, a slow jog, before they are parked. */
+export const WALK_OFF_M_PER_TICK = 2.5 / TICKS_PER_SECOND

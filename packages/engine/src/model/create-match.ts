@@ -41,6 +41,7 @@ export function createMatch(sheet: MatchSheet): MatchState {
     players,
     events: [],
     foul: { by: -1, on: -1, x: 0, y: 0, kind: 'standing' },
+    drillBooking: null,
     restart: {
       inTicks: 0,
       kind: 'kickoff',
@@ -128,6 +129,7 @@ function lineUp(team: TeamSheet, side: Side): PlayerBody[] {
       readTicks: 0,
       yellowCards: 0,
       outOfPlay: false,
+      walkingOff: false,
       setAside: false,
       still: false,
       spot: -1,

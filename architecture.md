@@ -106,7 +106,8 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   Only the ball is clean, only an opponent a foul, both a roll on `tackling`
   (`tackleOutcome`). The physics flags a foul and how it happened; the referee books it
   (`CARDS`; a second yellow is red; a red puts the player out of play, ignored by every
-  system), giving a penalty in the box, else a free kick. At a penalty the keeper guesses a side.
+  system, and `walkingOff`: the physics walks them at 2.5 m/s to the nearer touchline, the
+  renderer draws them with a red card overhead, then they are parked beyond it), giving a penalty in the box, else a free kick. At a penalty the keeper guesses a side.
 - **The goal** is 14.64 × 3.66 m, scaled to the players; so are keepers' reach and dive ([ADR-0019](docs/adr/0019-goal-at-player-scale.md)).
 - **The keeper** (#45): after their reaction time they dive at a shot out of standing reach;
   in their box it is caught (by `keeping` and pace), held beyond any rival until kicked, or parried wide.
@@ -168,7 +169,8 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   one, the energy and power bars, and a booked player's yellow card to the final whistle,
   beside the arrow and under the bars; a test checks the colours stand apart and nothing overlaps (#120).
   Ball: 7 × 7 px, rolling panels, heights at 8 px/m; score by minute, each side's red cards
-  beside its name, stacked front card leftmost (`red-cards.ts`, #121).
+  beside its name, stacked front card leftmost, a new one flashing white for 2 s
+  (`red-cards.ts`, #121).
   Goals, flags: depth-sorted (#109).
 - **Input → commands per tick**, for the human's player. I J K
   L send a move when they change or control moves; S sends a switch; F a kick and D a pass
@@ -184,7 +186,10 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
 - **Training mode: drills** (#84, #124), shipped in the demo
   ([ADR-0024](docs/adr/0024-demo-screens-on-canvas-and-public-training.md)): the engine's
   `training/` holds them as data, places one (`placeDrill`: unlisted players out of play,
-  `still` ones without AI) and says how a run ended (`drillEnd`), via the public
+  `still` ones without AI, `booked` ones on a yellow, and with `booking` the referee shows a
+  yellow for every foul instead of rolling, the state's `drillBooking`, null in a match) and
+  says how a run ended (`drillEnd`, a foul with its card, once the card has shown for 2 s and
+  a sent-off player has walked off), via the public
   `@aftertouch/engine/training`. Only `@aftertouch/client/training` (`startDrill`, frozen at
   the end) may import it; the demo loads it on demand at `#/training`. `testing` entries hold
   only test helpers and the dev-only sprite sheet.

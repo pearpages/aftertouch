@@ -1,4 +1,4 @@
-import type { DrillEnd } from '@aftertouch/client/training'
+import type { DrillCard, DrillEnd } from '@aftertouch/client/training'
 
 /** What the page shows, read from the URL's hash (#84). */
 export type Route =
@@ -43,6 +43,14 @@ const RESTARTS: Readonly<Record<string, string>> = {
 /** A slot as the drills name players: `home 6`, `away 3`. */
 const who = (slot: number): string => (slot < 11 ? `home ${slot}` : `away ${slot - 11}`)
 
+/** What a foul's card adds to the line. */
+const CARDS: Readonly<Record<DrillCard, string>> = {
+  none: '',
+  yellow: ': yellow card',
+  secondYellow: ': second yellow, red card',
+  red: ': red card',
+}
+
 /**
  * How a run ended, in a few English words for the band.
  *
@@ -55,7 +63,7 @@ export function describeEnd(end: DrillEnd): string {
         ? `Goal for ${end.side}`
         : `Goal for ${end.side} (${who(end.scorer)})`
     case 'foul':
-      return `Foul by ${who(end.by)} on ${who(end.on)}`
+      return `Foul by ${who(end.by)} on ${who(end.on)}${CARDS[end.card]}`
     case 'out':
       return `Ball out: ${RESTARTS[end.restart] ?? end.restart}`
     case 'time':

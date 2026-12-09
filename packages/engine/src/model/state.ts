@@ -23,6 +23,11 @@ export interface MatchState {
   restart: Restart
   /** A foul the physics saw this tick, for the referee to give: −1 for none. */
   foul: Foul
+  /**
+   * The card a drill has the referee show for every foul instead of rolling one, so the drill
+   * is sure to show it; null in a match, where cards are always rolled.
+   */
+  drillBooking: 'yellow' | null
   clock: Clock
   /** The end home defends in the first half, as the toss decided; the ends change at half-time. */
   homeEnd: End
@@ -213,6 +218,11 @@ export interface PlayerBody {
    * plays a man down.
    */
   outOfPlay: boolean
+  /**
+   * Sent off and still walking off the pitch, to the nearest touchline: out of play, but on
+   * screen until they reach it and are parked beyond it.
+   */
+  walkingOff: boolean
   /** Set aside by a drill (#85): out of play, standing greyed beside the pitch. */
   setAside: boolean
   /**

@@ -30,7 +30,6 @@ import {
   GOAL_KICK_X_M,
   PENALTY_KEEPER_OFF_LINE_M,
   PENALTY_WAIT_OUTSIDE_M,
-  SENT_OFF_BEYOND_M,
   THROW_IN_INSIDE_M,
 } from '../../model/tuning/referee.ts'
 import { ballOut, bookingFor, LAWS, WALL, type Line, type Role } from './laws.ts'
@@ -156,14 +155,17 @@ function restartAfterFoul(state: MatchState): void {
 }
 
 /**
- * The card for the foul, by how it happened (`CARDS`, rolled on the match's seeded PRNG): a
+ * The card for the foul, by how it happened (`CARDS`, rolled on the match's seeded PRNG, or
+ * the one a drill sets, `drillBooking`): a
  * `yellowCard` event, a `redCard` one for a second yellow or a straight red, and a red sends
  * the player off.
  */
 function book(state: MatchState): void {
   const slot = state.foul.by
   const p = state.players[slot]!
-  const booking = bookingFor(state.foul.kind, nextFloat(state.rng))
+  // Rolled even when a drill sets the card, so the PRNG's sequence is the same either way.
+  const rolled = bookingFor(state.foul.kind, nextFloat(state.rng))
+  const booking = state.drillBooking ?? rolled
   if (booking === 'none') return
   if (booking === 'yellow') {
     p.yellowCards += 1
@@ -187,11 +189,14 @@ function book(state: MatchState): void {
   sendOff(p)
 }
 
-/** A sent-off player leaves: parked beyond the touchline, still, out of every system's way. */
+/**
+ * A sent-off player leaves: out of every system's way at once, they walk off to the nearest
+ * touchline from where they were (the physics walks them), then are parked beyond it.
+ */
 function sendOff(p: PlayerBody): void {
   p.outOfPlay = true
-  p.x = -(PITCH_HALF_WIDTH_M + SENT_OFF_BEYOND_M)
-  p.y = 0
+  p.walkingOff = true
+  p.facing = p.x >= 0 ? 0 : 512
   p.vx = 0
   p.vy = 0
   p.intent = null

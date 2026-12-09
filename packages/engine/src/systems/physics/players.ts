@@ -10,9 +10,12 @@ import {
   SPRINT_BOOST,
   SPRINT_RESUME_ENERGY,
 } from '../../model/tuning/physics.ts'
+import { SENT_OFF_BEYOND_M, WALK_OFF_M_PER_TICK } from '../../model/tuning/referee.ts'
 
 const LIMIT_X = PITCH_HALF_WIDTH_M + PLAYABLE_MARGIN_M
 const LIMIT_Y = PITCH_HALF_LENGTH_M + PLAYABLE_MARGIN_M
+/** A sent-off player walks this far from the centre line, a metre past the playable area. */
+const WALK_OFF_TO_M = LIMIT_X + 1
 /** A slide keeps this share of its speed each tick (it is down to a third after 0.4 s). */
 const SLIDE_KEEP = 0.955
 
@@ -23,13 +26,16 @@ const SLIDE_KEEP = 0.955
  * refills (#56). A player locked on the carrier and holding no direction shadows them, goal-side (#57);
  * the runner of a pass into space, holding no direction, runs onto it (#92).
  * A restart's taker, while it waits, only turns; a sliding player or a diving keeper goes
- * straight on, slowing, and then stays down for a moment. A sent-off player stays where they
- * were parked. Allocates nothing (P11).
+ * straight on, slowing, and then stays down for a moment. A sent-off player walks off to the
+ * nearest touchline, then stays where they are parked. Allocates nothing (P11).
  */
 export function advancePlayers(state: MatchState): void {
   for (let i = 0; i < state.players.length; i++) {
     const p = state.players[i]!
-    if (p.outOfPlay) continue
+    if (p.outOfPlay) {
+      if (p.walkingOff) walkOff(p)
+      continue
+    }
     if (state.restart.waiting && i === state.restart.taker) {
       // A taker waiting to restart turns on the spot, and does not run.
       if (p.vx !== 0) p.vx = 0
@@ -121,4 +127,23 @@ function spend(p: PlayerBody): number {
   const refill = p.intent === null ? ENERGY_REFILL_PER_TICK.standing : ENERGY_REFILL_PER_TICK.moving
   if (p.energy < 1) p.energy = Math.min(1, p.energy + refill)
   return 1
+}
+
+/**
+ * A sent-off player's walk off (#17): a tick straight towards the nearest touchline at
+ * walking pace, then, once past the playable area, parked beyond it like before.
+ */
+function walkOff(p: PlayerBody): void {
+  const out = p.x >= 0 ? 1 : -1
+  if (out * p.x + WALK_OFF_M_PER_TICK >= WALK_OFF_TO_M) {
+    p.walkingOff = false
+    p.x = -(PITCH_HALF_WIDTH_M + SENT_OFF_BEYOND_M)
+    p.y = 0
+    p.vx = 0
+    p.vy = 0
+    return
+  }
+  p.vx = out * WALK_OFF_M_PER_TICK
+  if (p.vy !== 0) p.vy = 0
+  p.x += p.vx
 }

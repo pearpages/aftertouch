@@ -83,6 +83,12 @@ export function startDrill(
   }
 }
 
-export { DRILLS, slotOf, type Drill, type DrillEnd } from '@aftertouch/engine/training'
+export {
+  DRILLS,
+  slotOf,
+  type Drill,
+  type DrillCard,
+  type DrillEnd,
+} from '@aftertouch/engine/training'
 
 export { TACTIC_KEYS, tacticLabel, type TacticKey } from './input/tactics.ts'

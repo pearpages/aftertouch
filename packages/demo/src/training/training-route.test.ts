@@ -34,7 +34,18 @@ describe('stepThrough: N and P go round the list', () => {
 describe('describeEnd: how a run ended, for the band', () => {
   it('names the end and the players in it', () => {
     expect(describeEnd({ kind: 'goal', side: 'home', scorer: 9 })).toBe('Goal for home (home 9)')
-    expect(describeEnd({ kind: 'foul', by: 14, on: 6 })).toBe('Foul by away 3 on home 6')
+    expect(describeEnd({ kind: 'foul', by: 14, on: 6, card: 'none' })).toBe(
+      'Foul by away 3 on home 6',
+    )
+    expect(describeEnd({ kind: 'foul', by: 6, on: 20, card: 'secondYellow' })).toBe(
+      'Foul by home 6 on away 9: second yellow, red card',
+    )
+    expect(describeEnd({ kind: 'foul', by: 14, on: 6, card: 'yellow' })).toBe(
+      'Foul by away 3 on home 6: yellow card',
+    )
+    expect(describeEnd({ kind: 'foul', by: 14, on: 6, card: 'red' })).toBe(
+      'Foul by away 3 on home 6: red card',
+    )
     expect(describeEnd({ kind: 'out', restart: 'goalKick' })).toBe('Ball out: goal kick')
     expect(describeEnd({ kind: 'out', restart: 'throwIn' })).toBe('Ball out: throw-in')
     expect(describeEnd({ kind: 'time', seconds: 10 })).toBe('Time up: 10 s')

@@ -39,6 +39,26 @@ export const DRILLS: readonly Drill[] = [
     limitSeconds: 30,
   },
   {
+    name: 'second-yellow',
+    group: 'Fouls',
+    tryThis:
+      'You are already on a yellow. Catch the forward and tackle them with F: every foul here is booked, and a second yellow is a red.',
+    // The forward breaks for our empty goal, slow (pace 1), from out wide so a red card's walk
+    // off to the touchline is short, with you a step behind them: catch them and tackle from
+    // behind. Your tackling is poor (1): a short reach that gets the player
+    // more often than the ball, and a low clean chance, so the tackle is very likely a foul. The
+    // referee books every foul with a yellow here (`booking`), so a foul is a second yellow and
+    // sends you off: you walk off, and the red card flashes in the score bar.
+    players: [
+      { side: 'away', n: 9, x: 24, y: 20, overrides: { pace: 1 } },
+      { side: 'home', n: 6, x: 24, y: 22, facing: 768, booked: true, overrides: { tackling: 1 } },
+    ],
+    human: { side: 'home', n: 6 },
+    withBall: { side: 'away', n: 9 },
+    booking: 'yellow',
+    limitSeconds: 20,
+  },
+  {
     name: 'team-layout',
     group: 'Formation',
     tryThis:
