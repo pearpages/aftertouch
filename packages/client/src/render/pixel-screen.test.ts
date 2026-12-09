@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { viewPoint } from './pixel-screen.ts'
+import { canvasSize, viewPoint } from './pixel-screen.ts'
+
+describe('canvasSize: the visible canvas for a view (ADR-0025)', () => {
+  it('scales the match grid by whole numbers', () => {
+    expect(canvasSize(384, 216, 3, 1)).toEqual({ width: 1152, height: 648 })
+  })
+
+  it('shows a fine view at the size the match grid would have', () => {
+    expect(canvasSize(768, 432, 2, 2)).toEqual({ width: 768, height: 432 })
+    expect(canvasSize(768, 432, 3, 2)).toEqual({ width: 1152, height: 648 })
+    expect(canvasSize(768, 77, 1, 2)).toEqual({ width: 384, height: 39 })
+  })
+})
 
 describe('viewPoint: the view pixel under a pointer (#125)', () => {
   it('scales the point down to the view', () => {

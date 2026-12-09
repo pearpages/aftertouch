@@ -1,14 +1,13 @@
 import { PALETTE, pixelScreen, textWidthPx } from '@aftertouch/client'
 import { drawBackdrop } from './backdrop-view.ts'
+import { BALL_RADIUS_PX, drawBall } from './ball-view.ts'
 import { BALL_GROUND_Y, SUBTITLE, introFrame } from './intro.ts'
 import { drawLogo } from './logo-view.ts'
 
-/** The ball, 7 × 7: a white leather ball with dark patches. */
-const BALL = ['..###..', '.#####.', '#######', '#######', '#######', '.#####.', '..###..']
-const PATCHES = ['.......', '...#...', '.#...#.', '...#...', '.#...#.', '...#...', '.......']
-
-/** Where the subtitle sits, as on the menu. */
-export const SUBTITLE_Y = 72
+/** Where the subtitle sits, as on the menu, in fine pixels. */
+export const SUBTITLE_Y = 124
+/** Where PRESS SPACE sits. */
+const PRESS_Y = 296
 
 /**
  * The intro on the canvas (#128), silent, played on every load: see `introFrame`. It calls
@@ -16,7 +15,7 @@ export const SUBTITLE_Y = 72
  * removes it.
  */
 export function mountIntro(host: HTMLElement, onDone: () => void): () => void {
-  const screen = pixelScreen(host)
+  const screen = pixelScreen(host, { fine: true })
   let startMs = -1
   let frameId = 0
   let over = false
@@ -36,26 +35,22 @@ export function mountIntro(host: HTMLElement, onDone: () => void): () => void {
     }
     screen.draw((p) => {
       const mid = p.widthPx / 2
-      // The stripes hold still: the menu sets them moving as it takes over.
-      drawBackdrop(p, 0, f.lights, ms)
+      drawBackdrop(p, ms, f.lights)
       drawLogo(
         p,
         f.letters.map((l) => l.topPx),
         f.shineX,
       )
       // Typed from the left edge it will have once whole, centred.
-      p.text(SUBTITLE.slice(0, f.subtitleChars), mid - textWidthPx(SUBTITLE) / 2, SUBTITLE_Y, {
+      p.text(SUBTITLE.slice(0, f.subtitleChars), mid - textWidthPx(SUBTITLE, 2) / 2, SUBTITLE_Y, {
+        size: 2,
         colour: PALETTE.leaf,
+        shadow: PALETTE.night,
       })
-      if (f.ball !== null) {
-        const { x, y } = f.ball
-        p.rect(x - 3, BALL_GROUND_Y + 1, 7, 2, 'rgba(0, 0, 0, 0.35)')
-        p.bitmap(BALL, x - 3, y - 6, PALETTE.ink)
-        p.bitmap(PATCHES, x - 3, y - 6, PALETTE.night)
-      }
+      if (f.ball !== null) drawBall(p, f.ball.x, f.ball.y, f.ball.x / BALL_RADIUS_PX, BALL_GROUND_Y)
       if (f.pressOn)
-        p.text('PRESS SPACE', mid, 120, {
-          size: 2,
+        p.text('PRESS SPACE', mid, PRESS_Y, {
+          size: 3,
           align: 'center',
           colour: PALETTE.ink,
           shadow: PALETTE.night,

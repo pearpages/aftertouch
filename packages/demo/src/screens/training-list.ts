@@ -5,8 +5,8 @@ export type ListRow =
   | { readonly kind: 'group'; readonly label: string }
   | { readonly kind: 'drill'; readonly drill: number; readonly label: string }
 
-/** Where the list sits on the 384 × 216 view: its first row's top, the step between rows, and how many show at once. */
-export const LIST = { topPx: 34, rowPx: 10, visibleRows: 12 } as const
+/** Where the list sits on the 768 × 432 fine view (ADR-0025): its first row's top, the step between rows, and how many show at once. */
+export const LIST = { topPx: 60, rowPx: 20, visibleRows: 12 } as const
 
 /** The highlighted drill (its index in the catalogue) and the first row shown. */
 export interface ListState {

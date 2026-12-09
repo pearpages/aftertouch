@@ -1,11 +1,11 @@
 import { PALETTE, pixelScreen, textWidthPx } from '@aftertouch/client'
 import { wrapWords } from './training-list.ts'
 
-/** The strip's view: the match's width; five lines of the font, seven with the tactics. */
-export const STRIP_W_PX = 384
-const LINE_PX = 9
-const stripHeightPx = (lines: number): number => 3 + lines * LINE_PX + 1
-const TRY_CHARS = 61
+/** The strip's view, in fine pixels (ADR-0025): the match's width; five lines of the font, six with the tactics. */
+export const STRIP_W_PX = 768
+const LINE_PX = 10
+const stripHeightPx = (lines: number): number => 4 + lines * LINE_PX + 2
+const TRY_CHARS = 124
 
 /** What the strip says about the drill in play; the page changes it as the run goes. */
 export interface StripText {
@@ -35,32 +35,33 @@ export function mountDrillStrip(
 ): () => void {
   const screen = pixelScreen(host, {
     widthPx: STRIP_W_PX,
-    heightPx: stripHeightPx(withTactics ? 7 : 5),
+    heightPx: stripHeightPx(withTactics ? 6 : 5),
     scaleWith: pitch,
+    fine: true,
   })
   let frameId = 0
   const draw = () => {
     const t = text()
     screen.draw((p) => {
       p.fill(PALETTE.night)
-      p.rect(0, p.heightPx - 1, p.widthPx, 1, PALETTE.leaf)
+      p.rect(0, p.heightPx - 2, p.widthPx, 2, PALETTE.leaf)
+      const at = (line: number) => 4 + line * LINE_PX
       const group = `${t.group} · `
-      p.text(group, 4, 3, { colour: PALETTE.leaf })
-      p.text(t.name, 4 + textWidthPx(group) + 1, 3, { colour: PALETTE.marker })
-      p.text(t.position, p.widthPx - 4, 3, { align: 'right', colour: PALETTE.dim })
-      wrapWords(t.tryThis, TRY_CHARS, 2).forEach((line, i) =>
-        p.text(line, 4, 3 + (i + 1) * LINE_PX),
-      )
-      p.text(t.outcome ?? 'PLAYING...', 4, 3 + 3 * LINE_PX, {
+      p.text(group, 8, at(0), { colour: PALETTE.leaf })
+      p.text(t.name, 8 + textWidthPx(group) + 1, at(0), { colour: PALETTE.marker })
+      p.text(t.position, p.widthPx - 8, at(0), { align: 'right', colour: PALETTE.dim })
+      wrapWords(t.tryThis, TRY_CHARS, 2).forEach((line, i) => p.text(line, 8, at(i + 1)))
+      p.text(t.outcome ?? 'PLAYING...', 8, at(3), {
         colour: t.outcome === null ? PALETTE.dim : PALETTE.marker,
       })
       let line = 4
       if (withTactics) {
         const [ours, rival] = t.tactics ?? ['...', '...']
-        p.text(`YOU   ${ours}`, 4, 3 + line++ * LINE_PX)
-        p.text(`RIVAL ${rival}`, 4, 3 + line++ * LINE_PX, { colour: PALETTE.rival })
+        const you = `YOU ${ours}`
+        p.text(you, 8, at(line))
+        p.text(`RIVAL ${rival}`, 8 + textWidthPx(you) + 24, at(line++), { colour: PALETTE.rival })
       }
-      p.text(t.keys, 4, 3 + line * LINE_PX, { colour: PALETTE.dim })
+      p.text(t.keys, 8, at(line), { colour: PALETTE.dim })
     })
     frameId = requestAnimationFrame(draw)
   }

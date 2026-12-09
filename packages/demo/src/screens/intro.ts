@@ -2,9 +2,9 @@ import { LETTER_H, LOGO_LEFT_PX, LOGO_SCALE, LOGO_TEXT, LOGO_TOP_PX, LOGO_W_PX }
 
 /**
  * The intro (#128), as a timeline: what is on screen `ms` after it began. In order: the two
- * floodlights come on, a ball bounces in along the touchline to the centre, the logo's letters
- * drop in one by one and settle, a shine sweeps across them, the subtitle types itself out,
- * and PRESS SPACE blinks. At `INTRO_MS` it hands over to the menu, which starts as the intro
+ * floodlights come on over the stadium, a ball bounces in across the pitch and comes to
+ * rest, the logo's letters drop in one by one and settle, a shine sweeps across them, the
+ * subtitle types itself out, and PRESS SPACE blinks. At `INTRO_MS` it hands over to the menu, which starts as the intro
  * ends; any key, click or tap skips there sooner.
  */
 export const INTRO_MS = 5600
@@ -15,14 +15,15 @@ export const SUBTITLE = 'CLOSE CONTROL FOOTBALL'
 /** When each floodlight comes on. */
 const LIGHT_MS = [250, 500] as const
 
-/** The ball: when it comes in and reaches the centre, and where it runs, in view pixels. */
+/** The ball: when it comes in and comes to rest, and where it runs, in fine view pixels. */
 const BALL_IN_MS = 700
 const BALL_STOP_MS = 2300
-const BALL_FROM_X = -8
-const BALL_TO_X = 189
-export const BALL_GROUND_Y = 174
+const BALL_FROM_X = -16
+/** Right of the menu's hint line, where the menu keeps it. */
+export const BALL_REST_X = 640
+export const BALL_GROUND_Y = 402
 /** The ball's first bounce height, how many bounces, and how fast they die away. */
-const BOUNCE_PX = 22
+const BOUNCE_PX = 64
 const BOUNCES = 4
 const BOUNCE_DECAY = 0.55
 
@@ -32,13 +33,13 @@ const LETTER_GAP_MS = 110
 const FALL_MS = 320
 const SETTLE_MS = 140
 /** How high a letter starts above its place, and how far it rebounds when it lands. */
-const FALL_PX = 70
-const REBOUND_PX = 5
+const FALL_PX = 140
+const REBOUND_PX = 10
 
 /** The shine: when it crosses the logo, and how wide it is. */
 const SHINE_FROM_MS = 3150
 const SHINE_MS = 900
-export const SHINE_HALF_PX = 10
+export const SHINE_HALF_PX = 22
 
 /** The subtitle types one character every so often, from this moment. */
 const SUBTITLE_FROM_MS = 3500
@@ -93,7 +94,7 @@ function ballAt(ms: number): { x: number; y: number } | null {
   if (ms < BALL_IN_MS) return null
   const t = Math.min(1, (ms - BALL_IN_MS) / (BALL_STOP_MS - BALL_IN_MS))
   // Eased out: fast in, slowing to a stop.
-  const x = BALL_FROM_X + (BALL_TO_X - BALL_FROM_X) * (1 - (1 - t) * (1 - t))
+  const x = BALL_FROM_X + (BALL_REST_X - BALL_FROM_X) * (1 - (1 - t) * (1 - t))
   const bounce = Math.min(BOUNCES - 1, Math.floor(t * BOUNCES))
   const within = t * BOUNCES - bounce
   const height = t >= 1 ? 0 : BOUNCE_PX * BOUNCE_DECAY ** bounce * 4 * within * (1 - within)

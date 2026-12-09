@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { BALL_GROUND_Y, INTRO_MS, SUBTITLE, introFrame } from './intro.ts'
-import { LETTER_W, LOGO_LEFT_PX, LOGO_TEXT, LOGO_TOP_PX, LOGO_W_PX, logoLetter } from './logo.ts'
+import { BALL_GROUND_Y, BALL_REST_X, INTRO_MS, SUBTITLE, introFrame } from './intro.ts'
+import {
+  LETTER_H,
+  LETTER_W,
+  LOGO_LEFT_PX,
+  LOGO_SCALE,
+  LOGO_TEXT,
+  LOGO_TOP_PX,
+  LOGO_W_PX,
+  letterMask,
+  logoLetter,
+} from './logo.ts'
 
 const each = (stepMs: number) =>
   Array.from({ length: Math.ceil(INTRO_MS / stepMs) + 1 }, (_, i) => i * stepMs)
@@ -29,7 +39,7 @@ describe('the intro (#128)', () => {
     expect(end.lights).toBe(2)
     expect(end.letters.every((l) => l.settled && l.topPx === LOGO_TOP_PX)).toBe(true)
     expect(end.subtitleChars).toBe(SUBTITLE.length)
-    expect(end.ball).toEqual({ x: 189, y: BALL_GROUND_Y })
+    expect(end.ball).toEqual({ x: BALL_REST_X, y: BALL_GROUND_Y })
     expect(end.shineX).toBe(null)
   })
 
@@ -53,7 +63,7 @@ describe('the intro (#128)', () => {
       expect(shown[k]!.x).toBeGreaterThanOrEqual(shown[k - 1]!.x)
     expect(shown.every((b) => b.y <= BALL_GROUND_Y)).toBe(true)
     const highest = Math.min(...shown.map((b) => b.y))
-    expect(BALL_GROUND_Y - highest).toBeGreaterThan(15)
+    expect(BALL_GROUND_Y - highest).toBeGreaterThan(30)
   })
 
   it('sweeps the shine once across the logo, after the letters have landed', () => {
@@ -77,7 +87,7 @@ describe('the intro (#128)', () => {
 })
 
 describe('the logo', () => {
-  it('spells AFTERTOUCH in 8 × 10 letters, centred on the view', () => {
+  it('spells AFTERTOUCH in 8 × 10 letters, centred on the fine view', () => {
     expect(LOGO_TEXT).toBe('AFTERTOUCH')
     for (let i = 0; i < LOGO_TEXT.length; i++) {
       const { rows } = logoLetter(i)
@@ -85,7 +95,19 @@ describe('the logo', () => {
       for (const row of rows) expect(row).toMatch(new RegExp(`^[#.]{${LETTER_W}}$`))
     }
     expect(logoLetter(0).leftPx).toBe(LOGO_LEFT_PX)
-    expect(LOGO_LEFT_PX * 2 + LOGO_W_PX).toBeGreaterThanOrEqual(383)
-    expect(LOGO_LEFT_PX * 2 + LOGO_W_PX).toBeLessThanOrEqual(385)
+    expect(LOGO_LEFT_PX * 2 + LOGO_W_PX).toBeGreaterThanOrEqual(767)
+    expect(LOGO_LEFT_PX * 2 + LOGO_W_PX).toBeLessThanOrEqual(769)
+  })
+
+  it('cuts the outer corners on the diagonal, and only those', () => {
+    const a = letterMask(0)
+    expect(a).toHaveLength(LETTER_H * LOGO_SCALE)
+    expect(a[0]).toHaveLength(LETTER_W * LOGO_SCALE)
+    // The A's top bar starts at logo column 2: its top-left corner is cut, its middle is not.
+    expect(a[0]![2 * LOGO_SCALE]).toBe(false)
+    expect(a[0]![4 * LOGO_SCALE]).toBe(true)
+    // The H's crossbar meets its uprights: no cut on the inside.
+    const h = letterMask(LOGO_TEXT.indexOf('H'))
+    expect(h[4 * LOGO_SCALE]![2 * LOGO_SCALE]).toBe(true)
   })
 })

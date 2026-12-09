@@ -1,6 +1,7 @@
 import { PALETTE, pixelScreen } from '@aftertouch/client'
 import { drawBackdrop } from './backdrop-view.ts'
-import { SUBTITLE } from './intro.ts'
+import { BALL_RADIUS_PX, drawBall } from './ball-view.ts'
+import { BALL_GROUND_Y, BALL_REST_X, SUBTITLE } from './intro.ts'
 import { SUBTITLE_Y } from './intro-view.ts'
 import { drawLogo } from './logo-view.ts'
 import type { FlowEvent } from './flow.ts'
@@ -18,7 +19,7 @@ import {
  * Calls `onChoose` once with the chosen item's event. Returns what removes it.
  */
 export function mountMenu(host: HTMLElement, onChoose: (event: FlowEvent) => void): () => void {
-  const screen = pixelScreen(host)
+  const screen = pixelScreen(host, { fine: true })
   let menu: MenuState = MENU_START
   let frameId = 0
   let startMs = -1
@@ -46,26 +47,34 @@ export function mountMenu(host: HTMLElement, onChoose: (event: FlowEvent) => voi
     if (startMs < 0) startMs = now
     const ms = now - startMs
     screen.draw((p) => {
-      drawBackdrop(p, ms / 40, 2, ms)
+      drawBackdrop(p, ms)
+      // The ball where the intro left it.
+      drawBall(p, BALL_REST_X, BALL_GROUND_Y, BALL_REST_X / BALL_RADIUS_PX, BALL_GROUND_Y)
       const mid = p.widthPx / 2
       drawLogo(p)
-      p.text(SUBTITLE, mid, SUBTITLE_Y, { align: 'center', colour: PALETTE.leaf })
+      p.text(SUBTITLE, mid, SUBTITLE_Y, {
+        size: 2,
+        align: 'center',
+        colour: PALETTE.leaf,
+        shadow: PALETTE.night,
+      })
       const blinkOn = Math.floor(ms / 400) % 2 === 0
       MENU_ITEMS.forEach((item, i) => {
-        const y = MENU_ROWS.topPx + i * MENU_ROWS.rowPx + 2
+        const y = MENU_ROWS.topPx + i * MENU_ROWS.rowPx + 4
         const selected = i === menu.selected
         p.text(item.label, mid, y, {
-          size: 2,
+          size: 4,
           align: 'center',
           colour: selected ? PALETTE.marker : PALETTE.ink,
           shadow: PALETTE.night,
         })
         if (selected && blinkOn) {
-          p.text('>', mid - 78, y, { size: 2, colour: PALETTE.marker })
-          p.text('<', mid + 68, y, { size: 2, colour: PALETTE.marker })
+          p.text('>', mid - 156, y, { size: 4, colour: PALETTE.marker })
+          p.text('<', mid + 136, y, { size: 4, colour: PALETTE.marker })
         }
       })
-      p.text('ARROWS TO MOVE · ENTER TO CHOOSE', mid, p.heightPx - 14, {
+      p.text('ARROWS TO MOVE · ENTER TO CHOOSE', mid, p.heightPx - 26, {
+        size: 2,
         align: 'center',
         colour: PALETTE.ink,
         shadow: PALETTE.night,
