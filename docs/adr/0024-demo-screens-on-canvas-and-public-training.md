@@ -1,7 +1,7 @@
 # 0024. Every demo screen on the canvas, and Training mode shipped through a public entry
 
 - **Date:** 2026-12-09
-- **Status:** Proposed
+- **Status:** Accepted
 
 ## Context
 
