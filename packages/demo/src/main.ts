@@ -1,6 +1,5 @@
 import { startMatch } from '@aftertouch/client'
 import { validateSheet } from '@aftertouch/contract'
-import { reportView } from './report-view.ts'
 import { sampleSheet } from './sample-sheets.ts'
 import {
   firstScreen,
@@ -12,6 +11,8 @@ import {
 } from './screens/flow.ts'
 import { mountIntro } from './screens/intro-view.ts'
 import { mountMenu } from './screens/menu-view.ts'
+import { reportText, type ReportText } from './screens/report.ts'
+import { mountReport } from './screens/report-view.ts'
 
 const host = document.querySelector<HTMLElement>('.demo')
 if (host === null) throw new Error('demo: index.html has no .demo element')
@@ -25,6 +26,8 @@ const spritesPage = import.meta.env.DEV && location.hash.startsWith('#/sprites')
 
 let screen: Screen = firstScreen(location.hash)
 let leave: () => void = () => {}
+/** The last match's report, for the report screen. */
+let lastReport: ReportText | null = null
 
 function go(next: Screen): void {
   if (next === screen) return
@@ -44,6 +47,8 @@ function mount(s: Screen): () => void {
       return mountMenu(host!, on)
     case 'match':
       return playMatch(host!)
+    case 'report':
+      return mountReport(host!, lastReport!, () => on('backToMenu'))
     case 'training':
       return training(host!)
   }
@@ -80,18 +85,25 @@ function playMatch(host: HTMLElement): () => void {
     return () => {}
   }
   const sheet = result.value
+  let whistle = 0
   const match = startMatch(host, sheet, {
+    // The pitch shows FULL TIME for a moment, then the report takes over (#129).
     onFullTime: (report) => {
-      const card = reportView(report, sheet, () => on('backToMenu'))
-      host.append(card)
-      card.querySelector('button')?.focus()
+      lastReport = reportText(report, sheet)
+      whistle = window.setTimeout(() => on('fullTime'), FULL_TIME_PAUSE_MS)
     },
     onQuit: () => on('quit'),
   })
   // In `pnpm dev` only: the running match, to inspect from the browser console.
   if (import.meta.env.DEV) Object.assign(window, { aftertouch: match })
-  return match.stop
+  return () => {
+    clearTimeout(whistle)
+    match.stop()
+  }
 }
+
+/** How long FULL TIME stays on the pitch before the report. */
+const FULL_TIME_PAUSE_MS = 2500
 
 if (spritesPage) {
   void import('./sprites/sprite-page.ts').then((page) => page.mountSprites(host))
