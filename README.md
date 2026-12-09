@@ -44,8 +44,8 @@ Training mode, at `#/training`, lists drills: prepared situations to try over an
 short pass, winning the ball back, the whole team's layout, switching with S and the tactics,
 so far). Each opens at `#/training/<name>`: R plays it again, N and P go to the next and
 previous, Esc back to the list and from there to the menu. In the tactics and team-layout drills, Shift with 1 to 0
-changes the rival's tactic too, and both teams start on 5. A run stops at a goal, a foul, the
-ball going out or its time limit, and the strip above the pitch says how it ended.
+changes the rival's tactic too, and both teams start on 5. A run stops at a goal, a foul or the
+ball going out, with no time limit and no clock; the strip above the pitch says how it ended.
 In `pnpm dev` only, <http://localhost:5173/#/sprites> shows every player sprite, scaled up, in both sample kits: Barcelona's striped shirt and Madrid's white.
 
 The plan: a standalone demo at <https://aftertouch.pearpages.com> for friendlies, keyboard and

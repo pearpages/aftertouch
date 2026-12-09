@@ -48,6 +48,5 @@ describe('describeEnd: how a run ended, for the band', () => {
     )
     expect(describeEnd({ kind: 'out', restart: 'goalKick' })).toBe('Ball out: goal kick')
     expect(describeEnd({ kind: 'out', restart: 'throwIn' })).toBe('Ball out: throw-in')
-    expect(describeEnd({ kind: 'time', seconds: 10 })).toBe('Time up: 10 s')
   })
 })

@@ -54,7 +54,7 @@ const CARDS: Readonly<Record<DrillCard, string>> = {
 /**
  * How a run ended, in a few English words for the band.
  *
- * @example describeEnd({ kind: 'time', seconds: 10 }) // 'Time up: 10 s'
+ * @example describeEnd({ kind: 'out', restart: 'corner' }) // 'Ball out: corner'
  */
 export function describeEnd(end: DrillEnd): string {
   switch (end.kind) {
@@ -66,7 +66,5 @@ export function describeEnd(end: DrillEnd): string {
       return `Foul by ${who(end.by)} on ${who(end.on)}${CARDS[end.card]}`
     case 'out':
       return `Ball out: ${RESTARTS[end.restart] ?? end.restart}`
-    case 'time':
-      return `Time up: ${end.seconds} s`
   }
 }
