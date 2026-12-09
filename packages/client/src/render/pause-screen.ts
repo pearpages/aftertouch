@@ -17,12 +17,12 @@ export const KEY_BINDINGS: readonly (readonly [string, string])[] = [
 ]
 
 /** The line the keys gain when the host lets the player quit (#126). */
-export const QUIT_BINDING: readonly [string, string] = ['Q', 'Quit to menu']
+export const QUIT_BINDING: readonly [string, string] = ['Esc · Q', 'Quit to menu']
 
 /**
  * What the pause screen says: the same summary as the report at full time (the score, the
  * goals with their minute and scorer, shots, on target and possession), and the keys, with
- * Q to quit when `canQuit`. Each line fits a column of `PAUSE_COLUMN_CHARS`.
+ * Esc or Q to quit when `canQuit`. Each line fits a column of `PAUSE_COLUMN_CHARS`.
  *
  * @example pauseScreen(buildReport(state), sheet).summary[0] // 'Barcelona 1 - 0 Madrid'
  */

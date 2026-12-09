@@ -34,8 +34,8 @@ pnpm build             # the demo into packages/demo/dist
 The demo opens with a short, silent intro (any key, click or tap skips it), then a menu: PLAY
 MATCH or TRAINING, with the arrows (or W and S) and Enter, the mouse or a tap.
 
-Space pauses the match and shows the score, the goals, the stats so far and the keys; Q there
-quits to the menu. At full time the report follows the whistle: the score, the goals and
+Space pauses the match and shows the score, the goals, the stats so far and the keys; Esc or Q
+there quits to the menu (in play, the first press pauses). At full time the report follows the whistle: the score, the goals and
 the stats, and Enter goes back to the menu.
 In a match, keys 1 to 0 change your team's tactic, from all-out attack (1) to parking the bus
 (0), and the screen names each one; the match starts on the manager's tactic.

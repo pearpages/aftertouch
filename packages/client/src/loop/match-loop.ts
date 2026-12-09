@@ -107,7 +107,8 @@ export function createMatchLoop(
     /** Called when a number key sends a tactic, with the side and the key's tactic. */
     onTactic?: (side: Side, key: TacticKey) => void
     /**
-     * Q on the pause screen calls it once (#126), and the pause screen lists Q. The host
+     * Esc or Q on the pause screen calls it once (#126), and the pause screen lists them; while
+     * the match plays, either one pauses first, so one stray press loses nothing. The host
      * decides what quitting means; the loop keeps running until it is stopped.
      */
     onQuit?: () => void
@@ -244,9 +245,11 @@ export function createMatchLoop(
     const held = deps.input.read()
     if (held.pause && !pauseHeld) paused = !paused
     pauseHeld = held.pause
-    if (held.quit && !quitHeld && paused && !quit && options.onQuit) {
-      quit = true
-      options.onQuit()
+    if (held.quit && !quitHeld && !quit && options.onQuit) {
+      if (paused) {
+        quit = true
+        options.onQuit()
+      } else paused = true
     }
     quitHeld = held.quit
     if (held.digit !== -1 && held.digit !== digitHeld) pickTactic(held)

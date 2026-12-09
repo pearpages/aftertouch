@@ -380,12 +380,18 @@ describe('quitting from the pause screen (#126)', () => {
     expect(render.frames.every((f) => f.canQuit)).toBe(true)
   })
 
-  it('ignores Q while the match plays', () => {
-    const { clock, input, loop, quits } = withQuit()
+  it('pauses on the first Esc or Q while the match plays, and quits on the next', () => {
+    const { clock, input, render, loop, quits } = withQuit()
     loop.start()
     input.hold({ quit: true })
     for (let i = 0; i < 5; i++) clock.frame(STEP_MS)
     expect(quits()).toBe(0)
+    expect(render.frames.at(-1)!.paused).toBe(true)
+    input.hold({})
+    clock.frame(STEP_MS)
+    input.hold({ quit: true })
+    clock.frame(STEP_MS)
+    expect(quits()).toBe(1)
   })
 
   it('offers no quit to a host that passed no onQuit, as Futbol Manager', () => {
@@ -396,6 +402,9 @@ describe('quitting from the pause screen (#126)', () => {
     input.hold({ quit: true })
     clock.frame(STEP_MS)
     expect(render.frames.some((f) => f.canQuit)).toBe(false)
+    input.hold({})
+    clock.frame(STEP_MS)
+    expect(render.frames.at(-1)!.paused).toBe(true)
   })
 })
 

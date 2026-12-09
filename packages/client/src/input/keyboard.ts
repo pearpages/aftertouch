@@ -4,7 +4,7 @@ type Key = Exclude<keyof InputState, 'digit' | 'shift'>
 
 /**
  * The two-hand layout (#53): I J K L to run, F to shoot, D to pass, S to switch player, W to
- * sprint, Space to pause, Q to quit from the pause screen; the number keys and Shift pick tactics in drills (ADR-0021). Keys
+ * sprint, Space to pause, Esc or Q to quit (#126: the first press pauses); the number keys and Shift pick tactics in drills (ADR-0021). Keys
  * are physical (`code`), so the layout holds on any keyboard.
  */
 const KEYS: Readonly<Record<string, Key>> = {
@@ -18,6 +18,7 @@ const KEYS: Readonly<Record<string, Key>> = {
   KeyW: 'sprint',
   Space: 'pause',
   KeyQ: 'quit',
+  Escape: 'quit',
 }
 
 /**
