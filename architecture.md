@@ -32,7 +32,7 @@ imports `client` and `contract`.
 | contract | The match sheet and match report types, their version, `validateSheet`, and builders for tests (`@aftertouch/contract/testing`) | No dependencies |
 | engine | Simulation, rules, AI, clock, the event log and the report | Its tsconfig has no DOM lib, so it cannot touch the browser |
 | client | Game loop, renderer, camera, input, menus, sound, i18n | Reads engine state; never writes it |
-| demo | The standalone friendlies site | A flow of screens (#126): menu, then a match with two sample sheets (Q on the pause screen quits; the report follows full time and leads back, #129) or Training mode at `#/training` (#124). Dev only: `window.aftertouch` (the match), `#/sprites` |
+| demo | The standalone friendlies site | A flow of screens (#126): menu, then a match with two sample sheets (Esc or Q pauses, and quits from the pause screen; the report follows full time and leads back, #129) or Training mode at `#/training` (#124). Dev only: `window.aftertouch` (the match), `#/sprites` |
 
 ### Inside the engine
 
@@ -165,7 +165,7 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   L send a move when they change or control moves; S sends a switch; F a kick and D a pass
   when let go, with power from how long it was held (full at 0.5 s, a pass 0.8 s; a bar shows it); without the ball F
   tackles and D steals at once. Aftertouch is the
-  direction still held just after a kick, never after a pass. Space pauses, showing summary and keys (and Q to quit, when the host passed `onQuit`). 1–0 set
+  direction still held just after a kick, never after a pass. Space pauses, showing summary and keys (and Esc or Q to quit, when the host passed `onQuit`; in play the first press pauses). 1–0 set
   our tactic (in drills: Shift, rival's).
 - **A recording is the sheet, the seed and the human's commands:** replays, tests, bug reports.
 - **Menus (pause, tactic, subs) are drawn on the canvas in pixel art**, no HTML overlay
@@ -184,7 +184,7 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   ```ts
   playMatch(el: HTMLElement, sheet: MatchSheet): Promise<MatchReport> // resolves at full time
   startMatch(el, sheet, { onFullTime, onQuit? }): { stop(), loop } // the same, with a handle to stop it;
-  //   onQuit lets Q on the pause screen quit (the demo passes it; the manager need not)
+  //   onQuit lets Esc or Q on the pause screen quit (the demo passes it; the manager need not)
   simulateMatch(sheet: MatchSheet): MatchReport // the engine, headless
   ```
 
