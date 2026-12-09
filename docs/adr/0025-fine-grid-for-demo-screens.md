@@ -1,7 +1,7 @@
 # 0025. The demo's screens draw on a grid twice as fine as the match's
 
 - **Date:** 2026-12-09
-- **Status:** Proposed
+- **Status:** Accepted
 
 ## Context
 
@@ -35,3 +35,5 @@ above a drill. The alternatives were:
 − Two pixel sizes are on screen at once in a drill: the strip's and the pitch's.
 − At an odd scale (1 or 3), fine pixels are uneven; at scale 1, below 768 screen pixels
   wide, the finest text is hard to read.
+− The art costs about 6 KB of JavaScript: the demo's built JS budget for #123 rises from
+  110 KB to 120 KB (110.8 KB when accepted).

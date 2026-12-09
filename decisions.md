@@ -35,7 +35,7 @@ accepted.
 | [0022](docs/adr/0022-coverage-floors-per-package.md) | Coverage floors per package | Accepted | 2026-12-08 |
 | [0023](docs/adr/0023-striped-kits.md) | Striped kits: an optional stripe colour in contract version 2 | Accepted | 2026-12-08 |
 | [0024](docs/adr/0024-demo-screens-on-canvas-and-public-training.md) | Every demo screen on the canvas, and Training mode shipped through a public entry | Accepted | 2026-12-09 |
-| [0025](docs/adr/0025-fine-grid-for-demo-screens.md) | The demo's screens draw on a grid twice as fine as the match's | Proposed | 2026-12-09 |
+| [0025](docs/adr/0025-fine-grid-for-demo-screens.md) | The demo's screens draw on a grid twice as fine as the match's | Accepted | 2026-12-09 |
 
 ## Format
 
