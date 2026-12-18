@@ -166,6 +166,8 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   `PALETTE` with the match; the match's own HUD text is still the browser's monospace (#31).
   Players: 13 × 22 px, outlined, cached per kit; plain or striped shirts (stripes 2 px, socks plain); eight directions,
   paced run, kicks, celebrations, throw-ins, back numbers; looks by id;
+  a leg stretched on a steal or standing tackle, and a fouled player down head first while the
+  ball is dead (`tackleWatch` in `moments.ts`, from the events and the steal cooldown, #142);
   keepers apart from both teams and the black referee.
   Over the head (`markers.ts`): the human's magenta arrow, the rival-with-the-ball's red
   one, the energy and power bars, and a booked player's yellow card to the final whistle,

@@ -48,7 +48,7 @@ import {
 import { RED_CARD, RED_CARD_EDGE, flashesWhite, redCardStack, stackWidth } from './red-cards.ts'
 import { refereeTracker, type RefereeBody } from './referee.ts'
 import { ringAt } from './lock-ring.ts'
-import { kickWatch, scoredAgoTicks } from './moments.ts'
+import { kickWatch, scoredAgoTicks, tackleWatch } from './moments.ts'
 import {
   ATLAS,
   CELEBRATE_TICKS,
@@ -224,10 +224,12 @@ const lerp = (a: number, b: number, t: number): number => a + (b - a) * t
 function playerArt() {
   const strides = runDistances()
   const kicks = kickWatch()
+  const tackles = tackleWatch()
   const atlases = new Map<string, HTMLCanvasElement>()
   return {
     run: strides.advance,
     kicks,
+    tackles,
     atlas(id: string, kit: SpriteKit, number?: number): HTMLCanvasElement {
       const key = `${id} ${kit.shirt} ${kit.shorts} ${kit.stripes ?? ''}`
       let atlas = atlases.get(key)
@@ -416,6 +418,9 @@ function drawBodies(
       ? held
       : NO_PLAYER
   art.kicks.observe(state.ball, state.tick)
+  art.tackles.observe(state)
+  // Fouled (#142): on the ground while the ball is dead after the foul.
+  const fall = art.tackles.fallen(restart)
   const scored = {
     home: scoredAgoTicks(state.events, 'home', state.tick, CELEBRATE_TICKS),
     away: scoredAgoTicks(state.events, 'away', state.tick, CELEBRATE_TICKS),
@@ -461,8 +466,13 @@ function drawBodies(
       scoredAgoTicks: p.setAside ? Infinity : scored[p.side],
       throwingIn: restart.kind === 'throwIn' && restart.waiting && restart.taker === i,
       keeper: p.position === 'GK',
+      pokeAgoTicks: art.tackles.pokeAgoTicks(i, state.tick),
+      fallen: fall !== null && fall.on === i,
     })
-    const { sprite, mirror } = spriteFor(pose, p.facing)
+    const { sprite, mirror } = spriteFor(
+      pose,
+      fall !== null && fall.on === i ? fall.facing : p.facing,
+    )
     // Centred over the player's spot, the feet (or the body, lying) on it.
     const left = sx - Math.floor(sprite.width / 2)
     const top = sy - sprite.spotY
@@ -520,6 +530,8 @@ function drawReferee(
       scoredAgoTicks: Infinity,
       throwingIn: false,
       keeper: false,
+      pokeAgoTicks: Infinity,
+      fallen: false,
     },
   )
   const { sprite, mirror } = spriteFor(pose, referee.facing)

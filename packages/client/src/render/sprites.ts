@@ -325,6 +325,24 @@ const LEGS = {
     '....bbb......',
   ],
   /** The kicking leg swung forward, the other planted. */
+  /** A steal or a standing tackle (#142): the leading leg stretched low to the boot, the other bent behind. */
+  sidePoke: [
+    '....kk.lls...',
+    '....kk...ls..',
+    '....QQ....PP.',
+    '....TT.....SS',
+    '....TT.....SS',
+    '...bbb....bbb',
+  ],
+  /** A steal or a standing tackle, facing the camera or away: a leg stretched out to the side. */
+  frontPoke: [
+    '....ls.lk....',
+    '....ls..sk...',
+    '....PP...PQ..',
+    '....SS....ST.',
+    '....SS.....ST',
+    '...bbb....bbb',
+  ],
   sideKick: [
     '....kkllss...',
     '....kk..sPP..',
@@ -370,6 +388,8 @@ interface Direction {
   /** Six frames: a stride, landing, passing, then the same off the other foot. */
   readonly run: readonly Rows[]
   readonly kick: Rows
+  /** A steal or a standing tackle tried (#142). */
+  readonly poke: Rows
   /** Two frames, arms up: on both feet, then a knee raised. */
   readonly celebrate: readonly Rows[]
   readonly throwIn: Rows
@@ -401,6 +421,7 @@ const front = (head: Rows): Direction => ({
     dip([...head, ...BODY.frontStand, ...LEGS.frontStand]),
   ],
   kick: [...head, ...BODY.frontSwingA, ...LEGS.frontHighB],
+  poke: [...head, ...BODY.frontSwingA, ...LEGS.frontPoke],
   celebrate: [armsUp(head, LEGS.frontStand), armsUp(head, LEGS.frontHighA)],
   throwIn: armsUp(head, LEGS.frontStand),
 })
@@ -430,6 +451,7 @@ const side = (head: Rows): Direction => ({
     [...head, ...BODY.sideStand, ...LEGS.sidePassB],
   ],
   kick: [...head, ...BODY.sideKick, ...LEGS.sideKick],
+  poke: [...head, ...BODY.sideKick, ...LEGS.sidePoke],
   celebrate: [armsUp(HEAD.front, LEGS.frontStand), armsUp(HEAD.front, LEGS.frontHighA)],
   throwIn: overlay([...head, ...BODY.sideArmsUp, ...LEGS.sideStand], ARM_UP_SIDE),
 })
@@ -629,6 +651,7 @@ interface CompiledDirection {
   readonly stand: Sprite
   readonly run: readonly Sprite[]
   readonly kick: Sprite
+  readonly poke: Sprite
   readonly celebrate: readonly Sprite[]
   readonly throwIn: Sprite
 }
@@ -638,6 +661,7 @@ const compileDirection = (d: Direction, back = false): CompiledDirection => ({
   stand: add(d.stand, back),
   run: d.run.map((rows) => add(rows, back)),
   kick: add(d.kick, back),
+  poke: add(d.poke, back),
   celebrate: d.celebrate.map((rows) => add(rows)),
   throwIn: add(d.throwIn),
 })
@@ -751,6 +775,9 @@ export const RUN_SPEED_MPS = 0.5
 /** How long a kick shows, in ticks. */
 export const KICK_TICKS = 10
 
+/** How long a steal or a standing tackle shows its stretched leg, in ticks (0.3 s, #142). */
+export const POKE_TICKS = 18
+
 /** How long the scorers celebrate after a goal, in ticks (3 s). */
 export const CELEBRATE_TICKS = 180
 
@@ -768,6 +795,7 @@ export type Pose =
   | { readonly kind: 'stand' }
   | { readonly kind: 'run'; readonly distanceM: number }
   | { readonly kind: 'kick' }
+  | { readonly kind: 'poke' }
   | { readonly kind: 'celebrate'; readonly frame: number }
   | { readonly kind: 'throwIn' }
   | { readonly kind: 'lying' }
@@ -818,6 +846,10 @@ export interface PoseContext {
   readonly throwingIn: boolean
   /** A keeper: down after a dive, not a slide. */
   readonly keeper: boolean
+  /** Ticks since the player last tried a steal or a tackle, or Infinity (#142). */
+  readonly pokeAgoTicks: number
+  /** Fouled: on the ground while the ball is dead after the foul (#142). */
+  readonly fallen: boolean
 }
 
 /** A player's pose. */
@@ -826,8 +858,11 @@ export function poseOf(p: PoseSource, at: PoseContext): Pose {
   if (p.sliding) return { kind: 'sliding' }
   // Down after a slide, a player lies on as they slid; a keeper down after a dive, head first.
   if (p.downTicks > 0) return at.keeper ? { kind: 'lying' } : { kind: 'sliding' }
+  // Fouled: down head first, the way they were pushed.
+  if (at.fallen) return { kind: 'lying' }
   if (at.throwingIn) return { kind: 'throwIn' }
   if (at.kickAgoTicks < KICK_TICKS) return { kind: 'kick' }
+  if (at.pokeAgoTicks < POKE_TICKS) return { kind: 'poke' }
   if (at.scoredAgoTicks < CELEBRATE_TICKS) {
     return { kind: 'celebrate', frame: Math.floor(at.scoredAgoTicks / CELEBRATE_FRAME_TICKS) & 1 }
   }
@@ -850,6 +885,8 @@ export function spriteFor(pose: Pose, facing: number): { sprite: Sprite; mirror:
       return { sprite: frames.run[runFrameOf(pose.distanceM)]!, mirror }
     case 'kick':
       return { sprite: frames.kick, mirror }
+    case 'poke':
+      return { sprite: frames.poke, mirror }
     case 'celebrate':
       return { sprite: frames.celebrate[pose.frame]!, mirror }
     case 'throwIn':
