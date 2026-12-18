@@ -106,7 +106,8 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   steal. Force bands scale odds, reach and cards ([ADR-0020](docs/adr/0020-force-on-steal-and-tackle.md)).
   Only the ball is clean, only an opponent a foul, both a roll on `tackling`
   (`tackleOutcome`). The first foul of a tick stands: no later tackle or steal that tick
-  counts, by either side. The physics flags a foul and how it happened; the referee books it
+  counts, by either side. Whoever wins the ball with a steal or a tackle is out of reach of
+  both for 0.5 s (`graceTicks`, [ADR-0026](docs/adr/0026-grace-after-winning-the-ball.md)). The physics flags a foul and how it happened; the referee books it
   (`CARDS`; a second yellow is red; a red puts the player out of play, ignored by every
   system, and `walkingOff`: the physics walks them at 2.5 m/s to the nearer touchline, the
   renderer draws them with a red card overhead, then they are parked beyond it), giving a penalty in the box, else a free kick. At a penalty the keeper guesses a side.

@@ -203,6 +203,11 @@ export interface PlayerBody {
   /** Ticks before a failed steal can be tried again. */
   stealCooldownTicks: number
   /**
+   * Ticks left out of reach of steals and tackles after winning the ball with one (ADR-0026):
+   * nobody can steal from them, tackle them, or tackle the ball off them while > 0.
+   */
+  graceTicks: number
+  /**
    * The opposing carrier this player is locked on (#57), or `NO_PLAYER`: within 1.5 m of them, kept
    * until 2.5 m. Locked and holding no direction, the player shadows the carrier, goal-side.
    */

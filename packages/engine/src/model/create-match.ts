@@ -123,6 +123,7 @@ function lineUp(team: TeamSheet, side: Side): PlayerBody[] {
       stealAsked: false,
       stealForce: 1,
       stealCooldownTicks: 0,
+      graceTicks: 0,
       lockedOn: NO_PLAYER,
       tackleTicks: 0,
       sliding: false,

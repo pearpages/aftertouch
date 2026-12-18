@@ -26,6 +26,7 @@ import {
   STEAL_TAKES_TO_M,
   TACKLE_KNOCK_M_PER_TICK,
   TACKLE_OPPONENT_WITHIN_M,
+  WON_BALL_GRACE_TICKS,
 } from '../../model/tuning/physics.ts'
 
 /**
@@ -51,6 +52,7 @@ export function advanceTackles(state: MatchState): void {
     p.tackleAsked = false
     p.stealAsked = false
     if (p.stealCooldownTicks > 0) p.stealCooldownTicks -= 1
+    if (p.graceTicks > 0) p.graceTicks = live ? p.graceTicks - 1 : 0
     // A foul earlier this tick killed the ball: a later tackle, by either side, comes too late.
     if (!live || p.outOfPlay || state.foul.by !== NO_PLAYER) {
       p.tackleTicks = 0
@@ -75,6 +77,8 @@ function steal(state: MatchState, i: number): void {
   const p = state.players[i]!
   const victim = p.lockedOn
   const carrier = state.players[victim]!
+  // Out of reach after winning the ball (ADR-0026): no try, so no roll and no cooldown.
+  if (carrier.graceTicks > 0) return
   // Nobody steals from a keeper's hands (#45).
   const outcome =
     state.ball.hands !== NO_PLAYER
@@ -107,6 +111,7 @@ function steal(state: MatchState, i: number): void {
   ball.passTo = NO_PLAYER
   ball.aftertouch.ticksLeft = 0
   p.lockedOn = NO_PLAYER
+  p.graceTicks = WON_BALL_GRACE_TICKS
   emit(state, { type: 'tackle', tick: state.tick, at: matchMinute(state), player: i, won: true })
 }
 
@@ -129,9 +134,14 @@ function resolve(state: MatchState, i: number): void {
   const reach = tackleReachM(p.params, p.tackleForce)
   const bx = ball.x - p.x
   const by = ball.y - p.y
-  // A ball in a keeper's hands cannot be tackled away (#45).
+  // A ball in a keeper's hands cannot be tackled away (#45), nor one an opponent just won (ADR-0026).
+  const owner = state.players[ball.lastTouch]
+  const ownerInGrace = owner !== undefined && owner.side !== p.side && owner.graceTicks > 0
   const reachesBall =
-    ball.hands === NO_PLAYER && ball.z < KICK_HEIGHT_M && bx * bx + by * by <= reach * reach
+    ball.hands === NO_PLAYER &&
+    !ownerInGrace &&
+    ball.z < KICK_HEIGHT_M &&
+    bx * bx + by * by <= reach * reach
   const victim = opponentInReach(state, i, reach)
   // Roll only when it decides something, so the PRNG's sequence depends on real contests.
   const roll = reachesBall && victim !== NO_PLAYER ? nextFloat(state.rng) : 0
@@ -162,6 +172,7 @@ function resolve(state: MatchState, i: number): void {
     ball.carrier = NO_PLAYER
     ball.passTo = NO_PLAYER
     ball.aftertouch.ticksLeft = 0
+    p.graceTicks = WON_BALL_GRACE_TICKS
   } else {
     foul(state, i, victim, foulKind(p, state.players[victim]!))
   }
@@ -214,7 +225,8 @@ function opponentInReach(state: MatchState, i: number, reach: number): number {
   let bestD2 = reach * reach
   for (let j = 0; j < state.players.length; j++) {
     const o = state.players[j]!
-    if (o.side === p.side || o.outOfPlay) continue
+    // An opponent in grace after winning the ball is out of reach (ADR-0026).
+    if (o.side === p.side || o.outOfPlay || o.graceTicks > 0) continue
     const dx = o.x - p.x
     const dy = o.y - p.y
     const d2 = dx * dx + dy * dy

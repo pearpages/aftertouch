@@ -7,6 +7,7 @@ import {
   SLIDE_TICKS,
   STAND_TACKLE_TICKS,
   STEAL_COOLDOWN_TICKS,
+  WON_BALL_GRACE_TICKS,
 } from '../../model/tuning/physics.ts'
 import { FIRM, FULL, SOFT } from '../../model/tackle.ts'
 import { advanceLocks } from './lock.ts'
@@ -330,6 +331,44 @@ describe('lock, steal and reach (#57)', () => {
     expect(full.events.map((e) => e.type)).toEqual(['tackle', 'foul'])
     expect(full.ball.lastTouch).toBe(14)
     expect(tries(FIRM).foul.by).toBe(NO_PLAYER)
+  })
+
+  it('gives whoever wins the ball half a second of grace, with a steal or a clean tackle (ADR-0026)', () => {
+    const stolen = duel(1)
+    sure(stolen, 5, 1)
+    tick(stolen)
+    stolen.players[5]!.stealAsked = true
+    tick(stolen)
+    expect(stolen.ball.lastTouch).toBe(5)
+    expect(stolen.players[5]!.graceTicks).toBe(WON_BALL_GRACE_TICKS)
+    tick(stolen, WON_BALL_GRACE_TICKS)
+    expect(stolen.players[5]!.graceTicks).toBe(0)
+
+    const tackled = scene(1, 0, 0, 0) // the ball 1 m ahead, nobody in the way
+    opponentNear(tackled)
+    tackled.players[5]!.tackleAsked = true
+    run(tackled, 6)
+    expect(tackled.ball.lastTouch).toBe(5)
+    expect(tackled.players[5]!.graceTicks).toBeGreaterThan(0)
+  })
+
+  it('in grace, the winner is out of reach: no steal tried, no foul, no tackle taking the ball', () => {
+    // Away 14 took the ball from home 5, who is still locked on them at full force.
+    const state = duel(1)
+    Object.assign(state.players[14]!, { graceTicks: WON_BALL_GRACE_TICKS })
+    sure(state, 5, -1)
+    for (let t = 0; t < WON_BALL_GRACE_TICKS - 1; t++) {
+      Object.assign(state.players[5]!, { lockedOn: 14, stealAsked: true, stealForce: FULL })
+      advanceTackles(state)
+    }
+    expect(state.events).toEqual([])
+    expect(state.players[5]!.stealCooldownTicks).toBe(0)
+    // A tackle reaching both the ball and them does nothing either.
+    Object.assign(state.players[5]!, { tackleAsked: true, tackleForce: FULL })
+    advanceTackles(state)
+    expect(state.events).toEqual([])
+    expect(state.foul.by).toBe(NO_PLAYER)
+    expect(state.ball.lastTouch).toBe(14)
   })
 
   it('ignores a steal from a player who is not locked', () => {
