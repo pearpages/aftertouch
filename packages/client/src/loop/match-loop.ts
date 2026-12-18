@@ -11,7 +11,18 @@ import {
 import { followTarget, newCamera } from '../camera/camera.ts'
 import { toDirection } from '../input/direction.ts'
 import { TACTIC_KEYS, type TacticKey } from '../input/tactics.ts'
-import type { Charge, InputSource, InputState, Renderer, WallClock } from '../ports.ts'
+import {
+  SILENT,
+  type AudioOut,
+  type Charge,
+  type InputSource,
+  type InputState,
+  type Renderer,
+  type SoundSettings,
+  type WallClock,
+} from '../ports.ts'
+import { soundDirector } from '../sound/director.ts'
+import { adjustSound, DEFAULT_SOUND, gainOf, type SoundKey } from '../sound/settings.ts'
 import { stepsDue } from './fixed-step.ts'
 
 export interface MatchLoop {
@@ -41,8 +52,12 @@ export const TOSS_MS = 3000
 export const FULL_PASS_POWER_TICKS = 48
 /** Ticks F or D must be held without the ball for a full-force tackle or steal (0.5 s, ADR-0020). */
 export const FULL_FORCE_TICKS = 30
+/** How long the volume meter stays on screen after M, − or +, in milliseconds. */
+export const SOUND_SHOWN_MS = 1500
 /** With the tactic keys on, both sides start on key 5, 4-4-2 Balanced, forward (index 4). */
 const START_TACTIC_KEY = 4
+
+const SOUND_KEYS: readonly SoundKey[] = ['mute', 'quieter', 'louder']
 
 /** The power of a key held for `ticks`: 0 for a one-tick tap, 1 from `fullTicks`. */
 export const powerOf = (ticks: number, fullTicks: number): number =>
@@ -80,7 +95,9 @@ export function chargeOf(
  * longer it was held, or without the ball to steal, harder the longer; sprint held to sprint, switch to take the next player nearest the ball), moves the
  * camera after the ball, and draws once. Pause stops and resumes the match on each press; the
  * engine knows nothing of it, since no tick runs while paused. The engine's AI plays everyone else. At full time it calls `onFullTime` once with the match report, and keeps drawing.
- * The outside world comes in through `deps`, so a test drives it with fakes.
+ * After every tick the sound director hears it and plays into `deps.audio` (#27); M, − and +
+ * change the sound settings. The outside world comes in through `deps`, so a test drives it
+ * with fakes.
  *
  * @example
  * const loop = createMatchLoop(sheet, { clock, input, renderer })
@@ -88,9 +105,18 @@ export function chargeOf(
  */
 export function createMatchLoop(
   sheet: MatchSheet,
-  deps: { clock: WallClock; input: InputSource; renderer: Renderer },
+  deps: { clock: WallClock; input: InputSource; renderer: Renderer; audio?: AudioOut },
   options: {
     onFullTime?: (report: MatchReport) => void
+    /**
+     * The match's sound (#27): `crowd: false` empties the stands (Training); `settings` are
+     * the last ones kept, and `onSettings` gets each change, for the host to keep.
+     */
+    sound?: {
+      crowd?: boolean
+      settings?: SoundSettings
+      onSettings?: (settings: SoundSettings) => void
+    }
     /** A prepared state to play from instead of the kickoff (a drill, #85); the sheet must match it. */
     from?: MatchState
     /**
@@ -144,6 +170,12 @@ export function createMatchLoop(
   let commandsSent = 0
   let cancel: (() => void) | null = null
   let reported = false
+  const audio = deps.audio ?? SILENT
+  const sound = soundDirector(state, audio, { crowd: options.sound?.crowd ?? true })
+  let soundSettings = options.sound?.settings ?? DEFAULT_SOUND
+  /** Until when the volume meter shows; −∞ until a sound key is pressed. */
+  let soundShownUntilMs = -Infinity
+  audio.volume(gainOf(soundSettings))
 
   const remember = () => {
     state.players.forEach((p, i) => {
@@ -163,6 +195,7 @@ export function createMatchLoop(
     }
     commandsSent += commands.length
     step(state, commands)
+    sound.afterTick(state)
     followTarget(camera, state.ball.x, state.ball.y)
   }
 
@@ -237,12 +270,15 @@ export function createMatchLoop(
       const toss = (nowMs - tossFromMs) / TOSS_MS
       lastMs = nowMs
       if (toss < 1) {
-        drawFrame(0, toss)
+        changeSound(deps.input.read(), nowMs)
+        sound.frame(state, false)
+        drawFrame(0, toss, nowMs)
         return
       }
       tossFromMs = -1
     }
     const held = deps.input.read()
+    changeSound(held, nowMs)
     if (held.pause && !pauseHeld) paused = !paused
     pauseHeld = held.pause
     if (held.quit && !quitHeld && !quit && options.onQuit) {
@@ -263,10 +299,26 @@ export function createMatchLoop(
       reported = true
       options.onFullTime?.(buildReport(state))
     }
-    drawFrame(due.alpha, null)
+    sound.frame(state, paused)
+    drawFrame(due.alpha, null, nowMs)
   }
 
-  const drawFrame = (alpha: number, toss: number | null) =>
+  /**
+   * Each press of M, − or + changes the sound, plays a blip to hear it, and shows the meter.
+   * They are presses, read once (`InputState`), so this reads them from the frame's first read.
+   */
+  const changeSound = (held: InputState, nowMs: number) => {
+    for (const key of SOUND_KEYS) {
+      if (!held[key]) continue
+      soundSettings = adjustSound(soundSettings, key)
+      audio.volume(gainOf(soundSettings))
+      audio.play('blip', 1)
+      options.sound?.onSettings?.(soundSettings)
+      soundShownUntilMs = nowMs + SOUND_SHOWN_MS
+    }
+  }
+
+  const drawFrame = (alpha: number, toss: number | null, nowMs: number) =>
     deps.renderer.draw({
       state,
       previous,
@@ -278,6 +330,7 @@ export function createMatchLoop(
       canQuit: options.onQuit !== undefined,
       charge: chargeOf(shootTicks, passTicks, tackling, stealing),
       toss,
+      sound: nowMs < soundShownUntilMs ? soundSettings : null,
     })
 
   // Drill tactics start both sides on key 5, the human's last so its banner shows.
@@ -303,6 +356,7 @@ export function createMatchLoop(
     stop() {
       cancel?.()
       cancel = null
+      audio.crowd(0)
     },
   }
 }

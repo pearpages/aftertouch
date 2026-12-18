@@ -158,7 +158,8 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
 - **A fixed-step loop with an accumulator** (`loop/`): the engine steps at 60 Hz and the
   renderer interpolates the last two states, ≤ 5 steps a frame.
 - **Folders:** `loop/` (fixed step, match), `input/` (keyboard, I J K L to binary
-  angles), `camera/` (view size, lagged follow, clamped), `render/` (pixel screen,
+  angles), `camera/` (view size, lagged follow, clamped), `sound/` (director, settings, Web
+  Audio), `render/` (pixel screen,
   bitmap font, integer scale, sprites, ball, goal, flag, referee, lock ring, kits, markers, red cards, moments, depth, renderer), `ports.ts`, `index.ts` (`startMatch`).
 - **Pixels:** a 384 × 216 canvas at 5 px per metre, integer-scaled, smoothing off.
   `pixelScreen(host)` (#125) owns that canvas for the match and every demo screen: the view,
@@ -186,11 +187,29 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   tackles and D steals at once. Aftertouch is the
   direction still held just after a kick, never after a pass. Space pauses, showing summary and keys (and Esc or Q to quit, when the host passed `onQuit`; in play the first press pauses). 1–0 set
   our tactic (in drills: Shift, rival's).
+- **Sound** (`sound/`, #27, [ADR-0028](docs/adr/0028-match-sound-from-log-and-state.md)).
+  The loop hands every tick to the **sound director** (`soundDirector`), which decides what
+  sounds and tells an `AudioOut`; it only reads the state, so the engine and its hash are
+  untouched. Three layers: the referee and the crowd's moments from the event log (a foul
+  clashes and whistles; a won steal jabs; half and full time blow; the kickoff and a penalty whistle once set; a shot or a
+  card gasps; a goal roars, the crowd up for 4 s); the ball from its state tick by tick, since
+  the log keeps no touches (a kick when it becomes untouchable, a trap when the last touch
+  changes, a bounce, the woodwork or the net from a sharp untouched jolt) and the players
+  from theirs (a tackle begun: a slide scrapes, a standing one jabs; a missed steal jabs);
+  and the crowd's
+  murmur, set each frame from how near either goal the ball is (neutral ground: both ends
+  alike), lower when dead, hushed when paused. Each cue has a minimum gap, so a burst of
+  steps never stutters. Training has no crowd. `webAudioOut` synthesises it all (square and
+  triangle waves, coarse noise; no recordings, P1), resumes on the first key and goes quiet
+  in a hidden tab. M, − and + are presses, read once each (− and + by character, so any
+  layout works); `settings.ts` steps the volume 0–10 on a squared curve and keeps it in local
+  storage (`aftertouch.sound`), parsed at the edge. A meter (`Frame.sound`) shows for 1.5 s.
+  `startMatch` takes `sound: false` for a silent match.
 - **A recording is the sheet, the seed and the human's commands:** replays, tests, bug reports.
 - **Menus (pause, tactic, subs) are drawn on the canvas in pixel art**, no HTML overlay
   ([ADR-0009](docs/adr/0009-canvas-menus.md)).
 - **The outside world sits behind small interfaces** (`ports.ts`): `Renderer`, `InputSource`,
-  `WallClock`, later `AudioOut`. Its logic is tested with fakes.
+  `WallClock`, `AudioOut`. Its logic is tested with fakes.
 - **Training mode: drills** (#84, #124), shipped in the demo
   ([ADR-0024](docs/adr/0024-demo-screens-on-canvas-and-public-training.md)): the engine's
   `training/` holds them as data, places one (`placeDrill`: the clock stopped, so there is
@@ -208,8 +227,9 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
 
   ```ts
   playMatch(el: HTMLElement, sheet: MatchSheet): Promise<MatchReport> // resolves at full time
-  startMatch(el, sheet, { onFullTime, onQuit? }): { stop(), loop } // the same, with a handle to stop it;
-  //   onQuit lets Esc or Q on the pause screen quit (the demo passes it; the manager need not)
+  startMatch(el, sheet, { onFullTime, onQuit?, sound? }): { stop(), loop } // the same, with a handle to stop it;
+  //   onQuit lets Esc or Q on the pause screen quit (the demo passes it; the manager need not);
+  //   sound: false plays it silent
   simulateMatch(sheet: MatchSheet): MatchReport // the engine, headless
   ```
 

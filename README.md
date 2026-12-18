@@ -26,13 +26,21 @@ mise trust && mise install && pnpm install
 ## Usage
 
 ```sh
-pnpm dev               # the demo: I J K L run, F shoot, D pass, W sprint, S switch, Space pause, 1–0 tactic
+pnpm dev               # the demo: I J K L run, F shoot, D pass, W sprint, S switch, Space pause, 1–0 tactic, M sound
 pnpm test -- --run     # every test, once
 pnpm build             # the demo into packages/demo/dist
 ```
 
 The demo opens with a short, silent intro (any key, click or tap skips it), then a menu: PLAY
 MATCH or TRAINING, with the arrows (or W and S) and Enter, the mouse or a tap.
+
+A match sounds like one: the referee's whistle at the kickoff, every foul and both breaks, the
+ball at each kick, touch, bounce and off the woodwork, and a crowd that murmurs, rises as the
+ball nears either goal, gasps at a chance and roars at a goal. Every sound is synthesised in the
+browser, retro, with no recordings. Tackles sound too: a slide scrapes the grass, a standing
+tackle or a steal jabs at the ball, a foul thuds before the whistle. Training sounds the same, to empty stands. M turns the
+sound off and on, − and + set the volume (a meter shows it for a moment), and the game
+remembers both for the next match.
 
 Space pauses the match and shows the score, the goals, the stats so far and the keys; Esc or Q
 there quits to the menu (in play, the first press pauses). At full time the report follows the whistle: the score, the goals and

@@ -3,10 +3,13 @@ import { browserClock } from './browser-clock.ts'
 import { keyboardInput } from './input/keyboard.ts'
 import { createMatchLoop, type MatchLoop } from './loop/match-loop.ts'
 import { canvasRenderer } from './render/canvas-renderer.ts'
+import { browserSound } from './sound/browser-sound.ts'
 
 /**
  * Plays a match in `host`: adds the screen, listens to the keyboard and runs the loop, after a
- * coin toss that shows which way each team plays. The
+ * coin toss that shows which way each team plays, with sound unless `sound: false` (#27: the
+ * referee, the ball and the crowd; M, − and + set it, and the settings are kept for the next
+ * match). The
  * sheet must already be valid (`validateSheet`). `onFullTime` gets the match report once, at
  * full time; the screen stays until `stop`, which removes it and the listeners.
  *
@@ -23,14 +26,18 @@ export function startMatch(
     onFullTime?: (report: MatchReport) => void
     /** Lets Q on the pause screen quit (#126): called once, then the host stops the match. */
     onQuit?: () => void
+    /** Plays the match's sound; true unless the host turns it off. */
+    sound?: boolean
   } = {},
 ): { stop(): void; loop: MatchLoop } {
+  const { sound: withSound = true, ...rest } = options
   const renderer = canvasRenderer(host)
   const input = keyboardInput(window)
+  const sound = browserSound(withSound)
   const loop = createMatchLoop(
     sheet,
-    { clock: browserClock, input, renderer },
-    { ...options, toss: true },
+    { clock: browserClock, input, renderer, audio: sound.audio },
+    { ...rest, toss: true, sound: { crowd: true, ...sound.settings } },
   )
   loop.start()
   return {
@@ -39,6 +46,7 @@ export function startMatch(
       loop.stop()
       input.dispose()
       renderer.dispose()
+      sound.audio.dispose()
     },
   }
 }
@@ -64,4 +72,14 @@ export {
 } from './render/pixel-screen.ts'
 export { textWidthPx, type Align } from './render/pixel-font.ts'
 export { VIEW_HEIGHT_PX, VIEW_WIDTH_PX } from './camera/camera.ts'
-export type { Camera, Frame, InputSource, InputState, Renderer, WallClock } from './ports.ts'
+export type {
+  AudioOut,
+  Camera,
+  Frame,
+  InputSource,
+  InputState,
+  Renderer,
+  SoundCue,
+  SoundSettings,
+  WallClock,
+} from './ports.ts'

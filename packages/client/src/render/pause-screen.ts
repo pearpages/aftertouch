@@ -13,6 +13,7 @@ export const KEY_BINDINGS: readonly (readonly [string, string])[] = [
   ['W', 'Sprint'],
   ['S', 'Switch player'],
   ['1–0', 'Tactic'],
+  ['M · − +', 'Sound · volume'],
   ['Space', 'Resume'],
 ]
 
