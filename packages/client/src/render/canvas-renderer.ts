@@ -10,6 +10,7 @@ import {
   FORCE_FULL_FROM,
   PASS_INTO_SPACE_FROM,
   forceBand,
+  NO_PLAYER,
 } from '@aftertouch/engine'
 import { PIXELS_PER_METRE, VIEW_HEIGHT_PX, VIEW_WIDTH_PX } from '../camera/camera.ts'
 import type { Camera, Charge, Frame, Renderer } from '../ports.ts'
@@ -406,12 +407,14 @@ function drawBodies(
   const { state, previous, alpha, camera, sheet } = frame
   const { restart } = state
   // The carrier the human's player is locked on (#57), marked at their feet.
-  const locked = state.players[frame.controlled]?.lockedOn ?? -1
+  const locked = state.players[frame.controlled]?.lockedOn ?? NO_PLAYER
   // The rival with the ball at their feet or in their hands, marked over their head.
   const humanSide = state.control.side
-  const held = state.ball.carrier !== -1 ? state.ball.carrier : state.ball.hands
+  const held = state.ball.carrier !== NO_PLAYER ? state.ball.carrier : state.ball.hands
   const rivalWithBall =
-    humanSide !== 'none' && held >= 0 && state.players[held]!.side !== humanSide ? held : -1
+    humanSide !== 'none' && held !== NO_PLAYER && state.players[held]!.side !== humanSide
+      ? held
+      : NO_PLAYER
   art.kicks.observe(state.ball, state.tick)
   const scored = {
     home: scoredAgoTicks(state.events, 'home', state.tick, CELEBRATE_TICKS),
@@ -651,7 +654,7 @@ function drawBall(ctx: CanvasRenderingContext2D, frame: Frame, art: ReturnType<t
   ctx.fillStyle = 'rgba(0, 0, 0, 0.3)'
   ctx.fillRect(sx - Math.floor(shadowW / 2) + 1, sy, shadowW, shadowH)
   // Turning only while it rolls on the grass; in the air or in hands it holds its frame.
-  const rolling = ball.z < 0.05 && ball.hands === -1
+  const rolling = ball.z < 0.05 && ball.hands === NO_PLAYER
   const distanceM = art.rolled.advance(
     0,
     rolling ? Math.hypot(ball.vx, ball.vy) : 0,

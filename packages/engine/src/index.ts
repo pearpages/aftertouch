@@ -21,6 +21,7 @@ export {
 export { TICKS_PER_SECOND } from './model/time.ts'
 export { FORCE_FIRM_FROM, FORCE_FULL_FROM, PASS_INTO_SPACE_FROM } from './model/tuning/physics.ts'
 export type { Command } from './model/command.ts'
+export { NO_PLAYER } from './model/state.ts'
 export type { MatchState, Ball, PlayerBody, Control } from './model/state.ts'
 export type { PlayerParams } from './model/attributes.ts'
 export type { EngineEvent } from './model/events.ts'

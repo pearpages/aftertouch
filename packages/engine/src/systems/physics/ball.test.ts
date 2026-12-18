@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { aSheet } from '@aftertouch/contract/testing'
 import { matchInPlay as createMatch } from '../../testing.ts'
-import type { MatchState, PlayerBody } from '../../model/state.ts'
+import { NO_PLAYER, type MatchState, type PlayerBody } from '../../model/state.ts'
 import {
   GOAL_DEPTH_M,
   GOAL_HALF_WIDTH_M,
@@ -379,7 +379,7 @@ describe('a penalty kick (#17)', () => {
   const penalty = (aimX: number, guess: 'left' | 'right' | 'stay') => {
     const state = emptyPitch()
     Object.assign(state.restart, { waiting: true, taker: 14, kind: 'penalty', x: 0, y: SPOT_Y })
-    Object.assign(state.ball, { x: 0, y: SPOT_Y, z: 0, vx: 0, vy: 0, vz: 0, lastTouch: -1 })
+    Object.assign(state.ball, { x: 0, y: SPOT_Y, z: 0, vx: 0, vy: 0, vz: 0, lastTouch: NO_PLAYER })
     const facing = angleOf(aimX, -PITCH_HALF_LENGTH_M - SPOT_Y)
     Object.assign(state.players[14]!, {
       x: 0,
@@ -445,7 +445,7 @@ describe('a pass (#69)', () => {
     Object.assign(state.players[slot]!, { x, y })
   /** The first player after the passer to touch the ball, within `ticks`. */
   const reached = (state: MatchState, ticks = 300) => {
-    if (state.ball.lastTouch === -1) run(state, 1)
+    if (state.ball.lastTouch === NO_PLAYER) run(state, 1)
     for (let t = 0; t < ticks && state.ball.lastTouch === 0; t++) run(state, 1)
     return state.ball.lastTouch
   }

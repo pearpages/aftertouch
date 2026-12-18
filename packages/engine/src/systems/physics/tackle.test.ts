@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { aSheet } from '@aftertouch/contract/testing'
 import { matchInPlay } from '../../testing.ts'
-import type { MatchState } from '../../model/state.ts'
+import { NO_PLAYER, type MatchState } from '../../model/state.ts'
 import {
   SLIDE_DOWN_TICKS,
   SLIDE_TICKS,
@@ -17,7 +17,7 @@ import { advanceTackles } from './tackle.ts'
 const scene = (bx: number, by: number, x: number, y: number, vx = 0) => {
   const state = matchInPlay(aSheet())
   state.players.forEach((p, i) => Object.assign(p, { x: -30 + (i % 11) * 3, y: i < 11 ? -45 : 45 }))
-  Object.assign(state.ball, { x: bx, y: by, z: 0, lastTouch: -1 })
+  Object.assign(state.ball, { x: bx, y: by, z: 0, lastTouch: NO_PLAYER })
   Object.assign(state.players[5]!, { x, y, vx, vy: 0, facing: 0, intent: vx > 0 ? 0 : null })
   return state
 }
@@ -67,7 +67,7 @@ describe('tackles', () => {
     expect(state.events).toEqual([
       expect.objectContaining({ type: 'tackle', player: 5, won: true }),
     ])
-    expect(state.foul.by).toBe(-1)
+    expect(state.foul.by).toBe(NO_PLAYER)
   })
 
   it('fouls an opponent it reaches before the ball, for the referee to give', () => {
@@ -141,7 +141,7 @@ describe('tackles', () => {
     Object.assign(state.players[14]!, { x: 1.5, y: 0, outOfPlay: true })
     state.players[5]!.tackleAsked = true
     run(state, 6)
-    expect(state.foul.by).toBe(-1)
+    expect(state.foul.by).toBe(NO_PLAYER)
     const off = scene(0.5, 0, 0, 0)
     Object.assign(off.players[5]!, { outOfPlay: true, tackleAsked: true })
     run(off, 1)
@@ -232,11 +232,11 @@ describe('lock, steal and reach (#57)', () => {
     expect(state.players[5]!.lockedOn).toBe(14)
     state.players[5]!.y = -2.6
     advanceLocks(state)
-    expect(state.players[5]!.lockedOn).toBe(-1)
+    expect(state.players[5]!.lockedOn).toBe(NO_PLAYER)
     // Not from 2 m: the lock is taken at 1.5.
     state.players[5]!.y = -2
     advanceLocks(state)
-    expect(state.players[5]!.lockedOn).toBe(-1)
+    expect(state.players[5]!.lockedOn).toBe(NO_PLAYER)
   })
 
   it('locks no still player (#85), unless the human has taken them over', () => {
@@ -244,7 +244,7 @@ describe('lock, steal and reach (#57)', () => {
     state.players[5]!.still = true
     state.control.player = 6
     tick(state)
-    expect(state.players[5]!.lockedOn).toBe(-1)
+    expect(state.players[5]!.lockedOn).toBe(NO_PLAYER)
     state.control.player = 5
     advanceLocks(state)
     expect(state.players[5]!.lockedOn).toBe(14)
@@ -254,7 +254,7 @@ describe('lock, steal and reach (#57)', () => {
     const state = duel(1)
     state.ball.x = 10
     advanceLocks(state)
-    expect(state.players[5]!.lockedOn).toBe(-1)
+    expect(state.players[5]!.lockedOn).toBe(NO_PLAYER)
   })
 
   it('shadows the carrier goal-side while locked and holding no direction', () => {
@@ -287,7 +287,7 @@ describe('lock, steal and reach (#57)', () => {
     expect(state.events).toEqual([
       expect.objectContaining({ type: 'tackle', player: 5, won: true }),
     ])
-    expect(state.foul.by).toBe(-1)
+    expect(state.foul.by).toBe(NO_PLAYER)
     // The ball is at the stealer's feet, on the far side from the carrier.
     expect(state.ball.y).toBeLessThan(state.players[5]!.y)
   })
@@ -315,7 +315,7 @@ describe('lock, steal and reach (#57)', () => {
       const state = duel(1)
       sure(state, 5, -1) // a steal that never wins the ball
       tick(state)
-      for (let t = 0; t < 200 && state.foul.by === -1; t++) {
+      for (let t = 0; t < 200 && state.foul.by === NO_PLAYER; t++) {
         Object.assign(state.players[5]!, {
           stealAsked: true,
           stealForce: force,
@@ -329,7 +329,7 @@ describe('lock, steal and reach (#57)', () => {
     expect(full.foul).toMatchObject({ by: 5, on: 14, kind: 'standing' })
     expect(full.events.map((e) => e.type)).toEqual(['tackle', 'foul'])
     expect(full.ball.lastTouch).toBe(14)
-    expect(tries(FIRM).foul.by).toBe(-1)
+    expect(tries(FIRM).foul.by).toBe(NO_PLAYER)
   })
 
   it('ignores a steal from a player who is not locked', () => {

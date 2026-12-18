@@ -4,7 +4,7 @@ import { commandBuffer, type Command } from '../../model/command.ts'
 import { matchInPlay as createMatch } from '../../testing.ts'
 import { GOAL_HALF_WIDTH_M, PITCH_HALF_LENGTH_M } from '../../model/pitch.ts'
 import { angleOf, cosOf, sinOf } from '../../math/angle.ts'
-import type { MatchState } from '../../model/state.ts'
+import { NO_PLAYER, type MatchState } from '../../model/state.ts'
 import {
   AI_PENALTY_AIM_TICKS,
   AI_PENALTY_INSIDE_POST_M,
@@ -64,7 +64,7 @@ describe('AI v0', () => {
     // 0.8 m behind them, away from the goal they attack (+y): nearer than it used to count as
     // "at their feet", but not yet theirs. They turn back for it, not on for goal.
     Object.assign(state.players[9]!, { x: 0, y: 10, facing: 256 })
-    Object.assign(state.ball, { x: 0, y: 9.2, carrier: -1, lastTouch: 20 })
+    Object.assign(state.ball, { x: 0, y: 9.2, carrier: NO_PLAYER, lastTouch: 20 })
     const sent = forSlot(state, 9)
     expect(sent.map((c) => c.type)).not.toContain('kick')
     expect(sent).toContainEqual({ type: 'move', player: 9, direction: 768 })

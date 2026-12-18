@@ -16,7 +16,7 @@ import { stepsDue } from './fixed-step.ts'
 
 export interface MatchLoop {
   readonly state: MatchState
-  /** The slot the human controls now (the engine switches it), or −1 in a match with no human. */
+  /** The slot the human controls now (the engine switches it), or `NO_PLAYER` in a match with no human. */
   readonly controlled: number
   /**
    * Commands sent so far: a move each time the arrows change or control passes to another

@@ -1,6 +1,6 @@
 import { FORMATIONS, type Formation, type Position, type Side } from '@aftertouch/contract'
 import { PITCH_HALF_LENGTH_M } from './pitch.ts'
-import type { MatchState, PlayerBody } from './state.ts'
+import { NO_PLAYER, type MatchState, type PlayerBody } from './state.ts'
 
 /** How deep each position lines up, as a share of the own half from the halfway line. */
 const DEPTH: Readonly<Record<Position, number>> = { GK: 0.95, DF: 0.66, MF: 0.38, FW: 0.15 }
@@ -66,7 +66,7 @@ export function reform(state: MatchState, side: Side, formation: Formation): voi
     p.kickoffX = place.x
     p.kickoffY = place.y
   }
-  const human = state.control.player === -1 ? null : state.players[state.control.player]!
+  const human = state.control.player === NO_PLAYER ? null : state.players[state.control.player]!
   const others = outfield.filter((p) => p !== human)
   if (human !== null && outfield.includes(human) && counts[human.position] > 0) {
     let nearest = -1

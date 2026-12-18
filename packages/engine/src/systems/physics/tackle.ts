@@ -2,7 +2,7 @@ import { cosOf, sinOf } from '../../math/angle.ts'
 import { matchMinute } from '../../model/clock.ts'
 import { emit } from '../../model/events.ts'
 import { nextFloat } from '../../math/rng.ts'
-import type { FoulKind, MatchState, PlayerBody } from '../../model/state.ts'
+import { NO_PLAYER, type FoulKind, type MatchState, type PlayerBody } from '../../model/state.ts'
 import {
   FULL,
   SOFT,
@@ -52,13 +52,15 @@ export function advanceTackles(state: MatchState): void {
     p.stealAsked = false
     if (p.stealCooldownTicks > 0) p.stealCooldownTicks -= 1
     // A foul earlier this tick killed the ball: a later tackle, by either side, comes too late.
-    if (!live || p.outOfPlay || state.foul.by !== -1) {
+    if (!live || p.outOfPlay || state.foul.by !== NO_PLAYER) {
       p.tackleTicks = 0
       continue
     }
     const ready = p.tackleTicks === 0 && p.downTicks === 0
-    if (stealAsked && ready && p.lockedOn !== -1 && p.stealCooldownTicks === 0) steal(state, i)
-    else if (asked && ready && opponentInReach(state, i, TACKLE_OPPONENT_WITHIN_M) !== -1) start(p)
+    if (stealAsked && ready && p.lockedOn !== NO_PLAYER && p.stealCooldownTicks === 0)
+      steal(state, i)
+    else if (asked && ready && opponentInReach(state, i, TACKLE_OPPONENT_WITHIN_M) !== NO_PLAYER)
+      start(p)
     if (p.tackleTicks > 0) resolve(state, i)
   }
 }
@@ -75,13 +77,13 @@ function steal(state: MatchState, i: number): void {
   const carrier = state.players[victim]!
   // Nobody steals from a keeper's hands (#45).
   const outcome =
-    state.ball.hands !== -1
+    state.ball.hands !== NO_PLAYER
       ? 'none'
       : stealOutcome(stealChance(p.params, carrier.params), p.stealForce, nextFloat(state.rng))
   if (outcome === 'foul') {
     emit(state, { type: 'tackle', tick: state.tick, at: matchMinute(state), player: i, won: false })
     foul(state, i, victim, 'standing')
-    p.lockedOn = -1
+    p.lockedOn = NO_PLAYER
     return
   }
   if (outcome === 'none') {
@@ -101,10 +103,10 @@ function steal(state: MatchState, i: number): void {
   ball.vy = uy * STEAL_KNOCK_M_PER_TICK
   ball.vz = 0
   ball.lastTouch = i
-  ball.carrier = -1
-  ball.passTo = -1
+  ball.carrier = NO_PLAYER
+  ball.passTo = NO_PLAYER
   ball.aftertouch.ticksLeft = 0
-  p.lockedOn = -1
+  p.lockedOn = NO_PLAYER
   emit(state, { type: 'tackle', tick: state.tick, at: matchMinute(state), player: i, won: true })
 }
 
@@ -129,13 +131,13 @@ function resolve(state: MatchState, i: number): void {
   const by = ball.y - p.y
   // A ball in a keeper's hands cannot be tackled away (#45).
   const reachesBall =
-    ball.hands === -1 && ball.z < KICK_HEIGHT_M && bx * bx + by * by <= reach * reach
+    ball.hands === NO_PLAYER && ball.z < KICK_HEIGHT_M && bx * bx + by * by <= reach * reach
   const victim = opponentInReach(state, i, reach)
   // Roll only when it decides something, so the PRNG's sequence depends on real contests.
-  const roll = reachesBall && victim !== -1 ? nextFloat(state.rng) : 0
+  const roll = reachesBall && victim !== NO_PLAYER ? nextFloat(state.rng) : 0
   const outcome = tackleOutcome(
     reachesBall,
-    victim !== -1,
+    victim !== NO_PLAYER,
     roll,
     cleanChanceAt(p.params, p.tackleForce),
   )
@@ -157,8 +159,8 @@ function resolve(state: MatchState, i: number): void {
     ball.vz = 0
     ball.lastTouch = i
     ball.untouchableTicks = KICK_CLEAR_TICKS
-    ball.carrier = -1
-    ball.passTo = -1
+    ball.carrier = NO_PLAYER
+    ball.passTo = NO_PLAYER
     ball.aftertouch.ticksLeft = 0
   } else {
     foul(state, i, victim, foulKind(p, state.players[victim]!))
@@ -205,10 +207,10 @@ function end(p: PlayerBody): void {
   p.sliding = false
 }
 
-/** The nearest opponent within `reach` of slot `i`, or −1. */
+/** The nearest opponent within `reach` of slot `i`, or `NO_PLAYER`. */
 function opponentInReach(state: MatchState, i: number, reach: number): number {
   const p = state.players[i]!
-  let best = -1
+  let best = NO_PLAYER
   let bestD2 = reach * reach
   for (let j = 0; j < state.players.length; j++) {
     const o = state.players[j]!

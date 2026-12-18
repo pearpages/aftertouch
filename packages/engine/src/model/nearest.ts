@@ -1,12 +1,13 @@
 import type { Side } from '@aftertouch/contract'
-import type { MatchState } from './state.ts'
+import { NO_PLAYER, type MatchState } from './state.ts'
 import { KICK_HEIGHT_M, KICK_REACH_M } from './tuning/physics.ts'
 
 /**
- * The slot of `side`'s player nearest (x, y), or −1. Skips the slot `except` (−1 skips none),
- * the sent off, and the keeper unless `withKeeper`. A tie goes to the lower slot. Allocates nothing (P11).
+ * The slot of `side`'s player nearest (x, y), or `NO_PLAYER`. Skips the slot `except`
+ * (`NO_PLAYER` skips none), the sent off, and the keeper unless `withKeeper`. A tie goes to the
+ * lower slot. Allocates nothing (P11).
  *
- * @example nearestTo(state, 'home', state.ball.x, state.ball.y, -1, false)
+ * @example nearestTo(state, 'home', state.ball.x, state.ball.y, NO_PLAYER, false)
  */
 export function nearestTo(
   state: MatchState,
@@ -16,7 +17,7 @@ export function nearestTo(
   except: number,
   withKeeper: boolean,
 ): number {
-  let best = -1
+  let best = NO_PLAYER
   let bestD2 = Infinity
   for (let i = 0; i < state.players.length; i++) {
     const p = state.players[i]!

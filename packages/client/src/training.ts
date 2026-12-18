@@ -90,5 +90,6 @@ export {
   type DrillCard,
   type DrillEnd,
 } from '@aftertouch/engine/training'
+export { NO_PLAYER } from '@aftertouch/engine'
 
 export { TACTIC_KEYS, tacticLabel, type TacticKey } from './input/tactics.ts'

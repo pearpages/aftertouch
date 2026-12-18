@@ -74,7 +74,7 @@ export interface Frame {
   /** How far between the previous tick and this one the screen is, 0–1. */
   readonly alpha: number
   readonly camera: Camera
-  /** The slot of the player the human controls, or −1 when nobody does. */
+  /** The slot of the player the human controls, or `NO_PLAYER` when nobody does. */
   readonly controlled: number
   readonly sheet: MatchSheet
   /** The human paused the match: nothing steps until they resume. */

@@ -1,5 +1,5 @@
 import { hasBall } from '../../model/nearest.ts'
-import type { MatchState } from '../../model/state.ts'
+import { NO_PLAYER, type MatchState } from '../../model/state.ts'
 import { LOCK_BREAK_M, LOCK_M } from '../../model/tuning/physics.ts'
 
 /**
@@ -12,7 +12,7 @@ import { LOCK_BREAK_M, LOCK_M } from '../../model/tuning/physics.ts'
 export function advanceLocks(state: MatchState): void {
   const live = state.clock.phase === 'play' && state.restart.inTicks === 0 && !state.restart.waiting
   const last = state.ball.lastTouch
-  const carrier = live && last !== -1 && hasBall(state, last) ? last : -1
+  const carrier = live && last !== NO_PLAYER && hasBall(state, last) ? last : NO_PLAYER
   const c = state.players[carrier]
   for (let i = 0; i < state.players.length; i++) {
     const p = state.players[i]!
@@ -25,12 +25,12 @@ export function advanceLocks(state: MatchState): void {
       p.downTicks > 0 ||
       p.sliding
     ) {
-      p.lockedOn = -1
+      p.lockedOn = NO_PLAYER
       continue
     }
     const dx = c.x - p.x
     const dy = c.y - p.y
     const within = p.lockedOn === carrier ? LOCK_BREAK_M : LOCK_M
-    p.lockedOn = dx * dx + dy * dy <= within * within ? carrier : -1
+    p.lockedOn = dx * dx + dy * dy <= within * within ? carrier : NO_PLAYER
   }
 }

@@ -7,6 +7,12 @@ import type { Clock } from './clock.ts'
 import type { EngineEvent } from './events.ts'
 
 /**
+ * No player: what a field that holds a player's slot (who last touched the ball, who fouled,
+ * the nearest found) holds when there is nobody. Never a real slot, which runs 0–21.
+ */
+export const NO_PLAYER = -1
+
+/**
  * Everything about a match in progress: plain data that can be cloned, hashed and replayed
  * (P2, P10). The systems change it in place inside `step`; nothing else does.
  */
@@ -21,7 +27,7 @@ export interface MatchState {
   events: EngineEvent[]
   /** A dead ball waiting to come back into play. */
   restart: Restart
-  /** A foul the physics saw this tick, for the referee to give: −1 for none. */
+  /** A foul the physics saw this tick, for the referee to give: `NO_PLAYER` for none. */
   foul: Foul
   /**
    * The card a drill has the referee show for every foul instead of rolling one, so the drill
@@ -51,18 +57,18 @@ export const NO_HOLD = -2
 export interface Control {
   /** The human's side, or 'none' when the AI plays both (a simulated match). */
   readonly side: HumanSide
-  /** The controlled player's slot, or −1 with no human. */
+  /** The controlled player's slot, or `NO_PLAYER` with no human. */
   player: number
   /** A switch command asked to change player this tick. */
   switchRequested: boolean
   /**
-   * After a switch, the ball's last touch when it was made (−1 a loose ball): control stays
+   * After a switch, the ball's last touch when it was made (`NO_PLAYER` a loose ball): control stays
    * with the chosen player, not following the ball, until someone else touches it. −2 when no
    * switch holds control.
    */
   heldTouch: number
   /**
-   * The team-mate whose touch last took control, or −1 (#55): a touch hands control over once,
+   * The team-mate whose touch last took control, or `NO_PLAYER` (#55): a touch hands control over once,
    * so a switch made while the side keeps the ball is not undone by the same touch.
    */
   received: number
@@ -70,7 +76,7 @@ export interface Control {
 
 /** A foul seen by the physics and given by the referee in the same tick. */
 export interface Foul {
-  /** The slot that fouled, or −1 for none. */
+  /** The slot that fouled, or `NO_PLAYER` for none. */
   by: number
   on: number
   x: number
@@ -104,7 +110,7 @@ export interface Restart {
   waiting: boolean
   /**
    * The taker's slot while `waiting`, and after their kick until another player touches the
-   * ball (so a goal straight from a penalty is known); otherwise −1.
+   * ball (so a goal straight from a penalty is known); otherwise `NO_PLAYER`.
    */
   taker: number
   /** Ticks the ball has waited for its taker (the AI's takes it after a short delay). */
@@ -119,25 +125,25 @@ export interface Ball {
   vx: number
   vy: number
   vz: number
-  /** The slot of the last player to touch it, or −1. */
+  /** The slot of the last player to touch it, or `NO_PLAYER`. */
   lastTouch: number
   /** Ticks left when no player can touch it, just after a kick. */
   untouchableTicks: number
   /**
-   * The slot of the player with it under close control (#68), or −1. A touch sets it; a kick,
+   * The slot of the player with it under close control (#68), or `NO_PLAYER`. A touch sets it; a kick,
    * a pass, a block, a parry, a tackle, a steal or a restart frees it, so a passer has to reach
    * the ball again, nearest of all, to take it back.
    */
   carrier: number
-  /** The team-mate a pass in flight is going to (#75), or −1: into space, or not a pass. A touch clears it. */
+  /** The team-mate a pass in flight is going to (#75), or `NO_PLAYER`: into space, or not a pass. A touch clears it. */
   passTo: number
   /**
    * The pass in flight went into space (#92): `passTo` is its runner, who has the human's
-   * control at once and, holding no direction, runs onto it. Read only while `passTo` ≠ −1.
+   * control at once and, holding no direction, runs onto it. Read only while `passTo` !== `NO_PLAYER`.
    */
   passIntoSpace: boolean
   /**
-   * The keeper holding it in their hands (#45), or −1. No rival can take it until they kick or
+   * The keeper holding it in their hands (#45), or `NO_PLAYER`. No rival can take it until they kick or
    * pass it, or carry it out of their box.
    */
   hands: number
@@ -197,7 +203,7 @@ export interface PlayerBody {
   /** Ticks before a failed steal can be tried again. */
   stealCooldownTicks: number
   /**
-   * The opposing carrier this player is locked on (#57), or −1: within 1.5 m of them, kept
+   * The opposing carrier this player is locked on (#57), or `NO_PLAYER`: within 1.5 m of them, kept
    * until 2.5 m. Locked and holding no direction, the player shadows the carrier, goal-side.
    */
   lockedOn: number

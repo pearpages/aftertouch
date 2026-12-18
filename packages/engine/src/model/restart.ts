@@ -1,6 +1,6 @@
 import type { Side } from '@aftertouch/contract'
 import { cosOf, sinOf, type BinaryAngle } from '../math/angle.ts'
-import type { MatchState, RestartKind } from './state.ts'
+import { NO_PLAYER, type MatchState, type RestartKind } from './state.ts'
 
 /**
  * Calls a restart: the ball is dead for `inTicks`, then the referee sets up `kind` for `side`
@@ -24,7 +24,7 @@ export function awardRestart(
   restart.x = x
   restart.y = y
   restart.waiting = false
-  restart.taker = -1
+  restart.taker = NO_PLAYER
   restart.waitedTicks = 0
 }
 

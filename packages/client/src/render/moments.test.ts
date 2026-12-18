@@ -1,4 +1,4 @@
-import type { EngineEvent } from '@aftertouch/engine'
+import { NO_PLAYER, type EngineEvent } from '@aftertouch/engine'
 import { describe, expect, it } from 'vitest'
 import { kickWatch, scoredAgoTicks } from './moments.ts'
 
@@ -16,7 +16,7 @@ describe('kickWatch: a kick read off the ball', () => {
     kicks.observe({ vx: 0.05, vy: 0, lastTouch: 2 }, 1)
     kicks.observe({ vx: 0.1, vy: 0, lastTouch: 2 }, 2)
     kicks.observe({ vx: 0.05, vy: 0, lastTouch: 2 }, 3)
-    kicks.observe({ vx: 0.5, vy: 0, lastTouch: -1 }, 4)
+    kicks.observe({ vx: 0.5, vy: 0, lastTouch: NO_PLAYER }, 4)
     expect(kicks.agoTicks(2, 5)).toBe(Infinity)
   })
 
@@ -24,7 +24,7 @@ describe('kickWatch: a kick read off the ball', () => {
     const kicks = kickWatch()
     kicks.observe({ vx: 0, vy: 0, lastTouch: 1 }, 100)
     kicks.observe({ vx: 0.4, vy: 0, lastTouch: 1 }, 101)
-    kicks.observe({ vx: 0, vy: 0, lastTouch: -1 }, 0)
+    kicks.observe({ vx: 0, vy: 0, lastTouch: NO_PLAYER }, 0)
     expect(kicks.agoTicks(1, 5)).toBe(Infinity)
   })
 })

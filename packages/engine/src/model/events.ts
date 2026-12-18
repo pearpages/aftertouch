@@ -16,7 +16,7 @@ export type EngineEvent =
       readonly type: 'goal'
       /** The side the goal counts for, own goals included. */
       readonly side: Side
-      /** The slot of the last player to touch the ball, or −1 if nobody had. */
+      /** The slot of the last player to touch the ball, or `NO_PLAYER` if nobody had. */
       readonly scorer: number
       readonly ownGoal: boolean
       /** Straight from a penalty kick. */

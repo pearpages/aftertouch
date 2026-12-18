@@ -8,6 +8,7 @@ import { IN_POSITION_M, LANE_STEP_M } from '../model/tuning/ai.ts'
 import { step } from '../pipeline/step.ts'
 import { DRILLS } from './catalogue.ts'
 import { placeDrill, drillEnd, slotOf, type Drill } from './drill.ts'
+import { NO_PLAYER } from '../model/state.ts'
 
 const pass: Drill = {
   name: 'test-pass',
@@ -60,12 +61,12 @@ describe('placeDrill: a drill becomes a match state', () => {
     const { name, group, tryThis, players, human } = pass
     const loose: Drill = { name, group, tryThis, players, human, ball: { x: 3, y: 5 } }
     const { state } = placeDrill(loose)
-    expect(state.ball).toMatchObject({ x: 3, y: 5, lastTouch: -1, carrier: -1 })
+    expect(state.ball).toMatchObject({ x: 3, y: 5, lastTouch: NO_PLAYER, carrier: NO_PLAYER })
   })
 
   it('starts in play: no kickoff to wait for, nothing dead', () => {
     const { state } = placeDrill(pass)
-    expect(state.restart).toMatchObject({ waiting: false, taker: -1, inTicks: 0 })
+    expect(state.restart).toMatchObject({ waiting: false, taker: NO_PLAYER, inTicks: 0 })
     expect(state.tick).toBe(0)
     expect(state.events).toEqual([])
   })

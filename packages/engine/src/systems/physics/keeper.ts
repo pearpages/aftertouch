@@ -1,7 +1,7 @@
 import { nextFloat } from '../../math/rng.ts'
 import { defendedEnd } from '../../model/ends.ts'
 import { GOAL_HALF_WIDTH_M, inPenaltyArea, PITCH_HALF_LENGTH_M } from '../../model/pitch.ts'
-import type { MatchState } from '../../model/state.ts'
+import { NO_PLAYER, type MatchState } from '../../model/state.ts'
 import {
   CATCH_BELOW_M_PER_TICK,
   CATCH_HALF_AT_M_PER_TICK,
@@ -83,7 +83,7 @@ export function advanceKeepers(state: MatchState): void {
 export function keeperHands(state: MatchState, k: number): void {
   const { ball } = state
   const p = state.players[k]!
-  if (ball.hands !== -1 || p.outOfPlay || p.downTicks > 0 || p.sliding) return
+  if (ball.hands !== NO_PLAYER || p.outOfPlay || p.downTicks > 0 || p.sliding) return
   if (ball.z >= DIVE_HEIGHT_M) return
   const shooter = state.players[ball.lastTouch]
   if (shooter === undefined || shooter.side === p.side) return
@@ -107,8 +107,8 @@ export function keeperHands(state: MatchState, k: number): void {
     caught = nextFloat(state.rng) < p.params.catchChance * (1 - 0.5 * over)
   }
   ball.lastTouch = k
-  ball.carrier = -1
-  ball.passTo = -1
+  ball.carrier = NO_PLAYER
+  ball.passTo = NO_PLAYER
   ball.aftertouch.ticksLeft = 0
   ball.vz = 0
   if (caught) {

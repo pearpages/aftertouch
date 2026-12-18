@@ -8,7 +8,7 @@ import {
 import { cosOf, sinOf, type BinaryAngle } from '../math/angle.ts'
 import { createMatch } from '../model/create-match.ts'
 import { PITCH_HALF_WIDTH_M, PLAYABLE_MARGIN_M } from '../model/pitch.ts'
-import type { MatchState, RestartKind } from '../model/state.ts'
+import { NO_PLAYER, type MatchState, type RestartKind } from '../model/state.ts'
 import { TICKS_PER_SECOND } from '../model/time.ts'
 import { BLOCK_SIDEWAYS, TACTIC_NARROW } from '../model/tuning/ai.ts'
 import { attackPushM, blockLineM } from '../model/tactic.ts'
@@ -108,7 +108,7 @@ export function placeDrill(drill: Drill): { sheet: MatchSheet; state: MatchState
   state.homeEnd = -1
   state.clock.stopped = true
   state.restart.waiting = false
-  state.restart.taker = -1
+  state.restart.taker = NO_PLAYER
   state.restart.inTicks = 0
   const aside = { home: 0, away: 0 }
   state.players.forEach((p, slot) => {
@@ -147,8 +147,8 @@ export function placeDrill(drill: Drill): { sheet: MatchSheet; state: MatchState
   } else {
     ball.x = drill.ball!.x
     ball.y = drill.ball!.y
-    ball.lastTouch = -1
-    ball.carrier = -1
+    ball.lastTouch = NO_PLAYER
+    ball.carrier = NO_PLAYER
   }
   anchorToLayout(state)
   control.player = slotOf(drill.human)
@@ -163,7 +163,7 @@ export function placeDrill(drill: Drill): { sheet: MatchSheet; state: MatchState
  */
 function anchorToLayout(state: MatchState): void {
   const { ball } = state
-  const owner = ball.lastTouch === -1 ? undefined : state.players[ball.lastTouch]
+  const owner = ball.lastTouch === NO_PLAYER ? undefined : state.players[ball.lastTouch]
   for (const p of state.players) {
     if (p.outOfPlay) continue
     // First half: home attacks +y, the formation is not mirrored.

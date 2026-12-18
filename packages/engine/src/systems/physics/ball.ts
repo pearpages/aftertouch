@@ -10,7 +10,7 @@ import {
   inPenaltyArea,
   PITCH_HALF_LENGTH_M,
 } from '../../model/pitch.ts'
-import type { Ball, MatchState, PlayerBody } from '../../model/state.ts'
+import { NO_PLAYER, type Ball, type MatchState, type PlayerBody } from '../../model/state.ts'
 import {
   DIVE_GUESS,
   DIVE_SPEED_M_PER_TICK,
@@ -77,18 +77,18 @@ export function advanceBall(state: MatchState, aftertouch: AftertouchStrategy): 
     state.players[i]!.kickPower = -1
     state.players[i]!.kickIsPass = false
   }
-  if (ball.hands !== -1 && hold(state)) return
+  if (ball.hands !== NO_PLAYER && hold(state)) return
   // A ball at a carrier's feet moves as they move this tick, not as they moved the last: a
   // turn right round at a sprint would otherwise carry it out of their reach (#132).
   const held = carrier(state)
-  if (held !== -1 && ball.z === 0) {
+  if (held !== NO_PLAYER && ball.z === 0) {
     ball.vx = state.players[held]!.vx
     ball.vy = state.players[held]!.vy
   }
   steer(state, aftertouch)
   fly(ball)
-  let homeKeeper = -1
-  let awayKeeper = -1
+  let homeKeeper = NO_PLAYER
+  let awayKeeper = NO_PLAYER
   for (let i = 0; i < state.players.length; i++) {
     if (state.players[i]!.position !== 'GK') continue
     if (state.players[i]!.side === 'home') homeKeeper = i
@@ -98,8 +98,8 @@ export function advanceBall(state: MatchState, aftertouch: AftertouchStrategy): 
     ball.x += ball.vx / SUBSTEPS
     ball.y += ball.vy / SUBSTEPS
     if (live && !state.restart.waiting) {
-      if (homeKeeper !== -1) keeperHands(state, homeKeeper)
-      if (awayKeeper !== -1) keeperHands(state, awayKeeper)
+      if (homeKeeper !== NO_PLAYER) keeperHands(state, homeKeeper)
+      if (awayKeeper !== NO_PLAYER) keeperHands(state, awayKeeper)
     }
     for (let end = -1; end <= 1; end += 2) {
       bounceOffPost(ball, -GOAL_HALF_WIDTH_M, end * PITCH_HALF_LENGTH_M)
@@ -109,7 +109,7 @@ export function advanceBall(state: MatchState, aftertouch: AftertouchStrategy): 
     catchInNet(ball)
   }
   // Just after a pass only its team-mate may take it, so a short pass reaches them (#79).
-  const touchable = ball.untouchableTicks === 0 || ball.passTo !== -1
+  const touchable = ball.untouchableTicks === 0 || ball.passTo !== NO_PLAYER
   if (live && touchable && !state.restart.waiting) touch(state)
   if (ball.untouchableTicks > 0) ball.untouchableTicks -= 1
 }
@@ -124,30 +124,30 @@ function kick(state: MatchState): void {
     // A restart waiting for its taker: nobody else may play the ball.
     if (state.restart.waiting && i !== state.restart.taker) continue
     // A ball in a keeper's hands: only they may kick it (#45).
-    if (ball.hands !== -1 && i !== ball.hands) continue
+    if (ball.hands !== NO_PLAYER && i !== ball.hands) continue
     const dx = ball.x - p.x
     const dy = ball.y - p.y
     if (dx * dx + dy * dy > KICK_REACH_M * KICK_REACH_M) continue
     const power = p.kickPower
     ball.lastTouch = i
-    ball.hands = -1
+    ball.hands = NO_PLAYER
     ball.untouchableTicks = KICK_CLEAR_TICKS
-    ball.carrier = -1
-    ball.passTo = -1
+    ball.carrier = NO_PLAYER
+    ball.passTo = NO_PLAYER
     let angle = p.facing
     let passM = 0
     if (p.kickIsPass) {
       // A pass to the nearest team-mate in front or level (#69), or held past
       // PASS_INTO_SPACE_FROM into space (#70); with nobody in front or level, into space too.
-      const mate = power < PASS_INTO_SPACE_FROM ? passTarget(state, i) : -1
+      const mate = power < PASS_INTO_SPACE_FROM ? passTarget(state, i) : NO_PLAYER
       let aimX: number
       let aimY: number
       // How far past the exact range the spot is, 0 up to PASS_SPACE_EXACT_UP_TO_M and 1 at
       // the longest ball into space; 0 to a team-mate.
       let beyond = 0
       ball.passTo = mate
-      ball.passIntoSpace = mate === -1
-      if (mate !== -1) {
+      ball.passIntoSpace = mate === NO_PLAYER
+      if (mate !== NO_PLAYER) {
         aimX = state.players[mate]!.x
         aimY = state.players[mate]!.y
       } else {
@@ -172,7 +172,7 @@ function kick(state: MatchState): void {
       angle = angleOf(dx, dy)
       passM = Math.sqrt(dx * dx + dy * dy)
       // Into space, the team-mate who gets to the spot first runs onto it (#92).
-      if (mate === -1) ball.passTo = runnerFor(state, i, ball.x + dx, ball.y + dy)
+      if (mate === NO_PLAYER) ball.passTo = runnerFor(state, i, ball.x + dx, ball.y + dy)
     }
     if (state.restart.waiting && state.restart.kind === 'throwIn') {
       // A throw, by hand: softer, a little lofted, never steered.
@@ -205,11 +205,11 @@ function kick(state: MatchState): void {
 
 /**
  * The runner of a pass into space (#92): the team-mate who reaches (x, y) first at top speed,
- * never the keeper; a drill's still player too, who runs onto it (#100); −1 with nobody.
+ * never the keeper; a drill's still player too, who runs onto it (#100); `NO_PLAYER` with nobody.
  */
 function runnerFor(state: MatchState, passer: number, x: number, y: number): number {
   const p = state.players[passer]!
-  let best = -1
+  let best = NO_PLAYER
   let bestTicks = Infinity
   for (let i = 0; i < state.players.length; i++) {
     const mate = state.players[i]!
@@ -229,15 +229,15 @@ function runnerFor(state: MatchState, passer: number, x: number, y: number): num
 /**
  * Who a pass goes to (#69): the nearest team-mate within 22.5° of the passer's facing, its own
  * eighth of the turn (#105); else the nearest within 45°; else the nearest within 90°, level
- * beside them; never one behind: −1 with nobody in front or level, and the pass goes into space.
+ * beside them; never one behind: `NO_PLAYER` with nobody in front or level, and the pass goes into space.
  */
 function passTarget(state: MatchState, passer: number): number {
   const p = state.players[passer]!
-  let aimed = -1
+  let aimed = NO_PLAYER
   let aimedD2 = Infinity
-  let inFront = -1
+  let inFront = NO_PLAYER
   let inFrontD2 = Infinity
-  let level = -1
+  let level = NO_PLAYER
   let levelD2 = Infinity
   for (let i = 0; i < state.players.length; i++) {
     const mate = state.players[i]!
@@ -260,7 +260,7 @@ function passTarget(state: MatchState, passer: number): number {
       levelD2 = d2
     }
   }
-  return aimed !== -1 ? aimed : inFront !== -1 ? inFront : level
+  return aimed !== NO_PLAYER ? aimed : inFront !== NO_PLAYER ? inFront : level
 }
 
 /**
@@ -411,7 +411,7 @@ function hold(state: MatchState): boolean {
   const { ball } = state
   const p = state.players[ball.hands]!
   if (p.outOfPlay || !inPenaltyArea(p.x, p.y, defendedEnd(state, p.side))) {
-    ball.hands = -1
+    ball.hands = NO_PLAYER
     return false
   }
   ball.x = p.x
@@ -502,7 +502,7 @@ function catchInNet(ball: Ball): void {
 function touch(state: MatchState): void {
   const { ball } = state
   if (ball.z > TOUCH_HEIGHT_M) return
-  let nearest = -1
+  let nearest = NO_PLAYER
   let best = TOUCH_REACH_M * TOUCH_REACH_M
   for (let i = 0; i < state.players.length; i++) {
     const p = state.players[i]!
@@ -510,19 +510,19 @@ function touch(state: MatchState): void {
     const dx = ball.x - p.x
     const dy = ball.y - p.y
     const d2 = dx * dx + dy * dy
-    if (d2 <= best && (nearest === -1 || d2 < best)) {
+    if (d2 <= best && (nearest === NO_PLAYER || d2 < best)) {
       nearest = i
       best = d2
     }
   }
   let owner = carrier(state)
   if (
-    nearest !== -1 &&
-    (owner === -1 || state.players[nearest]!.side !== state.players[owner]!.side)
+    nearest !== NO_PLAYER &&
+    (owner === NO_PLAYER || state.players[nearest]!.side !== state.players[owner]!.side)
   ) {
     owner = nearest
   }
-  if (owner === -1) return
+  if (owner === NO_PLAYER) return
   const p = state.players[owner]!
   if (
     owner !== ball.lastTouch &&
@@ -534,8 +534,8 @@ function touch(state: MatchState): void {
     ball.vy = -ball.vy * BLOCK_KEEP
     ball.lastTouch = owner
     ball.untouchableTicks = KICK_CLEAR_TICKS
-    ball.carrier = -1
-    ball.passTo = -1
+    ball.carrier = NO_PLAYER
+    ball.passTo = NO_PLAYER
     ball.aftertouch.ticksLeft = 0
     return
   }
@@ -557,17 +557,17 @@ function touch(state: MatchState): void {
   if (ball.aftertouch.by !== owner) ball.aftertouch.ticksLeft = 0
   ball.lastTouch = owner
   ball.carrier = owner
-  ball.passTo = -1
+  ball.passTo = NO_PLAYER
 }
 
-/** The player with the ball under close control, while it is still within their kicking reach and they can play it; else −1. */
+/** The player with the ball under close control, while it is still within their kicking reach and they can play it; else `NO_PLAYER`. */
 function carrier(state: MatchState): number {
   const { ball } = state
   const p = state.players[ball.carrier]
-  if (p === undefined || !canPlay(p)) return -1
+  if (p === undefined || !canPlay(p)) return NO_PLAYER
   const dx = ball.x - p.x
   const dy = ball.y - p.y
-  return dx * dx + dy * dy <= KICK_REACH_M * KICK_REACH_M ? ball.carrier : -1
+  return dx * dx + dy * dy <= KICK_REACH_M * KICK_REACH_M ? ball.carrier : NO_PLAYER
 }
 
 /** On their feet: not sent off, sliding, down or diving. */

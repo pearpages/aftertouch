@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { aSheet } from '@aftertouch/contract/testing'
-import type { MatchState } from '@aftertouch/engine'
+import { NO_PLAYER, type MatchState } from '@aftertouch/engine'
 import {
   NO_INPUT,
   type Frame,
@@ -53,7 +53,7 @@ const fakeRenderer = () => {
 const inPlay = (state: MatchState) => {
   for (const p of state.players) Object.assign(p, { x: p.kickoffX, y: p.kickoffY })
   state.restart.waiting = false
-  state.restart.taker = -1
+  state.restart.taker = NO_PLAYER
 }
 
 const setup = () => {

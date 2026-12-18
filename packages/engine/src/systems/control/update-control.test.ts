@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { aSheet } from '@aftertouch/contract/testing'
 import { matchInPlay as createMatch } from '../../testing.ts'
-import type { MatchState } from '../../model/state.ts'
+import { NO_PLAYER, type MatchState } from '../../model/state.ts'
 import { updateControl } from './update-control.ts'
 
 /** A home match with every player far away, so each test places only the ones it needs. */
 const scene = (humanSide: 'home' | 'away' | 'none' = 'home') => {
   const state = createMatch(aSheet({ humanSide }))
   state.players.forEach((p, i) => Object.assign(p, { x: -30 + (i % 11) * 2, y: -40 }))
-  Object.assign(state.ball, { x: 0, y: 20, lastTouch: -1 })
+  Object.assign(state.ball, { x: 0, y: 20, lastTouch: NO_PLAYER })
   return state
 }
 const place = (state: MatchState, slot: number, x: number, y: number) =>
@@ -59,7 +59,7 @@ describe('who the human controls', () => {
     place(state, 5, 0, 0)
     place(state, 9, 0, 20)
     state.control.player = 5
-    Object.assign(state.ball, { x: 0, y: 14, lastTouch: 5, carrier: -1, passTo: 9 })
+    Object.assign(state.ball, { x: 0, y: 14, lastTouch: 5, carrier: NO_PLAYER, passTo: 9 })
     updateControl(state)
     expect(state.control.player).toBe(5)
     state.ball.y = 15.5
@@ -73,7 +73,7 @@ describe('who the human controls', () => {
     place(state, 9, 3, 20)
     place(state, 10, -10, 20)
     state.control.player = 5
-    Object.assign(state.ball, { x: 0, y: 14, lastTouch: 5, carrier: -1, passTo: -1 })
+    Object.assign(state.ball, { x: 0, y: 14, lastTouch: 5, carrier: NO_PLAYER, passTo: NO_PLAYER })
     updateControl(state)
     expect(state.control.player).toBe(5)
     Object.assign(state.ball, { x: 1, y: 16 })
@@ -114,7 +114,7 @@ describe('who the human controls', () => {
     const parried = scene()
     place(parried, 5, 0, 30)
     parried.control.player = 5
-    Object.assign(parried.ball, { lastTouch: 0, carrier: -1 })
+    Object.assign(parried.ball, { lastTouch: 0, carrier: NO_PLAYER })
     updateControl(parried)
     expect(parried.control.player).toBe(5)
   })
@@ -229,7 +229,7 @@ describe('who the human controls', () => {
     expect(away.players[away.control.player]!.side).toBe('away')
     const none = scene('none')
     updateControl(none)
-    expect(none.control.player).toBe(-1)
+    expect(none.control.player).toBe(NO_PLAYER)
   })
 
   it('hands the human their side’s restart taker, the keeper for a goal kick too (#59)', () => {
@@ -264,7 +264,7 @@ describe('who the human controls', () => {
       x: 0,
       y: 1,
       lastTouch: 5,
-      carrier: -1,
+      carrier: NO_PLAYER,
       passTo: 9,
       passIntoSpace: true,
     })
@@ -282,7 +282,7 @@ describe('who the human controls', () => {
       x: 0,
       y: 1,
       lastTouch: 5,
-      carrier: -1,
+      carrier: NO_PLAYER,
       passTo: 9,
       passIntoSpace: false,
     })

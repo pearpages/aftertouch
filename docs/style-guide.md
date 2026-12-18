@@ -50,6 +50,9 @@ the additions are for a 60 Hz physics engine. Why the engine is shaped this way:
   ending in `assertNever`.
 - **No magic numbers.** Each system has a `tuning.ts`: every constant named, with its unit and
   a comment on why it has that value.
+- **"Nobody" is `NO_PLAYER`.** A field or result that holds a player's slot (who touched the
+  ball, who fouled, the nearest found) holds `NO_PLAYER` when there is nobody, never a bare
+  `-1`. The client and the demo use it too.
 - **Vectors as scalars.** Positions and velocities are `x`/`y` (and `z` for the ball) fields,
   and helpers write into an `out` argument, so the tick allocates nothing.
 - **Errors.** Validating a match sheet returns a `Result`; it never throws. The engine throws
