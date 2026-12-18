@@ -172,6 +172,8 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   Over the head (`markers.ts`): the human's magenta arrow, the rival-with-the-ball's red
   one, the energy and power bars, and a booked player's yellow card to the final whistle,
   beside the arrow and under the bars; a test checks the colours stand apart and nothing overlaps (#120).
+  The referee's banner (`calls.ts`): a foul, a card or a penalty with who fouled, their team
+  and shirt number ("YELLOW CARD · MADRID 9", #143), the stoppage board and a new tactic.
   Ball: 7 × 7 px, rolling panels, heights at 8 px/m; score by minute, each side's red cards
   beside its name, stacked front card leftmost, a new one flashing white for 2 s
   (`red-cards.ts`, #121).

@@ -17,7 +17,6 @@ import type { Camera, Charge, Frame, Renderer } from '../ports.ts'
 import { pixelScreen, type Paint } from './pixel-screen.ts'
 import { tossCoin, tossWinner } from './toss.ts'
 import { pauseScreen } from './pause-screen.ts'
-import { tacticBanner } from '../input/tactics.ts'
 import { BALL_FRAMES, BALL_SIZE_PX, ballFrameOf, ballShadowOf, paintBallFrames } from './ball.ts'
 import { BALL, drawOrder } from './depth.ts'
 import {
@@ -49,6 +48,7 @@ import { RED_CARD, RED_CARD_EDGE, flashesWhite, redCardStack, stackWidth } from 
 import { refereeTracker, type RefereeBody } from './referee.ts'
 import { ringAt } from './lock-ring.ts'
 import { kickWatch, scoredAgoTicks, tackleWatch } from './moments.ts'
+import { refereeCall } from './calls.ts'
 import {
   ATLAS,
   CELEBRATE_TICKS,
@@ -764,7 +764,7 @@ function drawScore(ctx: CanvasRenderingContext2D, frame: Frame): void {
   if (state.clock.phase !== 'play')
     banner(ctx, state.clock.phase === 'halfTime' ? 'HALF TIME' : 'FULL TIME')
   else {
-    const call = refereeCall(state)
+    const call = refereeCall(state.events, state.tick, whoFouled(frame))
     if (call !== null) banner(ctx, call)
   }
 }
@@ -854,24 +854,14 @@ function drawPauseScreen(ctx: CanvasRenderingContext2D, frame: Frame): void {
 const PAUSE_TOP_PX = 34
 const PAUSE_LINE_PX = 10
 
-/** How long a card, a penalty or the stoppage board stays on screen (1.5 s). */
-const CALL_TICKS = 90
-
-/**
- * The referee's latest card or penalty, the fourth official's stoppage board (+3), or a new
- * tactic (ADR-0021), while it is fresh, as banner text; otherwise null.
- */
-function refereeCall(state: Frame['state']): string | null {
-  for (let i = state.events.length - 1; i >= 0; i--) {
-    const event = state.events[i]!
-    if (state.tick - event.tick > CALL_TICKS) return null
-    if (event.type === 'penalty') return 'PENALTY'
-    if (event.type === 'redCard') return 'RED CARD'
-    if (event.type === 'yellowCard') return 'YELLOW CARD'
-    if (event.type === 'stoppageTime') return `+${event.minutes}`
-    if (event.type === 'tacticChange') return tacticBanner(event)
+/** A player as the referee's banner names them (#143): their team and shirt number. */
+function whoFouled(frame: Frame): (slot: number) => string {
+  const { state, sheet } = frame
+  return (slot) => {
+    const p = state.players[slot]!
+    const team = p.side === 'home' ? sheet.home : sheet.away
+    return `${team.name.toUpperCase()} ${shirtNumbers(sheet).get(p.id) ?? ''}`.trim()
   }
-  return null
 }
 
 function clockText(frame: Frame): string {
@@ -884,6 +874,9 @@ function clockText(frame: Frame): string {
 
 function banner(ctx: CanvasRenderingContext2D, text: string): void {
   ctx.font = '16px monospace'
+  // A long team name shrinks the text to fit the view, with a margin.
+  const fits = Math.floor((16 * (VIEW_WIDTH_PX - 24)) / ctx.measureText(text).width)
+  if (fits < 16) ctx.font = `${fits}px monospace`
   ctx.textBaseline = 'middle'
   const width = ctx.measureText(text).width + 16
   ctx.fillStyle = 'rgba(0, 0, 0, 0.6)'
