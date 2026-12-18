@@ -196,7 +196,9 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   `training/` holds them as data, places one (`placeDrill`: the clock stopped, so there is
   no time limit and the score bar shows no minute; unlisted players out of play,
   `still` ones without AI, `booked` ones on a yellow, and with `booking` the referee shows a
-  yellow for every foul instead of rolling, the state's `drillBooking`, null in a match) and
+  yellow for every foul instead of rolling, the state's `drillBooking`, null in a match;
+  with `restart: 'throwIn'` the run starts from a throw-in the human takes, set up as the
+  referee would, from a ball on the touchline) and
   says how a run ended (`drillEnd`, a foul with its card, once the card has shown for 2 s and
   a sent-off player has walked off), via the public
   `@aftertouch/engine/training`. Only `@aftertouch/client/training` (`startDrill`, frozen at

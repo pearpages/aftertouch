@@ -46,6 +46,26 @@ export const DRILLS: readonly Drill[] = [
     withBall: { side: 'home', n: 6 },
   },
   {
+    name: 'throw-in',
+    group: 'Throw-ins',
+    tryThis:
+      'Take the throw-in: aim with I J K L at one of your three team-mates and throw with D before the blue midfielder closes them down.',
+    // A throw-in on the right touchline in our half. Three team-mates wait to take it in three
+    // places: the full-back back towards our goal, a midfielder in the middle, a forward up the
+    // line. A blue midfielder waits 5 m off, goal-side of the ball and out of
+    // its first line, to press whoever gets it.
+    players: [
+      { side: 'home', n: 5, x: 34.3, y: -10 },
+      { side: 'home', n: 1, x: 27, y: -22 },
+      { side: 'home', n: 6, x: 22, y: -8 },
+      { side: 'home', n: 9, x: 30, y: 6 },
+      { side: 'away', n: 7, x: 29, y: -13 },
+    ],
+    human: { side: 'home', n: 5 },
+    ball: { x: 33.7, y: -10 },
+    restart: 'throwIn',
+  },
+  {
     name: 'win-it-back',
     group: 'Winning the ball back',
     tryThis:
