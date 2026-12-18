@@ -30,6 +30,8 @@ the additions are for a 60 Hz physics engine. Why the engine is shaped this way:
 
 - **Units in the engine** are metres, ticks and binary angles (0–1023, P9). A name carries its
   unit wherever it could be misread: `reachM`, `delayTicks`, `speedMPerTick`, `headingAngle`.
+- **No one-letter names.** A variable says what it holds: `player`, not `p`; `keeper`, not `k`;
+  `slot`, not `i`. Only coordinates keep their letters (`x`, `y`, `z`).
 - Names use the game's terms: *match sheet*, *match report*, *tick*, *stoppage time*,
   *aftertouch*, *restart*.
 

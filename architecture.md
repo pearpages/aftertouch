@@ -60,7 +60,7 @@ Folders in `packages/engine/src/`: `math/`, `model/`, `systems/<system>/`, `pipe
 | 2 | control | Which player the human controls | `updateControl(state)` |
 | 2 | ai | The commands for every player the human does not control | `decide(state, out)` |
 | 2 | fatigue | Stamina drain and its effect on params | `drain(state, params)` |
-| 1 | state | `MatchState`: plain, serialisable, clonable, hashable; pure queries over it (`nearestTo`) | Types and read-only queries |
+| 1 | state | `MatchState`: plain, serialisable, clonable, hashable; pure queries over it (`nearestTo`) and slot iterators that take a module-level step (`forEachKeeper`) | Types and read-only queries |
 | 1 | attributes | The **only** reader of raw attributes: a declarative curve table → `PlayerParams` at kickoff | `toParams(player)` |
 | 1 | events | The event log's types and the one way to append to it, used by every system | `emit(state, event)` |
 | 1 | tuning | Named constants with unit and reason, one file per system (`model/tuning/`) | Constants |
