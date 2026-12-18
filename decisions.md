@@ -36,7 +36,8 @@ accepted.
 | [0023](docs/adr/0023-striped-kits.md) | Striped kits: an optional stripe colour in contract version 2 | Accepted | 2026-12-08 |
 | [0024](docs/adr/0024-demo-screens-on-canvas-and-public-training.md) | Every demo screen on the canvas, and Training mode shipped through a public entry | Accepted | 2026-12-09 |
 | [0025](docs/adr/0025-fine-grid-for-demo-screens.md) | The demo's screens draw on a grid twice as fine as the match's | Accepted | 2026-12-09 |
-| [0026](docs/adr/0026-grace-after-winning-the-ball.md) | Half a second of grace for whoever wins the ball | Accepted | 2026-12-18 |
+| [0026](docs/adr/0026-grace-after-winning-the-ball.md) | Half a second of grace for whoever wins the ball | Superseded by 0027 | 2026-12-18 |
+| [0027](docs/adr/0027-grace-for-every-ball-won-from-a-rival.md) | Grace for every ball won from a rival, a touch included | Accepted | 2026-12-18 |
 
 ## Format
 

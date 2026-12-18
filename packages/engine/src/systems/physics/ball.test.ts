@@ -13,6 +13,7 @@ import {
   DIVE_GUESS,
   DIVE_TICKS,
   KICK_REACH_M,
+  WON_BALL_GRACE_TICKS,
 } from '../../model/tuning/physics.ts'
 import { angleOf } from '../../math/angle.ts'
 import { nextFloat } from '../../math/rng.ts'
@@ -260,6 +261,21 @@ describe('close control (#68, ADR-0016)', () => {
     Object.assign(rival, { x: state.ball.x + 0.1, y: state.ball.y + 0.4, intent: null })
     run(state, 1)
     expect(state.ball.lastTouch).toBe(14)
+  })
+
+  it('gives a rival who takes the ball off the carrier with a touch the grace of a ball won (ADR-0027)', () => {
+    const state = dribble(0.7, 90)
+    expect(state.players[0]!.graceTicks).toBe(0) // picking up a loose ball wins nothing
+    const mate = state.players[1]!
+    Object.assign(mate, { x: state.ball.x + 0.1, y: state.ball.y + 0.4, intent: null })
+    run(state, 1)
+    expect(mate.graceTicks).toBe(0) // nor does a team-mate near it
+    Object.assign(mate, { x: -36 })
+    const rival = state.players[14]!
+    Object.assign(rival, { x: state.ball.x + 0.1, y: state.ball.y + 0.4, intent: null })
+    run(state, 1)
+    expect(state.ball.lastTouch).toBe(14)
+    expect(rival.graceTicks).toBe(WON_BALL_GRACE_TICKS)
   })
 
   it('controls a pass at once, but a shot faster than 30 m/s bounces off (#101)', () => {

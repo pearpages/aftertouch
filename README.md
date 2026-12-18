@@ -75,7 +75,8 @@ with the ball you lock on (a pulsing yellow ring round their feet) and follow th
 F tackles anyone within 4 m, no lock needed; with nobody near, F does nothing. Without the
 ball, D and F fill a bar while held and act when let go: green is soft, amber firm, red full.
 A harder steal wins the ball more often, and only a full one can foul. Whoever wins the ball
-with a steal or a tackle has half a second's grace: nobody can steal it back or tackle them. A soft tackle stays on
+from a rival, with a steal, a tackle or just running into it off their feet, has half a
+second's grace: nobody can steal it back or tackle them. A soft tackle stays on
 its feet and is the cleanest; a firm one slides when running; a full one always slides,
 reaches furthest, fouls most and can be a straight red. A steal or a standing tackle
 stretches a leg at the rival, so you can see who tried it, and a fouled player falls the way

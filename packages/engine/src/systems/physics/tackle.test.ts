@@ -333,7 +333,7 @@ describe('lock, steal and reach (#57)', () => {
     expect(tries(FIRM).foul.by).toBe(NO_PLAYER)
   })
 
-  it('gives whoever wins the ball half a second of grace, with a steal or a clean tackle (ADR-0026)', () => {
+  it('gives whoever wins the ball half a second of grace, with a steal or a clean tackle (ADR-0027)', () => {
     const stolen = duel(1)
     sure(stolen, 5, 1)
     tick(stolen)

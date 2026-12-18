@@ -55,6 +55,7 @@ import {
   TOUCH_REACH_M,
   WOODWORK_KEEP,
   WOODWORK_RADIUS_M,
+  WON_BALL_GRACE_TICKS,
 } from '../../model/tuning/physics.ts'
 import type { AftertouchStrategy } from './aftertouch.ts'
 import { keeperHands } from './keeper.ts'
@@ -497,7 +498,7 @@ function catchInNet(ball: Ball): void {
  * faster than `CONTROL_BELOW_M_PER_TICK` (a shot) bounces back off the player instead, unless it is
  * a pass to them. Players sliding, down or diving play no part, nor anyone but the pass's
  * team-mate while the ball is still leaving the passer's feet. Another player's touch ends the
- * kicker's aftertouch.
+ * kicker's aftertouch. A rival who takes it off the carrier has the grace of a ball won (ADR-0027).
  */
 function touch(state: MatchState): void {
   const { ball } = state
@@ -515,7 +516,8 @@ function touch(state: MatchState): void {
       best = d2
     }
   }
-  let owner = carrier(state)
+  const had = carrier(state)
+  let owner = had
   if (
     nearest !== NO_PLAYER &&
     (owner === NO_PLAYER || state.players[nearest]!.side !== state.players[owner]!.side)
@@ -555,6 +557,8 @@ function touch(state: MatchState): void {
   ball.vy = p.vy
   ball.vz = 0
   if (ball.aftertouch.by !== owner) ball.aftertouch.ticksLeft = 0
+  // Taken off a rival carrier: the grace of a ball won (ADR-0027).
+  if (had !== NO_PLAYER && state.players[had]!.side !== p.side) p.graceTicks = WON_BALL_GRACE_TICKS
   ball.lastTouch = owner
   ball.carrier = owner
   ball.passTo = NO_PLAYER

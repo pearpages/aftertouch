@@ -77,7 +77,7 @@ function steal(state: MatchState, i: number): void {
   const p = state.players[i]!
   const victim = p.lockedOn
   const carrier = state.players[victim]!
-  // Out of reach after winning the ball (ADR-0026): no try, so no roll and no cooldown.
+  // Out of reach after winning the ball (ADR-0027): no try, so no roll and no cooldown.
   if (carrier.graceTicks > 0) return
   // Nobody steals from a keeper's hands (#45).
   const outcome =
@@ -134,7 +134,7 @@ function resolve(state: MatchState, i: number): void {
   const reach = tackleReachM(p.params, p.tackleForce)
   const bx = ball.x - p.x
   const by = ball.y - p.y
-  // A ball in a keeper's hands cannot be tackled away (#45), nor one an opponent just won (ADR-0026).
+  // A ball in a keeper's hands cannot be tackled away (#45), nor one an opponent just won (ADR-0027).
   const owner = state.players[ball.lastTouch]
   const ownerInGrace = owner !== undefined && owner.side !== p.side && owner.graceTicks > 0
   const reachesBall =
@@ -225,7 +225,7 @@ function opponentInReach(state: MatchState, i: number, reach: number): number {
   let bestD2 = reach * reach
   for (let j = 0; j < state.players.length; j++) {
     const o = state.players[j]!
-    // An opponent in grace after winning the ball is out of reach (ADR-0026).
+    // An opponent in grace after winning the ball is out of reach (ADR-0027).
     if (o.side === p.side || o.outOfPlay || o.graceTicks > 0) continue
     const dx = o.x - p.x
     const dy = o.y - p.y

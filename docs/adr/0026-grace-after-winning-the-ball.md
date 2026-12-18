@@ -1,7 +1,7 @@
 # 0026. Half a second of grace for whoever wins the ball
 
 - **Date:** 2026-12-18
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-0027](0027-grace-for-every-ball-won-from-a-rival.md)
 
 ## Context
 

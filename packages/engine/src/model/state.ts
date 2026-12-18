@@ -203,7 +203,7 @@ export interface PlayerBody {
   /** Ticks before a failed steal can be tried again. */
   stealCooldownTicks: number
   /**
-   * Ticks left out of reach of steals and tackles after winning the ball with one (ADR-0026):
+   * Ticks left out of reach of steals and tackles after winning the ball from a rival (ADR-0027):
    * nobody can steal from them, tackle them, or tackle the ball off them while > 0.
    */
   graceTicks: number

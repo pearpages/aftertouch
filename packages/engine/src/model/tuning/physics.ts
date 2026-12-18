@@ -115,7 +115,7 @@ export const LOCK_CLOSE_PER_TICK = 0.1
 export const STEAL_COOLDOWN_TICKS = 30
 /**
  * Ticks a player who won the ball with a steal or a tackle is out of reach of steals and tackles
- * (0.5 s, ADR-0026): long enough that a foul by the player robbed can no longer land in the same
+ * (0.5 s, ADR-0027): long enough that a foul by the player robbed can no longer land in the same
  * moment on screen as the win.
  */
 export const WON_BALL_GRACE_TICKS = 30
