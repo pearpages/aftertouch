@@ -35,6 +35,25 @@ the additions are for a 60 Hz physics engine. Why the engine is shaped this way:
 - Names use the game's terms: *match sheet*, *match report*, *tick*, *stoppage time*,
   *aftertouch*, *restart*.
 
+## Functions and files
+
+- **Public first.** A file opens with what it exports, then the helpers they use, in the order
+  you read them. Whoever only uses the module stops after the first screen.
+- **Smallest arguments.** A function takes the pieces it uses (the ball, a player, the end
+  they defend), `Readonly<…>` where it only reads; the whole `state` only when it needs several
+  parts of it. A value it must change travels inside its object, never as a bare number.
+- **Positional in the tick, an object elsewhere.** In the engine's tick an object literal is a
+  new object per call (P11), so arguments stay positional; give them distinct types where you
+  can, so a swap fails to compile. Outside the tick, a function with more than three
+  parameters takes one object.
+- **Long loops are named steps.** A loop body that does more than one thing calls one
+  function per thing (`holdBall`, `diveIfNeeded`). A loop that only picks whom to visit uses a
+  model iterator (`forEachKeeper`) with a step written at module level, never a closure in
+  the tick.
+- **A module is documented three ways.** Its tests have one `describe` per entry point,
+  named by behaviour; each entry point's comment says when it runs and what it writes;
+  `architecture.md` says who calls it.
+
 ## Which style where
 
 | Where | Style |
@@ -75,8 +94,8 @@ the additions are for a 60 Hz physics engine. Why the engine is shaped this way:
 
 ## Comments
 
-Say why, not what. JSDoc on the public API only (`playMatch`, `simulateMatch`, the contract
-types). A tuning constant always says why it has its value.
+Say why, not what. JSDoc on the public API (`playMatch`, `simulateMatch`, the contract types)
+and on each module's entry points. A tuning constant always says why it has its value.
 
 ## Tests
 
