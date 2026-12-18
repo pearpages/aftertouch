@@ -148,6 +148,19 @@ describe('tackles', () => {
     expect(off.players[5]!.tackleTicks).toBe(0)
   })
 
+  it('gives the first foul of a tick: a later one that tick, by either side, does not count', () => {
+    // Home 5 and away 14 tackle each other at once, both reaching the man and not the ball.
+    // Home goes first in slot order, so home fouled: away's tackle came on a dead ball.
+    const state = scene(30, 30, 0, 0)
+    Object.assign(state.players[14]!, { x: 1.2, y: 0, vx: 0, vy: 0, facing: 512 })
+    state.players[5]!.tackleAsked = true
+    state.players[14]!.tackleAsked = true
+    advanceTackles(state)
+    expect(state.foul).toMatchObject({ by: 5, on: 14 })
+    expect(state.events.filter((e) => e.type === 'foul')).toHaveLength(1)
+    expect(state.players[14]!.tackleTicks).toBe(0)
+  })
+
   it('rolls the seeded PRNG when both are in reach: a better tackler fouls less', () => {
     const fouls = (clean: number) => {
       let n = 0

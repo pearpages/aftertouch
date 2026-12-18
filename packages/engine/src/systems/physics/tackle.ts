@@ -35,7 +35,8 @@ import {
  * gets: the ball, knocked on the way they face, with a `tackle` event; or an opponent, which
  * is a foul: a `tackle` and `foul` event, and `state.foul` (with how it happened, for the
  * referee's cards) for the referee. Either ends the
- * tackle. A tackle starts only with an opponent within 4 m (#57): further away it does
+ * tackle. The first foul of a tick stands: the ball is dead, so no later tackle or steal that
+ * tick, by either side, counts. A tackle starts only with an opponent within 4 m (#57): further away it does
  * nothing, and nobody goes to ground. A steal by a player locked on the carrier is a roll of
  * `stealOutcome`. Each comes with a force band (ADR-0020) that scales its odds, its reach and
  * how it is booked. Nothing starts while the ball is dead or a restart waits. Allocates nothing
@@ -50,7 +51,8 @@ export function advanceTackles(state: MatchState): void {
     p.tackleAsked = false
     p.stealAsked = false
     if (p.stealCooldownTicks > 0) p.stealCooldownTicks -= 1
-    if (!live || p.outOfPlay) {
+    // A foul earlier this tick killed the ball: a later tackle, by either side, comes too late.
+    if (!live || p.outOfPlay || state.foul.by !== -1) {
       p.tackleTicks = 0
       continue
     }

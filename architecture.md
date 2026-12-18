@@ -105,7 +105,8 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   poke. Within 1.5 m of the carrier a defender locks on (shadowing them when idle) and may
   steal. Force bands scale odds, reach and cards ([ADR-0020](docs/adr/0020-force-on-steal-and-tackle.md)).
   Only the ball is clean, only an opponent a foul, both a roll on `tackling`
-  (`tackleOutcome`). The physics flags a foul and how it happened; the referee books it
+  (`tackleOutcome`). The first foul of a tick stands: no later tackle or steal that tick
+  counts, by either side. The physics flags a foul and how it happened; the referee books it
   (`CARDS`; a second yellow is red; a red puts the player out of play, ignored by every
   system, and `walkingOff`: the physics walks them at 2.5 m/s to the nearer touchline, the
   renderer draws them with a red card overhead, then they are parked beyond it), giving a penalty in the box, else a free kick. At a penalty the keeper guesses a side.
