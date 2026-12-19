@@ -7,6 +7,7 @@ import {
   POSITIONS,
   STARTERS,
   SUPPORTED_VERSIONS,
+  VERSION_3_FORMATIONS,
   type Formation,
   type MatchSheet,
   type Position,
@@ -145,6 +146,13 @@ function checkTeam(
     `${side}.formation`,
     `must be one of ${Object.keys(FORMATIONS).join(', ')}, got ${shown(formation)}`,
   )
+  if (isFormation && VERSION_3_FORMATIONS.includes(formation as Formation)) {
+    check(
+      version === 3,
+      `${side}.formation`,
+      `${formation} needs contract version 3: send version 3, or pick another formation`,
+    )
+  }
 
   const tactic = team['tactic']
   check(

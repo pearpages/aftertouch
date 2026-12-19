@@ -1,6 +1,7 @@
 # Match contract
 
-**Version:** 2. Version 2 added the kit's optional `stripes`; a version 1 sheet is still accepted.
+**Version:** 3. Version 3 added the `4-2-3-1` formation; version 2 added the kit's optional
+`stripes`. Version 1 and 2 sheets are still accepted; the report is always version 3.
 
 The contract between Futbol Manager and Aftertouch: the **match sheet** the manager sends, and
 the **match report** it gets back. Change it here first, then in code, and bump the version
@@ -11,7 +12,7 @@ The types are `MatchSheet` and `MatchReport` in the `@aftertouch/contract` packa
 
 | Field | Type | Rule |
 |---|---|---|
-| version | `1 \| 2` | Must be a version this Aftertouch supports; otherwise only that error is reported |
+| version | `1 \| 2 \| 3` | Must be a version this Aftertouch supports; otherwise only that error is reported |
 | seed | number | An unsigned 32-bit integer; seeds the engine's PRNG |
 | halfLengthMinutes | `2 \| 3 \| 4` | Real minutes per half; 3 is the manager's default |
 | needsWinner | boolean | When true, a draw goes straight to a penalty shoot-out |
@@ -24,7 +25,7 @@ A **team**:
 |---|---|---|
 | id, name | string | Not empty |
 | kit | `{ shirt, shorts, stripes? }` | Each a colour as `#rrggbb`. `stripes`, version 2 only, paints vertical stripes of that colour on the shirt; left out, the shirt is plain |
-| formation | `'4-4-2' \| '4-3-3' \| '5-3-2' \| '3-5-2' \| '4-5-1' \| '5-4-1' \| '3-4-3' \| '4-2-4'` | The manager's eight, same names |
+| formation | `'4-4-2' \| '4-3-3' \| '5-3-2' \| '3-5-2' \| '4-5-1' \| '5-4-1' \| '3-4-3' \| '4-2-4' \| '4-2-3-1'` | The manager's eight, same names, and `4-2-3-1`, version 3 only: its five MF play as 2 holding and 3 further up ([ADR-0029](adr/0029-4-2-3-1-on-key-5.md)) |
 | tactic | number | The manager's slider, an integer 0–100 (0 low block, 50 balanced, 100 all-out attack) |
 | starters | player list | Exactly 11, in the positions the formation implies: one GK and its DF, MF and FW banks |
 | bench | player list | 0 to 12 |
@@ -46,7 +47,7 @@ every problem at once, each with its path (`home.starters[3].attributes.pace`) a
 
 | Field | Type | Meaning |
 |---|---|---|
-| version | `2` | The contract version |
+| version | `3` | The contract version, whatever the sheet's |
 | score | `{ home, away }` | Goals for each side |
 | shootout | `{ home, away } \| null` | The shoot-out score when a match that needed a winner was drawn |
 | events | event list | In the order they happened (below) |
@@ -70,5 +71,5 @@ The report is built by the engine and not validated.
 
 ## Open
 
-- Whether the manager passes fatigue or form in once its M6 lands; that would be version 3.
+- Whether the manager passes fatigue or form in once its M6 lands; that would be version 4.
 - Kit clashes are not checked; the engine will pick an alternative kit when it draws them.
