@@ -161,7 +161,7 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
 - **Folders:** `loop/` (fixed step, match), `input/` (keyboard, I J K L to binary
   angles), `camera/` (view size, lagged follow, clamped), `sound/` (director, settings, Web
   Audio), `render/` (pixel screen,
-  bitmap font, integer scale, sprites, ball, goal, flag, referee, lock ring, kits, markers, red cards, moments, depth, renderer), `ports.ts`, `index.ts` (`startMatch`).
+  bitmap font, integer scale, sprites, ball, goal, flag, referee, lock ring, kits, markers, red cards, moments, caption, depth, renderer), `ports.ts`, `index.ts` (`startMatch`).
 - **Pixels:** a 384 × 216 canvas at 5 px per metre, integer-scaled, smoothing off.
   `pixelScreen(host)` (#125) owns that canvas for the match and every demo screen: the view,
   the whole-number upscale, resizing, and `toView` for pointers. With `fine: true` its view
@@ -181,6 +181,9 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   Ball: 7 × 7 px, rolling panels, heights at 8 px/m; score by minute, each side's red cards
   beside its name, stacked front card leftmost, a new one flashing white for 2 s
   (`red-cards.ts`, #121).
+  Possession caption, bottom left (`caption.ts`): the shirt number on a chip in the shirt colour and the
+  name in the bitmap font, for whoever has the ball at their feet or in their hands; it slides in for a
+  new player, stays 1 s after the ball leaves them, then fades, so a loose ball clears it.
   Goals, flags: depth-sorted (#109).
 - **Input → commands per tick**, for the human's player. I J K
   L send a move when they change or control moves; S sends a switch; F a kick and D a pass

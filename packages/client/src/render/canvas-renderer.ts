@@ -50,6 +50,8 @@ import { refereeTracker, type RefereeBody } from './referee.ts'
 import { ringAt } from './lock-ring.ts'
 import { kickWatch, scoredAgoTicks, tackleWatch } from './moments.ts'
 import { refereeCall } from './calls.ts'
+import { captionName, captionWatch, inkOn, type CaptionLook } from './caption.ts'
+import { textWidthPx } from './pixel-font.ts'
 import {
   ATLAS,
   CELEBRATE_TICKS,
@@ -93,9 +95,11 @@ export function canvasRenderer(host: HTMLElement): Renderer & { dispose(): void 
   const goals = goalArt()
   const flag = flagArt()
   const referee = refereeTracker()
+  const caption = captionWatch()
   let frame: Frame | null = null
 
-  const paintFrame = ({ ctx }: Paint) => {
+  const paintFrame = (paint: Paint) => {
+    const { ctx } = paint
     const f = frame!
     drawPitch(ctx, f.camera)
     // During the toss, only the empty pitch under the coin: the line-ups would give it away.
@@ -107,6 +111,8 @@ export function canvasRenderer(host: HTMLElement): Renderer & { dispose(): void 
     const ref = referee.update(ball.x, ball.y, tick + f.alpha)
     drawBodies(ctx, f, players, ballSprite, goals, flag, ref)
     drawMinimap(ctx, f)
+    caption.observe(ball, tick)
+    drawCaption(paint, f, caption.look(tick + f.alpha))
     drawScore(ctx, f)
     if (f.paused) drawPauseScreen(ctx, f)
     if (f.sound !== null) drawSoundMeter(ctx, f.sound)
@@ -261,6 +267,51 @@ function shirtNumbers(sheet: Frame['sheet']): Map<string, number> {
     numbersBySheet.set(sheet, numbers)
   }
   return numbers
+}
+
+/** Each player's name by id, read once per sheet. */
+const namesBySheet = new WeakMap<Frame['sheet'], Map<string, string>>()
+function playerNames(sheet: Frame['sheet']): Map<string, string> {
+  let names = namesBySheet.get(sheet)
+  if (names === undefined) {
+    names = new Map()
+    for (const team of [sheet.home, sheet.away]) {
+      for (const player of [...team.starters, ...team.bench]) names.set(player.id, player.name)
+    }
+    namesBySheet.set(sheet, names)
+  }
+  return names
+}
+
+/**
+ * The possession caption, bottom left (the minimap is bottom right): the shirt number on a
+ * chip in the team's shirt colour, then the name on the HUD's dark strip. It slides in from the
+ * left edge and fades as `captionWatch` says.
+ */
+function drawCaption(paint: Paint, frame: Frame, look: CaptionLook | null): void {
+  if (look === null) return
+  const { ctx } = paint
+  const p = frame.state.players[look.slot]
+  if (p === undefined) return
+  const team = p.side === 'home' ? frame.sheet.home : frame.sheet.away
+  const number = String(shirtNumbers(frame.sheet).get(p.id) ?? '')
+  const name = captionName(playerNames(frame.sheet).get(p.id) ?? '')
+  const pad = 3
+  const chipW = textWidthPx(number) + pad * 2
+  const nameW = textWidthPx(name) + pad * 2
+  const h = 11
+  const top = VIEW_HEIGHT_PX - h - 4
+  const width = chipW + nameW
+  const left = Math.round(4 - (1 - look.slideIn) * (width + 4))
+  ctx.save()
+  ctx.globalAlpha = look.opacity
+  ctx.fillStyle = team.kit.shirt
+  ctx.fillRect(left, top, chipW, h)
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.6)'
+  ctx.fillRect(left + chipW, top, nameW, h)
+  paint.text(number, left + pad, top + 2, { colour: inkOn(team.kit.shirt) })
+  paint.text(name, left + chipW + pad, top + 2, { colour: LINE })
+  ctx.restore()
 }
 
 /** Each side's keeper kit, picked once per sheet. */

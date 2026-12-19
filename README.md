@@ -44,6 +44,10 @@ tackle or a steal jabs at the ball, a foul thuds before the whistle. Training so
 sound off and on, − and + set the volume (a meter shows it for a moment), and the game
 remembers both for the next match.
 
+Whoever has the ball is named bottom left, as on TV: their shirt number in the team's colour
+and their name. The caption slides in when a new player takes the ball and fades soon after
+they lose it.
+
 Space pauses the match and shows the score, the goals, the stats so far and the keys; Esc or Q
 there quits to the menu (in play, the first press pauses). At full time the report follows the whistle: the score, the goals and
 the stats, and Enter goes back to the menu.
