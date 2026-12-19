@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { FORMATIONS, POSITIONS, type Formation } from '@aftertouch/contract'
 import { aSheet, aTeam } from '@aftertouch/contract/testing'
 import { matchInPlay } from '../testing.ts'
+import { formationLines } from './formation.ts'
 import { changeTactic } from './tactic.ts'
 import type { MatchState, PlayerBody } from './state.ts'
 
@@ -79,5 +81,20 @@ describe('formation lines (ADR-0029)', () => {
         .map(upField)
         .sort((a, b) => a - b)
     expect(ys(state)).toEqual(ys(fresh))
+  })
+})
+
+describe('formation lines', () => {
+  it("hold exactly each formation's players per position, the deeper line first", () => {
+    for (const formation of Object.keys(FORMATIONS) as Formation[]) {
+      const lines = formationLines(formation)
+      for (const position of POSITIONS) {
+        const ofPosition = lines.filter((l) => l.position === position)
+        const players = ofPosition.reduce((sum, l) => sum + l.count, 0)
+        expect(players, `${formation} ${position}`).toBe(FORMATIONS[formation][position])
+        const depths = ofPosition.map((l) => l.depth)
+        expect(depths, `${formation} ${position}`).toEqual([...depths].sort((a, b) => b - a))
+      }
+    }
   })
 })

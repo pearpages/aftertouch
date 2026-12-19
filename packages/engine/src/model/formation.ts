@@ -10,16 +10,28 @@ import { NO_PLAYER, type MatchState, type PlayerBody } from './state.ts'
 
 /** How deep each position lines up, as a share of the own half from the halfway line. */
 const DEPTH: Readonly<Record<Position, number>> = { GK: 0.95, DF: 0.66, MF: 0.38, FW: 0.15 }
-/** The 4-2-3-1's holding pair and its three further up, as `DEPTH` measures (ADR-0029). */
-const HOLDING_DEPTH = 0.5
-const ADVANCED_DEPTH = 0.27
+/**
+ * Banks a formation splits into several lines, from the back: `[count, depth]` per line, with
+ * depth as `DEPTH` measures. The 4-2-3-1 plays its five MF as 2 holding and 3 further up
+ * (ADR-0029).
+ */
+const SPLIT_BANKS: Readonly<
+  Partial<Record<Formation, Partial<Record<Position, readonly (readonly [number, number])[]>>>>
+> = {
+  '4-2-3-1': {
+    MF: [
+      [2, 0.5],
+      [3, 0.27],
+    ],
+  },
+}
 /** The width a line spreads across, in metres. */
 const SPREAD_M = 56
 /** Outfield banks, from the back. */
 const BANKS: readonly Position[] = ['DF', 'MF', 'FW']
 
 /** One line of a formation: `count` players of `position`, side by side at `depth`. */
-interface FormationLine {
+export interface FormationLine {
   readonly position: Position
   readonly count: number
   /** A share of the own half from the halfway line, as `DEPTH`. */
@@ -27,19 +39,19 @@ interface FormationLine {
 }
 
 /**
- * A formation's lines, from the keeper up: one per position at its `DEPTH`, except where a
- * formation splits a bank. The 4-2-3-1 plays its five MF as 2 holding and 3 further up.
+ * A formation's lines, from the keeper up: one per position at its `DEPTH`, except the banks
+ * `SPLIT_BANKS` splits.
  */
 function linesOf(formation: Formation): readonly FormationLine[] {
   const counts = FORMATIONS[formation]
   const lines: FormationLine[] = []
   for (const position of POSITIONS) {
-    if (formation === '4-2-3-1' && position === 'MF') {
-      lines.push({ position, count: 2, depth: HOLDING_DEPTH })
-      lines.push({ position, count: 3, depth: ADVANCED_DEPTH })
-    } else {
+    const split = SPLIT_BANKS[formation]?.[position]
+    if (split === undefined) {
       lines.push({ position, count: counts[position], depth: DEPTH[position] })
+      continue
     }
+    for (const [count, depth] of split) lines.push({ position, count, depth })
   }
   return lines
 }
@@ -48,6 +60,16 @@ function linesOf(formation: Formation): readonly FormationLine[] {
 const LINES = Object.fromEntries(
   (Object.keys(FORMATIONS) as Formation[]).map((f) => [f, linesOf(f)]),
 ) as Readonly<Record<Formation, readonly FormationLine[]>>
+
+/**
+ * A formation's lines from the keeper up: one per position, except the 4-2-3-1's midfield,
+ * which is two (ADR-0029). A position's players fill its lines deepest first.
+ *
+ * @example formationLines('4-2-3-1').map((l) => l.count) // [1, 4, 2, 3, 1]
+ */
+export function formationLines(formation: Formation): readonly FormationLine[] {
+  return LINES[formation]
+}
 
 /** The `place`-th of `count` across a line at `depth`, for `side` (home defends −y), into `out`. */
 function lineSpot(

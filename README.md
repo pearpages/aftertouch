@@ -58,7 +58,8 @@ Space pauses the match and shows the score, the goals, the stats so far and the 
 there quits to the menu (in play, the first press pauses). At full time the report follows the whistle: the score, the goals and
 the stats, and Enter goes back to the menu.
 In a match, keys 1 to 0 change your team's tactic, from all-out attack (1) to parking the bus
-(0), and the screen names each one; the match starts on the manager's tactic.
+(0), and the screen names each one; the match starts on the manager's tactic. Key 5 plays a
+4-2-3-1 built on possession, key 6 a balanced 4-4-2.
 
 Watch Match, from the menu, plays the same friendly with the computer on both sides: you are
 the coach on the bench, and keys 1 to 0 change your team's tactic while you watch.
@@ -68,7 +69,7 @@ short pass, keeping the ball against a two-player press, a throw-in to one of th
 team-mates with a rival waiting to press, winning the ball back, the whole team's layout, switching with S and the tactics,
 so far). Each opens at `#/training/<name>`: R plays it again, N and P go to the next and
 previous, Esc back to the list and from there to the menu. In the tactics and team-layout drills, Shift with 1 to 0
-changes the rival's tactic too, and both teams start on 5. A run stops at a goal, a foul or the
+changes the rival's tactic too, and both teams start on 6, the balanced 4-4-2. A run stops at a goal, a foul or the
 ball going out, with no time limit and no clock; the strip above the pitch says how it ended.
 In `pnpm dev` only, <http://localhost:5173/#/sprites> shows every player sprite, scaled up, in both sample kits: Barcelona's striped shirt and Madrid's white.
 

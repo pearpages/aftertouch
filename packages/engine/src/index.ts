@@ -1,5 +1,6 @@
 // The engine's facade: the only door the client uses (ADR-0010).
 export { createMatch } from './model/create-match.ts'
+export { formationLines, type FormationLine } from './model/formation.ts'
 export { step } from './pipeline/step.ts'
 export { hashState } from './model/hash.ts'
 export { buildReport } from './model/report.ts'
