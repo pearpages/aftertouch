@@ -1,7 +1,7 @@
 # 0021. Tactics change in play, on ten keys
 
 - **Date:** 2026-12-08
-- **Status:** Accepted
+- **Status:** Accepted; its key table and its eight-formation limit superseded by [ADR-0029](0029-4-2-3-1-on-key-5.md)
 
 ## Context
 
