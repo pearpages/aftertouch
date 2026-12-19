@@ -7,7 +7,6 @@ import {
   subsAfterKey,
   subsAfterPointer,
   subsCompared,
-  subsKeyOf,
   type SubsKey,
   type SubsState,
 } from './subs.ts'
@@ -60,24 +59,6 @@ describe('openSubs', () => {
     const state = createMatch(sheet)
     state.players[4]!.outOfPlay = true
     expect(open(state).pitch[4]!.status).toBe('sentOff')
-  })
-})
-
-describe('subsKeyOf', () => {
-  it('reads the arrows and I J K L to move, Enter to choose and Esc to go back', () => {
-    expect(['ArrowUp', 'KeyI', 'ArrowLeft', 'KeyJ', 'KeyK', 'KeyL'].map(subsKeyOf)).toEqual([
-      'up',
-      'up',
-      'left',
-      'left',
-      'down',
-      'right',
-    ])
-    expect([subsKeyOf('Enter'), subsKeyOf('Escape'), subsKeyOf('KeyF')]).toEqual([
-      'choose',
-      'back',
-      null,
-    ])
   })
 })
 

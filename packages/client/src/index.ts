@@ -2,6 +2,7 @@ import type { MatchReport, MatchSheet, Side } from '@aftertouch/contract'
 import type { TacticKey } from './input/tactics.ts'
 import { browserClock } from './browser-clock.ts'
 import { keyboardInput } from './input/keyboard.ts'
+import { pointerInput } from './input/pointer.ts'
 import { createMatchLoop, type MatchLoop } from './loop/match-loop.ts'
 import { canvasRenderer } from './render/canvas-renderer.ts'
 import { browserSound } from './sound/browser-sound.ts'
@@ -38,10 +39,11 @@ export function startMatch(
   const { sound: withSound = true, ...rest } = options
   const renderer = canvasRenderer(host)
   const input = keyboardInput(window)
+  const pointer = pointerInput(renderer.element, renderer.toView)
   const sound = browserSound(withSound)
   const loop = createMatchLoop(
     sheet,
-    { clock: browserClock, input, renderer, audio: sound.audio },
+    { clock: browserClock, input, renderer, audio: sound.audio, pointer },
     { ...rest, toss: true, sound: { crowd: true, ...sound.settings } },
   )
   loop.start()
@@ -50,6 +52,7 @@ export function startMatch(
     stop() {
       loop.stop()
       input.dispose()
+      pointer.dispose()
       renderer.dispose()
       sound.audio.dispose()
     },

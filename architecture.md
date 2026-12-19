@@ -167,7 +167,7 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
 - **A fixed-step loop with an accumulator** (`loop/`): the engine steps at 60 Hz and the
   renderer interpolates the last two states, ≤ 5 steps a frame.
 - **Folders:** `loop/` (fixed step, match), `input/` (keyboard, I J K L to binary
-  angles), `camera/` (view size, lagged follow, clamped), `sound/` (director, settings, Web
+  angles), `camera/` (view size, lagged follow, clamped), `input/` also the menu keys and the pointer, `sound/` (director, settings, Web
   Audio), `render/` (pixel screen,
   bitmap font, integer scale, sprites, ball, goal, flag, referee, lock ring, kits, markers, red cards, moments, caption, depth, line-ups, radar, subs, renderer), `ports.ts`, `index.ts` (`startMatch`).
 - **Pixels:** a 384 × 216 canvas at 5 px per metre, integer-scaled, smoothing off.
@@ -209,7 +209,7 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   Enter picks who goes off and then who comes on, Esc unpicks and then closes; a pointer
   moves the cursor and a press chooses. The radar compares the player picked with the one
   under the cursor. Sent-off players, bench players who came on and a sixth sub are refused.
-  The queue becomes `substitute` commands when the match resumes (#171).
+  The match loop opens it and plays the queue (below).
 - **Input → commands per tick**, for the human's player. I J K
   L send a move when they change or control moves; S sends a switch; F a kick and D a pass
   when let go, with power from how long it was held (full at 0.5 s, a pass 0.8 s; a bar shows it); without the ball F
@@ -218,7 +218,14 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   our tactic (in drills: Shift, rival's; in watch mode, with no human side, the `coachSide`'s,
   and the pause screen lists only the coach's keys). Tab, a press read once like M, shows both
   line-ups and holds the match still without pausing; Tab, Space or Esc closes them and does
-  nothing else.
+  nothing else. B on the pause screen opens the subs screen for the human's side (#171; not
+  in watch mode, nor in drills: `subs: false`): while it is open it alone reads the menu keys
+  (`menuKeys`: the arrows or I J K L, Enter, Esc, collected in order since the last read) and
+  the pointer (`pointer.ts`: the `PointerSource` port over the renderer's canvas, in view
+  pixels by `toView`); Esc with nobody picked goes back to the pause screen, keeping the
+  queue. On resuming, the queued subs go to the engine as `substitute` commands with the
+  next tick, so a recording has them. The line-ups name a newcomer from the bench and leave
+  the bench players who came on off the bench list.
 - **Sound** (`sound/`, #27, [ADR-0028](docs/adr/0028-match-sound-from-log-and-state.md)).
   The loop hands every tick to the **sound director** (`soundDirector`), which decides what
   sounds and tells an `AudioOut`; it only reads the state, so the engine and its hash are
@@ -244,7 +251,7 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
 - **Menus (pause, tactic, subs) are drawn on the canvas in pixel art**, no HTML overlay
   ([ADR-0009](docs/adr/0009-canvas-menus.md)).
 - **The outside world sits behind small interfaces** (`ports.ts`): `Renderer`, `InputSource`,
-  `WallClock`, `AudioOut`. Its logic is tested with fakes.
+  `PointerSource`, `WallClock`, `AudioOut`. Its logic is tested with fakes.
 - **Training mode: drills** (#84, #124), shipped in the demo
   ([ADR-0024](docs/adr/0024-demo-screens-on-canvas-and-public-training.md)): the engine's
   `training/` holds them as data, places one (`placeDrill`: the clock stopped, so there is

@@ -79,7 +79,9 @@ export function kickoffState(sheet: MatchSheet, side: Side, key: TacticKey | nul
 
 function lineupOf(sheet: MatchSheet, state: MatchState, side: Side): LineupSide {
   const team = sheet[side]
-  const byId = new Map<string, PlayerSheet>(team.starters.map((p) => [p.id, p]))
+  // A sub's newcomer is named from the bench (#171).
+  const byId = new Map<string, PlayerSheet>([...team.starters, ...team.bench].map((p) => [p.id, p]))
+  const cameOn = new Set(state.benches[side].players.filter((b) => b.used).map((b) => b.id))
   const rows: LineupRow[] = []
   const shirts: LineupShirt[] = []
   const inPlay = state.players.filter((p) => p.side === side && !p.outOfPlay)
@@ -120,7 +122,9 @@ function lineupOf(sheet: MatchSheet, state: MatchState, side: Side): LineupSide 
     kit: team.kit,
     rows,
     shirts,
-    bench: benchLines(team.bench.map((p) => `${p.shirtNumber} ${p.name}`)),
+    bench: benchLines(
+      team.bench.filter((p) => !cameOn.has(p.id)).map((p) => `${p.shirtNumber} ${p.name}`),
+    ),
   }
 }
 

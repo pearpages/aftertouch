@@ -1,5 +1,6 @@
 import type { MatchSheet, PlayerId, PlayerSheet, Side } from '@aftertouch/contract'
 import { SUBS_PER_SIDE, type MatchState } from '@aftertouch/engine'
+import type { MenuKey } from '../ports.ts'
 
 /** The longest name a row holds, in characters of the font. */
 export const SUBS_NAME_CHARS = 11
@@ -15,30 +16,8 @@ export const SUBS_LAYOUT = {
   radar: { x: 314, y: 104, radiusPx: 44 },
 } as const
 
-/** What a key does on the subs screen. */
-export type SubsKey = 'up' | 'down' | 'left' | 'right' | 'choose' | 'back'
-
-const KEYS: Readonly<Record<string, SubsKey>> = {
-  ArrowUp: 'up',
-  KeyI: 'up',
-  ArrowDown: 'down',
-  KeyK: 'down',
-  ArrowLeft: 'left',
-  KeyJ: 'left',
-  ArrowRight: 'right',
-  KeyL: 'right',
-  Enter: 'choose',
-  NumpadEnter: 'choose',
-  Escape: 'back',
-}
-
-/**
- * What the key with `code` does on the subs screen, or null: the arrows or I J K L move,
- * Enter chooses, Esc goes back.
- *
- * @example subsKeyOf('KeyL') // 'right'
- */
-export const subsKeyOf = (code: string): SubsKey | null => KEYS[code] ?? null
+/** What a key does on the subs screen: a menu key (`menuKeyOf`). */
+export type SubsKey = MenuKey
 
 /** A player in one of the lists. */
 export interface SubsPlayer {
