@@ -38,7 +38,7 @@ accepted.
 | [0025](docs/adr/0025-fine-grid-for-demo-screens.md) | The demo's screens draw on a grid twice as fine as the match's | Accepted | 2026-12-09 |
 | [0026](docs/adr/0026-grace-after-winning-the-ball.md) | Half a second of grace for whoever wins the ball | Superseded by 0027 | 2026-12-18 |
 | [0027](docs/adr/0027-grace-for-every-ball-won-from-a-rival.md) | Grace for every ball won from a rival, a touch included | Accepted | 2026-12-18 |
-| [0028](docs/adr/0028-match-sound-from-log-and-state.md) | Match sound inferred from the event log and the state, synthesised in the client | Proposed | 2026-12-18 |
+| [0028](docs/adr/0028-match-sound-from-log-and-state.md) | Match sound inferred from the event log and the state, synthesised in the client | Accepted | 2026-12-18 |
 
 ## Format
 

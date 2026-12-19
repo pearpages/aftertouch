@@ -1,7 +1,7 @@
 # 0028. Match sound from the event log and the state, synthesised in the client
 
 - **Date:** 2026-12-18
-- **Status:** Proposed
+- **Status:** Accepted
 
 ## Context
 
