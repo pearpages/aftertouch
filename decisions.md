@@ -31,7 +31,7 @@ accepted.
 | [0018](docs/adr/0018-support-around-the-ball.md) | The two nearest team-mates support the ball | Accepted | 2026-12-08 |
 | [0019](docs/adr/0019-goal-at-player-scale.md) | A goal at the players' scale | Accepted | 2026-12-08 |
 | [0020](docs/adr/0020-force-on-steal-and-tackle.md) | Force on the steal and the tackle | Accepted | 2026-12-08 |
-| [0021](docs/adr/0021-tactics-change-in-play.md) | Tactics change in play, on ten keys | Accepted | 2026-12-08 |
+| [0021](docs/adr/0021-tactics-change-in-play.md) | Tactics change in play, on ten keys | Accepted; key table superseded by 0029 | 2026-12-08 |
 | [0022](docs/adr/0022-coverage-floors-per-package.md) | Coverage floors per package | Accepted | 2026-12-08 |
 | [0023](docs/adr/0023-striped-kits.md) | Striped kits: an optional stripe colour in contract version 2 | Accepted | 2026-12-08 |
 | [0024](docs/adr/0024-demo-screens-on-canvas-and-public-training.md) | Every demo screen on the canvas, and Training mode shipped through a public entry | Accepted | 2026-12-09 |
@@ -39,6 +39,7 @@ accepted.
 | [0026](docs/adr/0026-grace-after-winning-the-ball.md) | Half a second of grace for whoever wins the ball | Superseded by 0027 | 2026-12-18 |
 | [0027](docs/adr/0027-grace-for-every-ball-won-from-a-rival.md) | Grace for every ball won from a rival, a touch included | Accepted | 2026-12-18 |
 | [0028](docs/adr/0028-match-sound-from-log-and-state.md) | Match sound inferred from the event log and the state, synthesised in the client | Accepted | 2026-12-18 |
+| [0029](docs/adr/0029-4-2-3-1-on-key-5.md) | A ninth formation, 4-2-3-1, in contract version 3, on key 5 | Accepted | 2026-12-19 |
 
 ## Format
 
