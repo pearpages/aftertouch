@@ -169,7 +169,7 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
 - **Folders:** `loop/` (fixed step, match), `input/` (keyboard, I J K L to binary
   angles), `camera/` (view size, lagged follow, clamped), `sound/` (director, settings, Web
   Audio), `render/` (pixel screen,
-  bitmap font, integer scale, sprites, ball, goal, flag, referee, lock ring, kits, markers, red cards, moments, caption, depth, line-ups, radar, renderer), `ports.ts`, `index.ts` (`startMatch`).
+  bitmap font, integer scale, sprites, ball, goal, flag, referee, lock ring, kits, markers, red cards, moments, caption, depth, line-ups, radar, subs, renderer), `ports.ts`, `index.ts` (`startMatch`).
 - **Pixels:** a 384 × 216 canvas at 5 px per metre, integer-scaled, smoothing off.
   `pixelScreen(host)` (#125) owns that canvas for the match and every demo screen: the view,
   the whole-number upscale, resizing, and `toView` for pointers. With `fine: true` its view
@@ -203,7 +203,13 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   the loop's `kickoffTactic` option sends that tactic before the first tick. The font draws letters without accents (`fontText`).
   Radar (`radar.ts`, #169): the eight attributes from the engine's `attributeProfile` on eight
   axes, 1 at the centre and 99 on the rim, the picked player in yellow and the one under the
-  cursor in blue over them; the subs screen will draw it.
+  cursor in blue over them.
+  Subs screen (`subs.ts`, pure, #170; `subs-view.ts`): the human side's players on the pitch
+  and its bench, as they will be once the queued subs are made; I J K L or the arrows move,
+  Enter picks who goes off and then who comes on, Esc unpicks and then closes; a pointer
+  moves the cursor and a press chooses. The radar compares the player picked with the one
+  under the cursor. Sent-off players, bench players who came on and a sixth sub are refused.
+  The queue becomes `substitute` commands when the match resumes (#171).
 - **Input → commands per tick**, for the human's player. I J K
   L send a move when they change or control moves; S sends a switch; F a kick and D a pass
   when let go, with power from how long it was held (full at 0.5 s, a pass 0.8 s; a bar shows it); without the ball F
