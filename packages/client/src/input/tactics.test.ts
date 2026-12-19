@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { FORMATIONS } from '@aftertouch/contract'
 import { TACTIC_KEYS, tacticBanner, tacticLabel, tacticOfCode } from './tactics.ts'
 
-describe('the tactic keys (ADR-0021)', () => {
-  it('has ten, from the most attacking to the most defensive, each a formation the manager has', () => {
+describe('the tactic keys (ADR-0021, ADR-0029)', () => {
+  it('has ten, from the most attacking to the most defensive, each a formation of the contract', () => {
     expect(TACTIC_KEYS).toHaveLength(10)
     for (const [i, key] of TACTIC_KEYS.entries()) {
       expect(key.formation in FORMATIONS).toBe(true)
@@ -11,15 +11,20 @@ describe('the tactic keys (ADR-0021)', () => {
     }
   })
 
+  it('plays 4-2-3-1 Possession on key 5 and 4-4-2 Balanced on key 6', () => {
+    expect(tacticOfCode('Digit5')).toEqual({ formation: '4-2-3-1', tactic: 60, name: 'Possession' })
+    expect(tacticOfCode('Digit6')).toEqual({ formation: '4-4-2', tactic: 50, name: 'Balanced' })
+  })
+
   it('names a team’s tactic by its key number, formation and name, or by its slider when no key matches', () => {
-    expect(tacticLabel({ formation: '4-4-2', tactic: 55 })).toBe('5: 4-4-2 Balanced, forward')
+    expect(tacticLabel({ formation: '4-2-3-1', tactic: 60 })).toBe('5: 4-2-3-1 Possession')
     expect(tacticLabel({ formation: '5-4-1', tactic: 0 })).toBe('0: 5-4-1 Park the bus')
-    expect(tacticLabel({ formation: '4-4-2', tactic: 50 })).toBe('4-4-2 at 50')
+    expect(tacticLabel({ formation: '4-4-2', tactic: 55 })).toBe('4-4-2 at 55')
   })
 
   it('puts the formation and name on the banner, in capitals like PAUSED', () => {
-    expect(tacticBanner({ formation: '4-4-2', tactic: 55 })).toBe('4-4-2 BALANCED, FORWARD')
-    expect(tacticBanner({ formation: '4-4-2', tactic: 50 })).toBe('4-4-2 AT 50')
+    expect(tacticBanner({ formation: '4-2-3-1', tactic: 60 })).toBe('4-2-3-1 POSSESSION')
+    expect(tacticBanner({ formation: '4-4-2', tactic: 55 })).toBe('4-4-2 AT 55')
   })
 })
 

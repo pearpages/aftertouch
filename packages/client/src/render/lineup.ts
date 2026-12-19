@@ -1,12 +1,5 @@
-import {
-  POSITIONS,
-  type Kit,
-  type MatchSheet,
-  type PlayerSheet,
-  type Position,
-  type Side,
-} from '@aftertouch/contract'
-import { createMatch, step, type MatchState } from '@aftertouch/engine'
+import { type Kit, type MatchSheet, type PlayerSheet, type Side } from '@aftertouch/contract'
+import { createMatch, formationLines, step, type MatchState } from '@aftertouch/engine'
 import { TACTIC_KEYS, type TacticKey } from '../input/tactics.ts'
 
 /** The longest name a line-up row holds, in characters of the font. */
@@ -17,10 +10,13 @@ export const BENCH_CHARS = 29
 export const BENCH_LINES = 3
 
 /**
- * How far from its own goal line each position's line stands, as a share of its half:
- * the keeper by the goal, the forwards near halfway.
+ * How far from its own goal line the lines stand, as a share of the half: the keeper by the
+ * goal, then the outfield lines spread evenly from the back line to the front line, so three
+ * stand at 0.28, 0.56 and 0.84.
  */
-const LINE_DEPTH: Readonly<Record<Position, number>> = { GK: 0.1, DF: 0.28, MF: 0.56, FW: 0.84 }
+const KEEPER_DEPTH = 0.1
+const BACK_LINE_DEPTH = 0.28
+const FRONT_LINE_DEPTH = 0.84
 
 /** A player in the list: their position (on the first of each line only), number and name. */
 export interface LineupRow {
@@ -43,7 +39,10 @@ export interface LineupSide {
   /** The tactic's name when a number key picks it (`Attacking`); empty otherwise. */
   readonly tacticName: string
   readonly kit: Kit
-  /** The players in play, keeper first, then line by line, each in the formation's own order. */
+  /**
+   * The players in play, keeper first, then line by line from the back (a 4-2-3-1 has two MF
+   * lines), each in the formation's own order.
+   */
   readonly rows: readonly LineupRow[]
   readonly shirts: readonly LineupShirt[]
   /** The bench as `12 Name` entries wrapped to `BENCH_CHARS`, at most `BENCH_LINES` lines. */
@@ -84,24 +83,35 @@ function lineupOf(sheet: MatchSheet, state: MatchState, side: Side): LineupSide 
   const rows: LineupRow[] = []
   const shirts: LineupShirt[] = []
   const inPlay = state.players.filter((p) => p.side === side && !p.outOfPlay)
-  for (const position of POSITIONS) {
-    // Each line from the touchline its first place stands on (+x for home, −x for away), as
-    // the formation numbers it, so the list reads 2, 3, 4, 5 for both sides.
-    const sign = side === 'home' ? 1 : -1
+  const sign = side === 'home' ? 1 : -1
+  const lines = formationLines(state.teams[side].formation)
+  const outfieldLines = lines.length - 1
+  // How many of each position earlier lines took.
+  const taken = { GK: 0, DF: 0, MF: 0, FW: 0 }
+  let lineNo = 0
+  for (const { position, count } of lines) {
+    // A position's players fill its lines deepest first (home defends −y); a side a man down
+    // leaves its last line short.
     const line = inPlay
       .filter((p) => p.position === position)
-      .sort((a, b) => sign * (b.kickoffX - a.kickoffX))
+      .sort((a, b) => sign * (a.kickoffY - b.kickoffY))
+      .slice(taken[position], taken[position] + count)
+    taken[position] += count
+    // Each line from the touchline its first place stands on (+x for home, −x for away), as
+    // the formation numbers it, so the list reads 2, 3, 4, 5 for both sides.
+    line.sort((a, b) => sign * (b.kickoffX - a.kickoffX))
+    const depth = lineDepth(lineNo, outfieldLines) / 2
     line.forEach((body, i) => {
       const player = byId.get(body.id)
       const number = player === undefined ? '' : String(player.shirtNumber)
       rows.push({ position: i === 0 ? position : '', number, name: fit(player?.name ?? body.id) })
-      const depth = LINE_DEPTH[position] / 2
       shirts.push({
         number,
         x: side === 'home' ? depth : 1 - depth,
         y: (i + 1) / (line.length + 1),
       })
     })
+    lineNo++
   }
   return {
     name: team.name,
@@ -112,6 +122,13 @@ function lineupOf(sheet: MatchSheet, state: MatchState, side: Side): LineupSide 
     shirts,
     bench: benchLines(team.bench.map((p) => `${p.shirtNumber} ${p.name}`)),
   }
+}
+
+/** How far from its goal line the `lineNo`-th line from the keeper (0) stands, as a share of the half. */
+function lineDepth(lineNo: number, outfieldLines: number): number {
+  if (lineNo === 0) return KEEPER_DEPTH
+  const gap = (FRONT_LINE_DEPTH - BACK_LINE_DEPTH) / Math.max(1, outfieldLines - 1)
+  return BACK_LINE_DEPTH + gap * (lineNo - 1)
 }
 
 /** The name of the number key's tactic a team plays, or empty when none matches. */

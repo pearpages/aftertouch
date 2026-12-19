@@ -505,12 +505,12 @@ describe('the tactic keys (ADR-0021)', () => {
     expect(picked.slice(2)).toEqual(['home All-out attack', 'home Park the bus'])
   })
 
-  it('starts both sides on key 5, the human’s last', () => {
+  it('starts both sides on key 6, 4-4-2 Balanced, the human’s last (ADR-0029)', () => {
     const { clock, loop, picked } = withKeys(true)
     clock.frame(STEP_MS)
-    expect(picked).toEqual(['away Balanced, forward', 'home Balanced, forward'])
-    expect(loop.state.teams.home).toEqual({ formation: '4-4-2', tactic: 55 })
-    expect(loop.state.teams.away).toEqual({ formation: '4-4-2', tactic: 55 })
+    expect(picked).toEqual(['away Balanced', 'home Balanced'])
+    expect(loop.state.teams.home).toEqual({ formation: '4-4-2', tactic: 50 })
+    expect(loop.state.teams.away).toEqual({ formation: '4-4-2', tactic: 50 })
   })
 
   it('sets the rival’s with Shift', () => {
@@ -518,7 +518,7 @@ describe('the tactic keys (ADR-0021)', () => {
     input.hold({ digit: 3, shift: true })
     clock.frame(STEP_MS)
     expect(loop.state.teams.away).toEqual({ formation: '4-3-3', tactic: 80 })
-    expect(loop.state.teams.home.tactic).toBe(55)
+    expect(loop.state.teams.home.tactic).toBe(50)
   })
 
   it('in a match, starts on the sheet’s tactic and changes only the human’s side (P3)', () => {

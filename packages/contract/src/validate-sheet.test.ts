@@ -53,20 +53,21 @@ describe('validateSheet', () => {
 
   describe('the contract version', () => {
     it('refuses a version this Aftertouch does not support, and says what to do', () => {
-      const errors = errorsOf(aSheet({ version: 3 as 2 }))
+      const errors = errorsOf(aSheet({ version: 4 as 3 }))
       expect(errors).toHaveLength(1)
       expect(errors[0]?.path).toBe('version')
-      expect(errors[0]?.message).toContain('version 3')
-      expect(errors[0]?.message).toContain('supports 1 or 2')
+      expect(errors[0]?.message).toContain('version 4')
+      expect(errors[0]?.message).toContain('supports 1 or 2 or 3')
     })
 
-    it('still accepts a version 1 sheet, which is a version 2 sheet without stripes', () => {
+    it('still accepts version 1 and 2 sheets, which have no 4-2-3-1 (and version 1 no stripes)', () => {
       expect(errorsOf(aSheet({ version: 1 }))).toEqual([])
+      expect(errorsOf(aSheet({ version: 2 }))).toEqual([])
     })
 
     it('checks the version before anything else, so a newer sheet is not reported field by field', () => {
       const newer = breaking((s) => {
-        s.version = 3
+        s.version = 4
         s.home.starters = []
         s.seed = -1
       })
@@ -129,7 +130,21 @@ describe('validateSheet', () => {
     })
 
     it('plays one of the manager’s formations', () => {
-      expect(pathsOf(breaking((s) => (s.home.formation = '4-2-3-1')))).toEqual(['home.formation'])
+      expect(pathsOf(breaking((s) => (s.home.formation = '4-1-4-1')))).toEqual(['home.formation'])
+    })
+
+    it('takes a 4-2-3-1 on a version 3 sheet: four defenders, five midfielders, one forward', () => {
+      const sheet = aSheet({ version: 3, away: aTeam({ id: 'b', formation: '4-2-3-1' }) })
+      expect(errorsOf(sheet)).toEqual([])
+    })
+
+    it('refuses a 4-2-3-1 on a version 1 or 2 sheet, and says to send version 3', () => {
+      for (const version of [1, 2] as const) {
+        const sheet = aSheet({ version, home: aTeam({ formation: '4-2-3-1' }) })
+        const errors = errorsOf(sheet)
+        expect(errors.map((e) => e.path)).toEqual(['home.formation'])
+        expect(errors[0]?.message).toContain('version 3')
+      }
     })
 
     it('needs the tactic slider as an integer from 0 to 100', () => {

@@ -21,7 +21,8 @@ describe('the starting line-ups', () => {
     const { home } = lineups(sheet)
     expect(home.name).toBe('Home')
     expect(home.formation).toBe('4-4-2')
-    expect(home.tacticName).toBe('')
+    // The sheet's 4-4-2 at 50 is key 6's.
+    expect(home.tacticName).toBe('Balanced')
     expect(home.rows).toHaveLength(11)
     expect(home.rows[0]).toEqual({ position: 'GK', number: '1', name: 'GK 1' })
     expect(home.rows.map((r) => r.position)).toEqual([
@@ -49,6 +50,29 @@ describe('the starting line-ups', () => {
     expect(away.shirts[0]!.x).toBeGreaterThan(away.shirts[10]!.x)
     // A line spreads evenly across the pitch: three forwards at a quarter, half, three quarters.
     expect(away.shirts.slice(8).map((s) => s.y)).toEqual([0.25, 0.5, 0.75])
+  })
+
+  it('shows a 4-2-3-1 in four lines: the holding pair behind the three further up', () => {
+    const { home } = lineups(aSheet({ version: 3, home: aTeam({ formation: '4-2-3-1' }) }))
+    expect(home.rows.map((r) => r.position)).toEqual([
+      'GK',
+      'DF',
+      '',
+      '',
+      '',
+      'MF',
+      '',
+      'MF',
+      '',
+      '',
+      'FW',
+    ])
+    const across = home.shirts.map((s) => s.x)
+    // Back four, holding pair, three further up, the forward: each line further up than the last.
+    expect(across[1]!).toBeLessThan(across[5]!)
+    expect(across[5]!).toBeLessThan(across[7]!)
+    expect(across[7]!).toBeLessThan(across[10]!)
+    expect(home.shirts.slice(5, 7).map((s) => s.y)).toEqual([1 / 3, 2 / 3])
   })
 
   it('cuts a long name to fit its row', () => {

@@ -60,7 +60,7 @@ export interface Drill {
   readonly ball?: { readonly x: number; readonly y: number }
   /** The PRNG seed; 1 by default. */
   readonly seed?: number
-  /** Shift with a number key picks the rival's tactic, and both start on key 5 (ADR-0021); off by default. */
+  /** Shift with a number key picks the rival's tactic, and both start on key 6 (ADR-0029); off by default. */
   readonly tacticKeys?: boolean
   /** The card the referee shows for every foul, instead of rolling one; rolled by default. */
   readonly booking?: 'yellow'

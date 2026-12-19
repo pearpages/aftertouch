@@ -64,7 +64,7 @@ Folders in `packages/engine/src/`: `math/`, `model/`, `systems/<system>/`, `pipe
 | 1 | attributes | The **only** reader of raw attributes: a declarative curve table → `PlayerParams` at kickoff | `toParams(player)` |
 | 1 | events | The event log's types and the one way to append to it, used by every system | `emit(state, event)` |
 | 1 | tuning | Named constants with unit and reason, one file per system (`model/tuning/`) | Constants |
-| 1 | formations | Each formation as a table of base positions | Data |
+| 1 | formations | Each formation as lines (position, count, depth) from the back, a 4-2-3-1 splitting its midfield in two; places at kickoff and re-forming | `formationLines`, `formationSpot`, `reform` |
 | 1 | clock, ends, kickoff, restart | Clock state, `matchMinute`; which end a side defends; kickoff line-up; restarts, their taker, opponents kept away | `matchMinute`, `defendedEnd`, `kickOff`, `awardRestart`, `keepAway` |
 | 1 | report | Folds the event log into a `MatchReport` | `buildReport(state)` |
 | 0 | math | Vectors as scalars, binary angles (0–1023), trig tables, sfc32 | Pure functions |
@@ -187,8 +187,9 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   name in the bitmap font, for whoever has the ball at their feet or in their hands; it slides in for a
   new player, stays 1 s after the ball leaves them, then fades, so a loose ball clears it.
   Goals, flags: depth-sorted (#109).
-  Line-ups (`lineup.ts`, pure: each side's rows by line, shirts placed on a pitch the home side
-  defends from the left, the bench wrapped with a `+N` count; `lineup-view.ts`): `drawLineups`
+  Line-ups (`lineup.ts`, pure: each side's rows by line, the lines the engine's
+  `formationLines` gives (a 4-2-3-1 has two MF lines), shirts placed on a pitch the home side
+  defends from the left, outfield lines spread evenly, the bench wrapped with a `+N` count; `lineup-view.ts`): `drawLineups`
   draws both on any `Paint`, the match's grid or a fine one, so the match (Tab) and the demo's
   screen before kickoff share it. They read a `MatchState` (who plays where, the formation)
   and name players from the sheet. Before kickoff, `kickoffState` asks the engine itself to

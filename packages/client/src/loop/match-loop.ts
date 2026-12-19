@@ -54,8 +54,8 @@ export const FULL_PASS_POWER_TICKS = 48
 export const FULL_FORCE_TICKS = 30
 /** How long the volume meter stays on screen after M, − or +, in milliseconds. */
 export const SOUND_SHOWN_MS = 1500
-/** With the tactic keys on, both sides start on key 5, 4-4-2 Balanced, forward (index 4). */
-const START_TACTIC_KEY = 4
+/** With the tactic keys on, both sides start on key 6, 4-4-2 Balanced (index 5, ADR-0029). */
+const START_TACTIC_KEY = 5
 
 const SOUND_KEYS: readonly SoundKey[] = ['mute', 'quieter', 'louder']
 
@@ -121,7 +121,7 @@ export function createMatchLoop(
     from?: MatchState
     /**
      * Drill tactics (ADR-0021): Shift with a number key picks the rival's tactic, and both
-     * sides start on key 5. In a match the keys change only the human's side, from the
+     * sides start on key 6 (ADR-0029). In a match the keys change only the human's side, from the
      * sheet's tactic, since the manager decides the other side's (P3).
      */
     tacticKeys?: boolean
