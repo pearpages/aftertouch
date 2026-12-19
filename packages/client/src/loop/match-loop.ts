@@ -130,6 +130,11 @@ export function createMatchLoop(
      * match starts once it is over. A match has one; a drill does not.
      */
     toss?: boolean
+    /**
+     * Watch mode: in a match with no human side (the AI plays both), the number keys set this
+     * side's tactic, so the player coaches it from the bench. Ignored when the sheet has a human.
+     */
+    coachSide?: Side
     /** Called when a number key sends a tactic, with the side and the key's tactic. */
     onTactic?: (side: Side, key: TacticKey) => void
     /**
@@ -248,11 +253,11 @@ export function createMatchLoop(
   }
 
   /**
-   * Key 1 is the first tactic, 0 the tenth, for the human's side; with Shift, in drills
-   * only, the other side's. Nothing without a human side.
+   * Key 1 is the first tactic, 0 the tenth, for the human's side (in watch mode, the coached
+   * side); with Shift, in drills only, the other side's. Nothing without either.
    */
   const pickTactic = (held: InputState) => {
-    const own = state.control.side
+    const own = state.control.side === 'none' ? (options.coachSide ?? 'none') : state.control.side
     if (own === 'none' || (held.shift && !options.tacticKeys)) return
     const side: Side = held.shift ? (own === 'home' ? 'away' : 'home') : own
     sendTactic(side, TACTIC_KEYS[(held.digit + 9) % 10]!)

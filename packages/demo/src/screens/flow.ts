@@ -1,12 +1,14 @@
 /**
  * The demo's screens (#126) and how the player moves between them: the intro, then the menu,
- * from which a match (and its report at full time, #129) or Training mode. Training is the
+ * from which a match (and its report at full time, #129), a watched match (the AI plays both
+ * sides and the player coaches one) or Training mode. Training is the
  * only one with a route, `#/training`, so a link to it skips the intro and the menu.
  */
-export type Screen = 'intro' | 'menu' | 'match' | 'report' | 'training'
+export type Screen = 'intro' | 'menu' | 'match' | 'watch' | 'report' | 'training'
 
 /** What moves the player on: the intro ending, a menu choice, full time, quitting, or going back. */
-export type FlowEvent = 'introDone' | 'playMatch' | 'training' | 'fullTime' | 'quit' | 'backToMenu'
+export type FlowEvent =
+  'introDone' | 'playMatch' | 'watchMatch' | 'training' | 'fullTime' | 'quit' | 'backToMenu'
 
 /** Training's route: `#/training`, and `#/training/<drill>` for one drill. */
 export const isTrainingHash = (hash: string): boolean =>
@@ -29,8 +31,11 @@ export function nextScreen(screen: Screen, event: FlowEvent): Screen {
     case 'intro':
       return event === 'introDone' ? 'menu' : screen
     case 'menu':
-      return event === 'playMatch' ? 'match' : event === 'training' ? 'training' : screen
+      if (event === 'playMatch') return 'match'
+      if (event === 'watchMatch') return 'watch'
+      return event === 'training' ? 'training' : screen
     case 'match':
+    case 'watch':
       return event === 'fullTime' ? 'report' : event === 'quit' ? 'menu' : screen
     case 'report':
       return event === 'backToMenu' ? 'menu' : screen

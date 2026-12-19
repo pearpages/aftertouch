@@ -4,11 +4,12 @@ import { navKeyOf, rowAt, wrapIndex } from './nav.ts'
 /** The menu's items, top to bottom, and the event each sends. */
 export const MENU_ITEMS: readonly { readonly label: string; readonly event: FlowEvent }[] = [
   { label: 'PLAY MATCH', event: 'playMatch' },
+  { label: 'WATCH MATCH', event: 'watchMatch' },
   { label: 'TRAINING', event: 'training' },
 ]
 
 /** Where the items sit on the 768 × 432 fine view (ADR-0025): their top, the step between them and their height, in pixels. */
-export const MENU_ROWS = { topPx: 292, rowPx: 48, heightPx: 36, count: MENU_ITEMS.length } as const
+export const MENU_ROWS = { topPx: 272, rowPx: 44, heightPx: 36, count: MENU_ITEMS.length } as const
 
 /** The highlighted item, and the item chosen, if one was. */
 export interface MenuState {
@@ -36,7 +37,7 @@ export function menuAfterKey(menu: MenuState, code: string): MenuState {
  * The menu after the pointer moved to, or pressed at, `y` view pixels down: over an item it
  * highlights it, and a press chooses it.
  *
- * @example menuAfterPointer(MENU_START, 342, true) // { selected: 1, chosen: 'training' }
+ * @example menuAfterPointer(MENU_START, 320, true) // { selected: 1, chosen: 'watchMatch' }
  */
 export function menuAfterPointer(menu: MenuState, y: number, pressed: boolean): MenuState {
   const row = rowAt(y, MENU_ROWS)

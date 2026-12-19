@@ -32,7 +32,7 @@ imports `client` and `contract`.
 | contract | The match sheet and match report types, their version, `validateSheet`, and builders for tests (`@aftertouch/contract/testing`) | No dependencies |
 | engine | Simulation, rules, AI, clock, the event log and the report | Its tsconfig has no DOM lib, so it cannot touch the browser |
 | client | Game loop, renderer, camera, input, menus, sound, i18n | Reads engine state; never writes it |
-| demo | The standalone friendlies site | A flow of screens (#126): menu, then a match with two sample sheets (Esc or Q pauses, and quits from the pause screen; the report follows full time and leads back, #129) or Training mode at `#/training` (#124). Dev only: `window.aftertouch` (the match), `#/sprites` |
+| demo | The standalone friendlies site | A flow of screens (#126): menu, then a match with two sample sheets, or Watch Match (the same sheets with `humanSide: 'none'`: the AI plays both, the number keys coach the home side through `coachSide`) (Esc or Q pauses, and quits from the pause screen; the report follows full time and leads back, #129) or Training mode at `#/training` (#124). Dev only: `window.aftertouch` (the match), `#/sprites` |
 
 ### Inside the engine
 
@@ -186,7 +186,8 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   when let go, with power from how long it was held (full at 0.5 s, a pass 0.8 s; a bar shows it); without the ball F
   tackles and D steals at once. Aftertouch is the
   direction still held just after a kick, never after a pass. Space pauses, showing summary and keys (and Esc or Q to quit, when the host passed `onQuit`; in play the first press pauses). 1–0 set
-  our tactic (in drills: Shift, rival's).
+  our tactic (in drills: Shift, rival's; in watch mode, with no human side, the `coachSide`'s,
+  and the pause screen lists only the coach's keys).
 - **Sound** (`sound/`, #27, [ADR-0028](docs/adr/0028-match-sound-from-log-and-state.md)).
   The loop hands every tick to the **sound director** (`soundDirector`), which decides what
   sounds and tells an `AudioOut`; it only reads the state, so the engine and its hash are

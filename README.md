@@ -48,6 +48,9 @@ the stats, and Enter goes back to the menu.
 In a match, keys 1 to 0 change your team's tactic, from all-out attack (1) to parking the bus
 (0), and the screen names each one; the match starts on the manager's tactic.
 
+Watch Match, from the menu, plays the same friendly with the computer on both sides: you are
+the coach on the bench, and keys 1 to 0 change your team's tactic while you watch.
+
 Training mode, at `#/training`, lists drills: prepared situations to try over and over (a
 short pass, keeping the ball against a two-player press, a throw-in to one of three
 team-mates with a rival waiting to press, winning the ball back, the whole team's layout, switching with S and the tactics,

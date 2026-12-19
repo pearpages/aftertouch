@@ -1,4 +1,4 @@
-import type { MatchReport, MatchSheet } from '@aftertouch/contract'
+import type { MatchReport, MatchSheet, Side } from '@aftertouch/contract'
 import { browserClock } from './browser-clock.ts'
 import { keyboardInput } from './input/keyboard.ts'
 import { createMatchLoop, type MatchLoop } from './loop/match-loop.ts'
@@ -26,6 +26,8 @@ export function startMatch(
     onFullTime?: (report: MatchReport) => void
     /** Lets Q on the pause screen quit (#126): called once, then the host stops the match. */
     onQuit?: () => void
+    /** Watch mode: with a sheet whose `humanSide` is 'none', the number keys coach this side. */
+    coachSide?: Side
     /** Plays the match's sound; true unless the host turns it off. */
     sound?: boolean
   } = {},

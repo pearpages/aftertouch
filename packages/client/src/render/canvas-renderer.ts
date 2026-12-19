@@ -858,7 +858,12 @@ function drawPauseScreen(ctx: CanvasRenderingContext2D, frame: Frame): void {
     paused = {
       state: frame.state,
       tick,
-      text: pauseScreen(buildReport(frame.state), frame.sheet, frame.canQuit),
+      text: pauseScreen(
+        buildReport(frame.state),
+        frame.sheet,
+        frame.canQuit,
+        frame.state.control.side === 'none',
+      ),
     }
   }
   const { summary, keys } = paused.text

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { MatchEvent, MatchReport } from '@aftertouch/contract'
 import { aSheet } from '@aftertouch/contract/testing'
 import { buildReport, createMatch } from '@aftertouch/engine'
-import { KEY_BINDINGS, PAUSE_COLUMN_CHARS, pauseScreen } from './pause-screen.ts'
+import { KEY_BINDINGS, PAUSE_COLUMN_CHARS, WATCH_BINDINGS, pauseScreen } from './pause-screen.ts'
 
 const sheet = aSheet()
 const goal = (minute: number, scorer: string, side: 'home' | 'away'): MatchEvent => ({
@@ -51,5 +51,12 @@ describe('the pause screen', () => {
     const { keys } = pauseScreen(withGoals(), sheet, true)
     expect(keys).toHaveLength(KEY_BINDINGS.length + 1)
     expect(keys.at(-1)).toBe('Esc · Q  Quit to menu')
+  })
+
+  it('in watch mode lists only the coach’s keys', () => {
+    const { keys } = pauseScreen(withGoals(), sheet, true, true)
+    expect(keys).toHaveLength(WATCH_BINDINGS.length + 1)
+    expect(keys[0]).toBe('1–0      Tactic')
+    expect(keys.some((k) => k.includes('Run'))).toBe(false)
   })
 })

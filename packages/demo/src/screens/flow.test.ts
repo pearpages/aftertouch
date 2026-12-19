@@ -20,8 +20,11 @@ describe('the demo screen flow (#126)', () => {
   it.each<[Screen, FlowEvent, Screen]>([
     ['intro', 'introDone', 'menu'],
     ['menu', 'playMatch', 'match'],
+    ['menu', 'watchMatch', 'watch'],
     ['menu', 'training', 'training'],
     ['match', 'quit', 'menu'],
+    ['watch', 'quit', 'menu'],
+    ['watch', 'fullTime', 'report'],
     ['match', 'fullTime', 'report'],
     ['report', 'backToMenu', 'menu'],
     ['training', 'backToMenu', 'menu'],

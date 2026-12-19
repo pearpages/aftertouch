@@ -46,7 +46,9 @@ function mount(s: Screen): () => void {
     case 'menu':
       return mountMenu(host!, on)
     case 'match':
-      return playMatch(host!)
+      return playMatch(host!, false)
+    case 'watch':
+      return playMatch(host!, true)
     case 'report':
       return mountReport(host!, lastReport!, () => on('backToMenu'))
     case 'training':
@@ -72,11 +74,19 @@ function training(host: HTMLElement): () => void {
   }
 }
 
-function playMatch(host: HTMLElement): () => void {
+/**
+ * A friendly between the sample teams. Watching, the AI plays both sides and the number keys
+ * set the tactic of the side the player would have played: they coach it from the bench.
+ */
+function playMatch(host: HTMLElement, watching: boolean): () => void {
   // A fresh seed for every friendly, so the toss, and everything else left to chance, differs
   // each time. Futbol Manager sends its own.
   const seed = crypto.getRandomValues(new Uint32Array(1))[0]!
-  const result = validateSheet({ ...sampleSheet, seed })
+  const result = validateSheet({
+    ...sampleSheet,
+    seed,
+    humanSide: watching ? 'none' : sampleSheet.humanSide,
+  })
   if (!result.ok) {
     const report = document.createElement('pre')
     report.className = 'demo__errors'
@@ -93,6 +103,7 @@ function playMatch(host: HTMLElement): () => void {
       whistle = window.setTimeout(() => on('fullTime'), FULL_TIME_PAUSE_MS)
     },
     onQuit: () => on('quit'),
+    ...(watching && sampleSheet.humanSide !== 'none' ? { coachSide: sampleSheet.humanSide } : {}),
   })
   // In `pnpm dev` only: the running match, to inspect from the browser console.
   if (import.meta.env.DEV) Object.assign(window, { aftertouch: match })

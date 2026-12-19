@@ -482,6 +482,26 @@ describe('the tactic keys (ADR-0021)', () => {
     clock.frame(STEP_MS)
     expect(loop.state.teams.home.tactic).toBe(50)
   })
+
+  it('in watch mode, coaches only the coached side while the AI plays both (P3)', () => {
+    const clock = fakeClock()
+    const input = fakeInput()
+    const picked: string[] = []
+    const loop = createMatchLoop(
+      aSheet({ humanSide: 'none' }),
+      { clock: clock.clock, input: input.input, renderer: fakeRenderer().renderer },
+      { coachSide: 'away', onTactic: (side, key) => picked.push(`${side} ${key.name}`) },
+    )
+    loop.start()
+    input.hold({ digit: 9 })
+    clock.frame(STEP_MS)
+    expect(loop.state.teams.away).toEqual({ formation: '5-4-1', tactic: 10 })
+    input.hold({ digit: 1, shift: true })
+    clock.frame(STEP_MS)
+    expect(loop.state.teams.home.tactic).toBe(50)
+    expect(loop.controlled).toBe(NO_PLAYER)
+    expect(picked).toEqual(['away Defensive'])
+  })
 })
 
 describe('the coin toss before kickoff', () => {
