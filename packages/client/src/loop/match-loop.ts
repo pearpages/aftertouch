@@ -135,6 +135,11 @@ export function createMatchLoop(
      * side's tactic, so the player coaches it from the bench. Ignored when the sheet has a human.
      */
     coachSide?: Side
+    /**
+     * The tactic the number keys picked before kickoff (on the line-ups), for the side they
+     * change: the human's, or in watch mode the `coachSide`. Sent before the first tick.
+     */
+    kickoffTactic?: TacticKey
     /** Called when a number key sends a tactic, with the side and the key's tactic. */
     onTactic?: (side: Side, key: TacticKey) => void
     /**
@@ -156,6 +161,8 @@ export function createMatchLoop(
   let switchHeld = false
   let pauseHeld = false
   let paused = false
+  /** Both line-ups show (Tab): the match stands still, as when paused, without the pause screen. */
+  let lineups = false
   let quitHeld = false
   let quit = false
   let digitHeld = -1
@@ -284,19 +291,27 @@ export function createMatchLoop(
     }
     const held = deps.input.read()
     changeSound(held, nowMs)
-    if (held.pause && !pauseHeld) paused = !paused
+    if (held.lineups) lineups = !lineups
+    const pausePressed = held.pause && !pauseHeld
+    const quitPressed = held.quit && !quitHeld
     pauseHeld = held.pause
-    if (held.quit && !quitHeld && !quit && options.onQuit) {
-      if (paused) {
-        quit = true
-        options.onQuit()
-      } else paused = true
-    }
     quitHeld = held.quit
+    // Space, Esc or Q while the line-ups show only closes them.
+    if (lineups && (pausePressed || quitPressed)) lineups = false
+    else {
+      if (pausePressed) paused = !paused
+      if (quitPressed && !quit && options.onQuit) {
+        if (paused) {
+          quit = true
+          options.onQuit()
+        } else paused = true
+      }
+    }
     if (held.digit !== -1 && held.digit !== digitHeld) pickTactic(held)
     digitHeld = held.digit
     // While paused the wall time is let go, so resuming does not catch it up.
-    const due = stepsDue(paused ? 0 : carryMs, paused ? 0 : nowMs - lastMs)
+    const still = paused || lineups
+    const due = stepsDue(still ? 0 : carryMs, still ? 0 : nowMs - lastMs)
     lastMs = nowMs
     carryMs = due.carryMs
     for (let i = 0; i < due.steps; i++) tick()
@@ -304,7 +319,7 @@ export function createMatchLoop(
       reported = true
       options.onFullTime?.(buildReport(state))
     }
-    sound.frame(state, paused)
+    sound.frame(state, still)
     drawFrame(due.alpha, null, nowMs)
   }
 
@@ -332,6 +347,7 @@ export function createMatchLoop(
       controlled: state.control.player,
       sheet,
       paused,
+      lineups,
       canQuit: options.onQuit !== undefined,
       charge: chargeOf(shootTicks, passTicks, tackling, stealing),
       toss,
@@ -343,6 +359,10 @@ export function createMatchLoop(
     const own: Side = state.control.side === 'away' ? 'away' : 'home'
     sendTactic(own === 'home' ? 'away' : 'home', TACTIC_KEYS[START_TACTIC_KEY]!)
     sendTactic(own, TACTIC_KEYS[START_TACTIC_KEY]!)
+  }
+  if (options.kickoffTactic) {
+    const own = state.control.side === 'none' ? (options.coachSide ?? 'none') : state.control.side
+    if (own !== 'none') sendTactic(own, options.kickoffTactic)
   }
   remember()
   return {

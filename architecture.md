@@ -32,7 +32,7 @@ imports `client` and `contract`.
 | contract | The match sheet and match report types, their version, `validateSheet`, and builders for tests (`@aftertouch/contract/testing`) | No dependencies |
 | engine | Simulation, rules, AI, clock, the event log and the report | Its tsconfig has no DOM lib, so it cannot touch the browser |
 | client | Game loop, renderer, camera, input, menus, sound, i18n | Reads engine state; never writes it |
-| demo | The standalone friendlies site | A flow of screens (#126): menu, then a match with two sample sheets, or Watch Match (the same sheets with `humanSide: 'none'`: the AI plays both, the number keys coach the home side through `coachSide`) (Esc or Q pauses, and quits from the pause screen; the report follows full time and leads back, #129) or Training mode at `#/training` (#124). Dev only: `window.aftertouch` (the match), `#/sprites` |
+| demo | The standalone friendlies site | A flow of screens (#126): menu, then the starting line-ups (Enter kicks off, Esc goes back), then a match with two sample sheets, or Watch Match (the same sheets with `humanSide: 'none'`: the AI plays both, the number keys coach the home side through `coachSide`) (Esc or Q pauses, and quits from the pause screen; the report follows full time and leads back, #129) or Training mode at `#/training` (#124). Dev only: `window.aftertouch` (the match), `#/sprites` |
 
 ### Inside the engine
 
@@ -135,7 +135,9 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
 ### Inside the demo
 
 - **Screens** (`screens/`, #126): `flow.ts` says which screen follows which (intro → menu →
-  match and its report, or Training, and back), `nav.ts` reads the keys and finds the row
+  line-ups → match and its report, or Training, and back; `lineups-view.ts` draws the client's
+  `drawLineups` over the backdrop; the number keys pick the human's or coached side's tactic
+  there, and the sheet and tactic it shows are the ones the match then plays), `nav.ts` reads the keys and finds the row
   under a pointer, `menu.ts` is the menu's state, `intro.ts` the intro's timeline (#128: what
   shows `ms` after it began, over 5.6 s, ending on the menu's own layout), `logo.ts` the
   hand-drawn logo, `report.ts` the full-time report's lines (#129), and `training-list.ts`
@@ -161,7 +163,7 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
 - **Folders:** `loop/` (fixed step, match), `input/` (keyboard, I J K L to binary
   angles), `camera/` (view size, lagged follow, clamped), `sound/` (director, settings, Web
   Audio), `render/` (pixel screen,
-  bitmap font, integer scale, sprites, ball, goal, flag, referee, lock ring, kits, markers, red cards, moments, caption, depth, renderer), `ports.ts`, `index.ts` (`startMatch`).
+  bitmap font, integer scale, sprites, ball, goal, flag, referee, lock ring, kits, markers, red cards, moments, caption, depth, line-ups, renderer), `ports.ts`, `index.ts` (`startMatch`).
 - **Pixels:** a 384 × 216 canvas at 5 px per metre, integer-scaled, smoothing off.
   `pixelScreen(host)` (#125) owns that canvas for the match and every demo screen: the view,
   the whole-number upscale, resizing, and `toView` for pointers. With `fine: true` its view
@@ -185,13 +187,22 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   name in the bitmap font, for whoever has the ball at their feet or in their hands; it slides in for a
   new player, stays 1 s after the ball leaves them, then fades, so a loose ball clears it.
   Goals, flags: depth-sorted (#109).
+  Line-ups (`lineup.ts`, pure: each side's rows by line, shirts placed on a pitch the home side
+  defends from the left, the bench wrapped with a `+N` count; `lineup-view.ts`): `drawLineups`
+  draws both on any `Paint`, the match's grid or a fine one, so the match (Tab) and the demo's
+  screen before kickoff share it. They read a `MatchState` (who plays where, the formation)
+  and name players from the sheet. Before kickoff, `kickoffState` asks the engine itself to
+  apply a picked tactic to a fresh match, so the screen shows what the match will play, and
+  the loop's `kickoffTactic` option sends that tactic before the first tick. The font draws letters without accents (`fontText`).
 - **Input → commands per tick**, for the human's player. I J K
   L send a move when they change or control moves; S sends a switch; F a kick and D a pass
   when let go, with power from how long it was held (full at 0.5 s, a pass 0.8 s; a bar shows it); without the ball F
   tackles and D steals at once. Aftertouch is the
   direction still held just after a kick, never after a pass. Space pauses, showing summary and keys (and Esc or Q to quit, when the host passed `onQuit`; in play the first press pauses). 1–0 set
   our tactic (in drills: Shift, rival's; in watch mode, with no human side, the `coachSide`'s,
-  and the pause screen lists only the coach's keys).
+  and the pause screen lists only the coach's keys). Tab, a press read once like M, shows both
+  line-ups and holds the match still without pausing; Tab, Space or Esc closes them and does
+  nothing else.
 - **Sound** (`sound/`, #27, [ADR-0028](docs/adr/0028-match-sound-from-log-and-state.md)).
   The loop hands every tick to the **sound director** (`soundDirector`), which decides what
   sounds and tells an `AudioOut`; it only reads the state, so the engine and its hash are

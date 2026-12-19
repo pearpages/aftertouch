@@ -1,4 +1,5 @@
 import type { MatchReport, MatchSheet, Side } from '@aftertouch/contract'
+import type { TacticKey } from './input/tactics.ts'
 import { browserClock } from './browser-clock.ts'
 import { keyboardInput } from './input/keyboard.ts'
 import { createMatchLoop, type MatchLoop } from './loop/match-loop.ts'
@@ -28,6 +29,8 @@ export function startMatch(
     onQuit?: () => void
     /** Watch mode: with a sheet whose `humanSide` is 'none', the number keys coach this side. */
     coachSide?: Side
+    /** The tactic picked before kickoff for the side the number keys change (`kickoffState`). */
+    kickoffTactic?: TacticKey
     /** Plays the match's sound; true unless the host turns it off. */
     sound?: boolean
   } = {},
@@ -74,6 +77,9 @@ export {
   type TextOptions,
 } from './render/pixel-screen.ts'
 export { textWidthPx, type Align } from './render/pixel-font.ts'
+export { drawLineups } from './render/lineup-view.ts'
+export { kickoffState } from './render/lineup.ts'
+export { TACTIC_KEYS, tacticOfCode, type TacticKey } from './input/tactics.ts'
 export { VIEW_HEIGHT_PX, VIEW_WIDTH_PX } from './camera/camera.ts'
 export type {
   AudioOut,

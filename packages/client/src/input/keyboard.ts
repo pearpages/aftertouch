@@ -4,7 +4,7 @@ type Key = Exclude<keyof InputState, 'digit' | 'shift'>
 
 /**
  * The two-hand layout (#53): I J K L to run, F to shoot, D to pass, S to switch player, W to
- * sprint, Space to pause, Esc or Q to quit (#126: the first press pauses); the number keys and Shift pick tactics in drills (ADR-0021);
+ * sprint, Space to pause, Esc or Q to quit (#126: the first press pauses), Tab for the line-ups; the number keys and Shift pick tactics in drills (ADR-0021);
  * M mutes, − and + set the volume (#27). Keys
  * are physical (`code`), so the layout holds on any keyboard; only − and + go by character.
  */
@@ -19,6 +19,7 @@ const KEYS: Readonly<Record<string, Key>> = {
   KeyW: 'sprint',
   Space: 'pause',
   KeyQ: 'quit',
+  Tab: 'lineups',
   Escape: 'quit',
   KeyM: 'mute',
 }
@@ -38,9 +39,9 @@ const BY_CHARACTER: Readonly<Record<string, Key>> = {
 const VOLUME: ReadonlySet<Key> = new Set(['quieter', 'louder'])
 /**
  * Keys read as pressed since the last read, not as held: each press, however short, and each
- * repeat of a held − or +, is read once. M ignores repeats, so holding it toggles once.
+ * repeat of a held − or +, is read once. M and Tab ignore repeats, so holding one toggles once.
  */
-const PRESSED: ReadonlySet<Key> = new Set(['mute', 'quieter', 'louder'])
+const PRESSED: ReadonlySet<Key> = new Set(['mute', 'quieter', 'louder', 'lineups'])
 
 /**
  * An InputSource over keyboard events on `target` (the window, in the browser). It keeps the
@@ -79,8 +80,8 @@ export function keyboardInput(target: EventTarget): InputSource {
     if (down && browserShortcut && VOLUME.has(key)) return
     event.preventDefault()
     if (PRESSED.has(key)) {
-      if (down && !(key === 'mute' && (event as KeyboardEvent).repeat))
-        held = { ...held, [key]: true }
+      const toggles = key === 'mute' || key === 'lineups'
+      if (down && !(toggles && (event as KeyboardEvent).repeat)) held = { ...held, [key]: true }
       return
     }
     held = { ...held, [key]: down }
@@ -99,8 +100,8 @@ export function keyboardInput(target: EventTarget): InputSource {
     read: () => {
       const now = held
       digitSeen = true
-      if (held.mute || held.quieter || held.louder) {
-        held = { ...held, mute: false, quieter: false, louder: false }
+      if (held.mute || held.quieter || held.louder || held.lineups) {
+        held = { ...held, mute: false, quieter: false, louder: false, lineups: false }
       }
       if (digitReleased) {
         digitReleased = false

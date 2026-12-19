@@ -88,14 +88,15 @@ const STAND_INS: Readonly<Record<string, string>> = {
 }
 
 /**
- * `text` as the font draws it: capitals, with stand-ins for the characters it lacks.
+ * `text` as the font draws it: capitals without accents, with stand-ins for the characters it lacks.
  *
  * @example fontText('Time up…') // 'TIME UP...'
  */
 export function fontText(text: string): string {
   let out = ''
   for (const char of text) out += STAND_INS[char] ?? char
-  return out.toUpperCase()
+  // Accented letters lose their accent, as the font has none: Aragó is drawn ARAGO.
+  return out.toUpperCase().normalize('NFD').replace(/\p{M}/gu, '')
 }
 
 /** The rows of `char`'s glyph, `?`'s when the font has none. Give it a character of `fontText`. */

@@ -14,6 +14,7 @@ export const KEY_BINDINGS: readonly (readonly [string, string])[] = [
   ['S', 'Switch player'],
   ['1–0', 'Tactic'],
   ['M · − +', 'Sound · volume'],
+  ['Tab', 'Line-ups'],
   ['Space', 'Resume'],
 ]
 
@@ -21,6 +22,7 @@ export const KEY_BINDINGS: readonly (readonly [string, string])[] = [
 export const WATCH_BINDINGS: readonly (readonly [string, string])[] = [
   ['1–0', 'Tactic'],
   ['M · − +', 'Sound · volume'],
+  ['Tab', 'Line-ups'],
   ['Space', 'Resume'],
 ]
 

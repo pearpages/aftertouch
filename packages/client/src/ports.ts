@@ -30,6 +30,11 @@ export interface InputState {
   readonly pause: boolean
   /** Quit, while paused, where the host allows it (#126). */
   readonly quit: boolean
+  /**
+   * Tab was pressed since the last read: show both starting line-ups, or hide them. A press,
+   * like M; the match stands still while they show.
+   */
+  readonly lineups: boolean
   /** The number key held, 0–9, or −1 for none: a tactic in drills (ADR-0021). */
   readonly digit: number
   /** Shift was down when the number key went down: it sets the rival's tactic instead. */
@@ -56,6 +61,7 @@ export const NO_INPUT: InputState = {
   sprint: false,
   pause: false,
   quit: false,
+  lineups: false,
   digit: -1,
   shift: false,
   mute: false,
@@ -91,6 +97,8 @@ export interface Frame {
   readonly sheet: MatchSheet
   /** The human paused the match: nothing steps until they resume. */
   readonly paused: boolean
+  /** Both starting line-ups show over the pitch (Tab): nothing steps until they close. */
+  readonly lineups: boolean
   /** Q quits from the pause screen: the host passed `onQuit` (#126). */
   readonly canQuit: boolean
   /** A shot or pass being held (#98): its power so far, 0–1; null when neither is. */

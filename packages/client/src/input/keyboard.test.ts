@@ -63,6 +63,19 @@ describe('keyboardInput: an InputSource over keyboard events', () => {
     expect(input.read().mute).toBe(false)
   })
 
+  it('reads Tab as a press, for the line-ups: once, however short, and not again while held', () => {
+    const target = new EventTarget()
+    const input = keyboardInput(target)
+    const tab = key('keydown', 'Tab')
+    target.dispatchEvent(tab)
+    target.dispatchEvent(key('keyup', 'Tab'))
+    expect(tab.defaultPrevented).toBe(true)
+    expect(input.read()).toEqual({ ...NO_INPUT, lineups: true })
+    expect(input.read()).toEqual(NO_INPUT)
+    target.dispatchEvent(Object.assign(key('keydown', 'Tab'), { repeat: true }))
+    expect(input.read().lineups).toBe(false)
+  })
+
   it('holding + keeps raising the volume; holding M toggles once', () => {
     const target = new EventTarget()
     const input = keyboardInput(target)

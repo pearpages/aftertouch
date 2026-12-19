@@ -26,6 +26,17 @@ export const TACTIC_KEYS: readonly TacticKey[] = [
 ]
 
 /**
+ * The tactic the number key with `code` picks (1 the first, 0 the tenth), or null for any
+ * other key.
+ *
+ * @example tacticOfCode('Digit3')?.name // 'Attacking'
+ */
+export function tacticOfCode(code: string): TacticKey | null {
+  const digit = /^Digit([0-9])$/.exec(code)
+  return digit === null ? null : TACTIC_KEYS[(Number(digit[1]) + 9) % 10]!
+}
+
+/**
  * How a team's tactic reads: the key that picks it, its formation and its name; or, when no
  * key matches, the formation and the slider value.
  *

@@ -26,7 +26,7 @@ mise trust && mise install && pnpm install
 ## Usage
 
 ```sh
-pnpm dev               # the demo: I J K L run, F shoot, D pass, W sprint, S switch, Space pause, 1–0 tactic, M sound
+pnpm dev               # the demo: I J K L run, F shoot, D pass, W sprint, S switch, Space pause, Tab line-ups, 1–0 tactic, M sound
 pnpm test -- --run     # every test, once
 pnpm build             # the demo into packages/demo/dist
 ```
@@ -47,6 +47,12 @@ remembers both for the next match.
 Whoever has the ball is named bottom left, as on TV: their shirt number in the team's colour
 and their name. The caption slides in when a new player takes the ball and fades soon after
 they lose it.
+
+Before kickoff both starting line-ups show: each team's name, kit and formation, its eleven
+listed by line and standing on a little pitch, and its bench. Keys 1 to 0 pick your team's
+tactic there, as in the match: the line-up changes to show who will play where, and the match
+kicks off on it. Enter kicks off, Esc goes back to the menu. In the match, Tab shows the
+line-ups as they stand, with the match standing still; Tab, Space or Esc plays on. Names are drawn without accents, as the game's font has none.
 
 Space pauses the match and shows the score, the goals, the stats so far and the keys; Esc or Q
 there quits to the menu (in play, the first press pauses). At full time the report follows the whistle: the score, the goals and

@@ -1,5 +1,5 @@
-import { playWelcome, startMatch } from '@aftertouch/client'
-import { validateSheet } from '@aftertouch/contract'
+import { playWelcome, startMatch, type TacticKey } from '@aftertouch/client'
+import { validateSheet, type MatchSheet } from '@aftertouch/contract'
 import { sampleSheet } from './sample-sheets.ts'
 import {
   firstScreen,
@@ -10,6 +10,7 @@ import {
   type Screen,
 } from './screens/flow.ts'
 import { mountIntro } from './screens/intro-view.ts'
+import { mountLineups } from './screens/lineups-view.ts'
 import { mountMenu } from './screens/menu-view.ts'
 import { reportText, type ReportText } from './screens/report.ts'
 import { mountReport } from './screens/report-view.ts'
@@ -28,6 +29,10 @@ let screen: Screen = firstScreen(location.hash)
 let leave: () => void = () => {}
 /** The last match's report, for the report screen. */
 let lastReport: ReportText | null = null
+/** The next friendly's sheet: made for its line-ups, then played. */
+let nextSheet: MatchSheet | null = null
+/** The tactic picked on the line-ups for the side the number keys change, if any. */
+let kickoffTactic: TacticKey | null = null
 /** Stops the welcome tune, which plays once over the intro and the menu, and not past them. */
 let stopWelcome: () => void = () => {}
 
@@ -51,10 +56,13 @@ function mount(s: Screen): () => void {
       return mountIntro(host!, () => on('introDone'))
     case 'menu':
       return mountMenu(host!, on)
+    case 'matchLineups':
+      return lineups(host!, false)
+    case 'watchLineups':
+      return lineups(host!, true)
     case 'match':
-      return playMatch(host!, false)
     case 'watch':
-      return playMatch(host!, true)
+      return playMatch(host!, nextSheet!, s === 'watch')
     case 'report':
       return mountReport(host!, lastReport!, () => on('backToMenu'))
     case 'training':
@@ -81,12 +89,11 @@ function training(host: HTMLElement): () => void {
 }
 
 /**
- * A friendly between the sample teams. Watching, the AI plays both sides and the number keys
- * set the tactic of the side the player would have played: they coach it from the bench.
+ * The next friendly's starting line-ups, before kickoff. Its sheet is made here, with a fresh
+ * seed, so the toss and everything else left to chance differ each time (Futbol Manager sends
+ * its own); the match then plays that same sheet.
  */
-function playMatch(host: HTMLElement, watching: boolean): () => void {
-  // A fresh seed for every friendly, so the toss, and everything else left to chance, differs
-  // each time. Futbol Manager sends its own.
+function lineups(host: HTMLElement, watching: boolean): () => void {
   const seed = crypto.getRandomValues(new Uint32Array(1))[0]!
   const result = validateSheet({
     ...sampleSheet,
@@ -100,7 +107,27 @@ function playMatch(host: HTMLElement, watching: boolean): () => void {
     host.append(report)
     return () => {}
   }
-  const sheet = result.value
+  nextSheet = result.value
+  // The side the number keys change: the human's, or watching, the one they coach.
+  const side = sampleSheet.humanSide === 'none' ? 'home' : sampleSheet.humanSide
+  return mountLineups(
+    host,
+    nextSheet,
+    side,
+    (tactic) => {
+      kickoffTactic = tactic
+      on('kickOff')
+    },
+    () => on('backToMenu'),
+  )
+}
+
+/**
+ * A friendly between the sample teams, on the sheet its line-ups showed. Watching, the AI
+ * plays both sides and the number keys set the tactic of the side the player would have
+ * played: they coach it from the bench.
+ */
+function playMatch(host: HTMLElement, sheet: MatchSheet, watching: boolean): () => void {
   let whistle = 0
   const match = startMatch(host, sheet, {
     // The pitch shows FULL TIME for a moment, then the report takes over (#129).
@@ -110,6 +137,7 @@ function playMatch(host: HTMLElement, watching: boolean): () => void {
     },
     onQuit: () => on('quit'),
     ...(watching && sampleSheet.humanSide !== 'none' ? { coachSide: sampleSheet.humanSide } : {}),
+    ...(kickoffTactic !== null ? { kickoffTactic } : {}),
   })
   // In `pnpm dev` only: the running match, to inspect from the browser console.
   if (import.meta.env.DEV) Object.assign(window, { aftertouch: match })

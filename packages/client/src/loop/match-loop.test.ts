@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { TACTIC_KEYS } from '../input/tactics.ts'
 import { aSheet } from '@aftertouch/contract/testing'
 import { NO_PLAYER, type MatchState } from '@aftertouch/engine'
 import {
@@ -351,6 +352,71 @@ describe('pausing', () => {
     input.hold({ up: true, switch: true })
     for (let i = 0; i < 10; i++) clock.frame(STEP_MS)
     expect(loop.commandsSent).toBe(0)
+  })
+})
+
+describe('the tactic picked before kickoff', () => {
+  it('plays the human side on it from the first tick, and leaves the other side alone', () => {
+    const clock = fakeClock()
+    const input = fakeInput()
+    const render = fakeRenderer()
+    const loop = createMatchLoop(
+      aSheet(),
+      { clock: clock.clock, input: input.input, renderer: render.renderer },
+      { kickoffTactic: TACTIC_KEYS[2]! },
+    )
+    inPlay(loop.state)
+    loop.start()
+    clock.frame(STEP_MS)
+    expect(loop.state.teams.home).toEqual({ formation: '4-3-3', tactic: 80 })
+    expect(loop.state.teams.away.formation).toBe('4-4-2')
+  })
+})
+
+describe('the line-ups (Tab)', () => {
+  it('shows them on a press of Tab, the match standing still, and hides them on the next', () => {
+    const { clock, input, render, loop } = setup()
+    loop.start()
+    clock.frame(STEP_MS)
+    input.hold({ lineups: true })
+    clock.frame(STEP_MS)
+    const tick = loop.state.tick
+    input.hold({})
+    clock.frame(STEP_MS * 60)
+    expect(loop.state.tick).toBe(tick)
+    expect(render.frames.at(-1)!.lineups).toBe(true)
+    expect(render.frames.at(-1)!.paused).toBe(false)
+    input.hold({ lineups: true })
+    clock.frame(STEP_MS)
+    expect(render.frames.at(-1)!.lineups).toBe(false)
+    expect(loop.state.tick).toBe(tick + 1)
+  })
+
+  it('closes them on Space or Esc, which then neither pause nor quit', () => {
+    let quits = 0
+    const clock = fakeClock()
+    const input = fakeInput()
+    const render = fakeRenderer()
+    const loop = createMatchLoop(
+      aSheet(),
+      { clock: clock.clock, input: input.input, renderer: render.renderer },
+      { onQuit: () => (quits += 1) },
+    )
+    inPlay(loop.state)
+    loop.start()
+    for (const close of [{ pause: true }, { quit: true }]) {
+      input.hold({ lineups: true })
+      clock.frame(STEP_MS)
+      input.hold({})
+      clock.frame(STEP_MS)
+      input.hold(close)
+      clock.frame(STEP_MS)
+      expect(render.frames.at(-1)!.lineups).toBe(false)
+      expect(render.frames.at(-1)!.paused).toBe(false)
+      input.hold({})
+      clock.frame(STEP_MS)
+    }
+    expect(quits).toBe(0)
   })
 })
 

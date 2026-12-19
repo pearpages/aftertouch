@@ -19,8 +19,12 @@ describe('the demo screen flow (#126)', () => {
 
   it.each<[Screen, FlowEvent, Screen]>([
     ['intro', 'introDone', 'menu'],
-    ['menu', 'playMatch', 'match'],
-    ['menu', 'watchMatch', 'watch'],
+    ['menu', 'playMatch', 'matchLineups'],
+    ['menu', 'watchMatch', 'watchLineups'],
+    ['matchLineups', 'kickOff', 'match'],
+    ['watchLineups', 'kickOff', 'watch'],
+    ['matchLineups', 'backToMenu', 'menu'],
+    ['watchLineups', 'backToMenu', 'menu'],
     ['menu', 'training', 'training'],
     ['match', 'quit', 'menu'],
     ['watch', 'quit', 'menu'],
@@ -37,6 +41,8 @@ describe('the demo screen flow (#126)', () => {
     expect(nextScreen('menu', 'quit')).toBe('menu')
     expect(nextScreen('match', 'training')).toBe('match')
     expect(nextScreen('menu', 'fullTime')).toBe('menu')
+    expect(nextScreen('menu', 'kickOff')).toBe('menu')
+    expect(nextScreen('matchLineups', 'fullTime')).toBe('matchLineups')
     expect(nextScreen('report', 'quit')).toBe('report')
     expect(nextScreen('training', 'quit')).toBe('training')
     expect(nextScreen('training', 'introDone')).toBe('training')

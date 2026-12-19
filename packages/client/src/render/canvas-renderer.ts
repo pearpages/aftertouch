@@ -17,6 +17,7 @@ import type { Camera, Charge, Frame, Renderer, SoundSettings } from '../ports.ts
 import { pixelScreen, type Paint } from './pixel-screen.ts'
 import { tossCoin, tossWinner } from './toss.ts'
 import { pauseScreen } from './pause-screen.ts'
+import { drawLineups } from './lineup-view.ts'
 import { MAX_VOLUME } from '../sound/settings.ts'
 import { BALL_FRAMES, BALL_SIZE_PX, ballFrameOf, ballShadowOf, paintBallFrames } from './ball.ts'
 import { BALL, drawOrder } from './depth.ts'
@@ -114,7 +115,8 @@ export function canvasRenderer(host: HTMLElement): Renderer & { dispose(): void 
     caption.observe(ball, tick)
     drawCaption(paint, f, caption.look(tick + f.alpha))
     drawScore(ctx, f)
-    if (f.paused) drawPauseScreen(ctx, f)
+    if (f.lineups) drawLineups(paint, f.sheet, f.state, 'TAB, SPACE OR ESC TO PLAY ON')
+    else if (f.paused) drawPauseScreen(ctx, f)
     if (f.sound !== null) drawSoundMeter(ctx, f.sound)
   }
 
@@ -813,7 +815,7 @@ function drawScore(ctx: CanvasRenderingContext2D, frame: Frame): void {
   x += awayCardsW
   ctx.fillStyle = LINE
   ctx.fillText(clock, x, 6)
-  if (frame.paused) return
+  if (frame.paused || frame.lineups) return
   if (state.clock.phase !== 'play')
     banner(ctx, state.clock.phase === 'halfTime' ? 'HALF TIME' : 'FULL TIME')
   else {
