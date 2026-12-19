@@ -55,7 +55,7 @@ export interface LineupSide {
  * the sheet: each side's list, where each player stands on a pitch the home side defends from
  * the left, and the bench. Before kickoff that is the starting line-up.
  *
- * @example lineups(sheet, createMatch(sheet)).home.rows[0] // { position: 'GK', number: '1', name: 'Puig' }
+ * @example lineups(sheet, createMatch(sheet)).home.rows[0] // { position: 'GK', number: '1', name: 'Zubizarrela' }
  */
 export function lineups(
   sheet: MatchSheet,
