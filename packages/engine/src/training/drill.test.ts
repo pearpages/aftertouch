@@ -385,8 +385,16 @@ describe('the throw-in drill (a drill that starts from a throw-in)', () => {
     expect(() => placeDrill({ ...drill, ball: { x: 10, y: -10 } })).toThrow(
       /throw-in: a throw-in is taken from a touchline/,
     )
-    const { name, group, tryThis, players, human, restart } = drill
-    const carried: Drill = { name, group, tryThis, players, human, restart, withBall: human }
+    const { name, group, tryThis, players, human } = drill
+    const carried: Drill = {
+      name,
+      group,
+      tryThis,
+      players,
+      human,
+      restart: 'throwIn',
+      withBall: human,
+    }
     expect(() => placeDrill(carried)).toThrow(
       /throw-in: a throw-in needs the ball's spot, not a carrier/,
     )
