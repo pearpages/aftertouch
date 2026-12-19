@@ -31,8 +31,10 @@ pnpm test -- --run     # every test, once
 pnpm build             # the demo into packages/demo/dist
 ```
 
-The demo opens with a short, silent intro (any key, click or tap skips it), then a menu: PLAY
+The demo opens with a short intro (any key, click or tap skips it), then a menu: PLAY
 MATCH or TRAINING, with the arrows (or W and S) and Enter, the mouse or a tap.
+A short welcome tune plays over them, once, from the first key or click (browsers hold sound
+back until then), at the match's volume, and stops when a match or Training starts.
 
 A match sounds like one: the referee's whistle at the kickoff, every foul and both breaks, the
 ball at each kick, touch, bounce and off the woodwork, and a crowd that murmurs, rises as the

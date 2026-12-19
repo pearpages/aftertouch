@@ -1,4 +1,4 @@
-import { startMatch } from '@aftertouch/client'
+import { playWelcome, startMatch } from '@aftertouch/client'
 import { validateSheet } from '@aftertouch/contract'
 import { sampleSheet } from './sample-sheets.ts'
 import {
@@ -28,9 +28,15 @@ let screen: Screen = firstScreen(location.hash)
 let leave: () => void = () => {}
 /** The last match's report, for the report screen. */
 let lastReport: ReportText | null = null
+/** Stops the welcome tune, which plays once over the intro and the menu, and not past them. */
+let stopWelcome: () => void = () => {}
 
 function go(next: Screen): void {
   if (next === screen) return
+  if (next !== 'intro' && next !== 'menu') {
+    stopWelcome()
+    stopWelcome = () => {}
+  }
   leave()
   host!.replaceChildren()
   screen = next
@@ -119,6 +125,7 @@ const FULL_TIME_PAUSE_MS = 2500
 if (spritesPage) {
   void import('./sprites/sprite-page.ts').then((page) => page.mountSprites(host))
 } else {
+  if (screen === 'intro') stopWelcome = playWelcome()
   leave = mount(screen)
   addEventListener('hashchange', () => go(screenForHash(screen, location.hash)))
 }

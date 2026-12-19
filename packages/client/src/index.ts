@@ -64,6 +64,7 @@ export function playMatch(host: HTMLElement, sheet: MatchSheet): Promise<MatchRe
 }
 
 export { createMatchLoop, type MatchLoop } from './loop/match-loop.ts'
+export { playWelcome } from './sound/welcome.ts'
 export {
   PALETTE,
   pixelScreen,

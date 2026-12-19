@@ -149,8 +149,9 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   stadium (sky, two floodlight pylons, the stand's roof and crowd, the boards, the pitch in
   perspective); its still parts are drawn once into an image, and each frame adds the
   lights, stars and camera flashes. `logo-view.ts` draws each letter of the logo once
-  (`letterMask`: the 8 × 10 design at 6 ×, outer corners cut) with its face, outline, bevel
-  and block, and copies it after that. `ball-view.ts` shades a panelled ball that turns as it
+  (`letterMask`: the 8 × 10 design at 6 ×, steps run on the diagonal, other outer corners
+  cut) with its face, outline, bevel and block, the block kept out of the counters
+  (`letterHoles`), and copies it after that. `ball-view.ts` shades a panelled ball that turns as it
   rolls. The intro's ball comes to rest where the menu keeps it.
 
 ### Inside the client
@@ -206,6 +207,9 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   layout works); `settings.ts` steps the volume 0–10 on a squared curve and keeps it in local
   storage (`aftertouch.sound`), parsed at the edge. A meter (`Frame.sound`) shows for 1.5 s.
   `startMatch` takes `sound: false` for a silent match.
+  `playWelcome` plays the home screens' welcome tune once (a square lead over a triangle
+  bass, on its own context, at the saved volume, waiting for the first key or click); the
+  demo starts it with the intro and stops it on leaving the intro and the menu.
 - **A recording is the sheet, the seed and the human's commands:** replays, tests, bug reports.
 - **Menus (pause, tactic, subs) are drawn on the canvas in pixel art**, no HTML overlay
   ([ADR-0009](docs/adr/0009-canvas-menus.md)).

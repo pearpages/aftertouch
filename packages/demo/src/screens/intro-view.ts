@@ -10,7 +10,7 @@ export const SUBTITLE_Y = 124
 const PRESS_Y = 296
 
 /**
- * The intro on the canvas (#128), silent, played on every load: see `introFrame`. It calls
+ * The intro on the canvas (#128), played on every load under the welcome tune: see `introFrame`. It calls
  * `onDone` once, at its end or as soon as any key, click or tap skips it. Returns what
  * removes it.
  */
