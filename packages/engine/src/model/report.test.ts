@@ -4,6 +4,8 @@ import { aSheet } from '@aftertouch/contract/testing'
 import { createMatch } from './create-match.ts'
 import { emit } from './events.ts'
 import { buildReport } from './report.ts'
+import type { MatchState } from './state.ts'
+import { substitute } from './substitute.ts'
 
 const minute = (m: number) => ({ minute: m, stoppage: 0 })
 
@@ -135,5 +137,79 @@ describe('buildReport', () => {
     ])
     expect(report.minutesPlayed[id]).toBe(61)
     expect(report.minutesPlayed[state.players[5]!.id]).toBe(90)
+  })
+
+  describe('with substitutions', () => {
+    /** Moves the clock to `m` minutes into the match (aSheet: 240 ticks a match minute). */
+    const at = (state: MatchState, m: number) => {
+      Object.assign(
+        state.clock,
+        m < 45 ? { half: 1, halfTick: m * 240 } : { half: 2, halfTick: (m - 45) * 240 },
+      )
+    }
+    const goal = (state: MatchState, scorer: number) =>
+      emit(state, {
+        type: 'goal',
+        tick: state.tick,
+        at: minute(1),
+        side: 'home',
+        scorer,
+        ownGoal: false,
+        penalty: false,
+      })
+
+    it('reports the sub, and splits the minutes between the player who left and the one who came on', () => {
+      const state = createMatch(aSheet())
+      const off = state.players[9]!.id
+      at(state, 60)
+      substitute(state, 9, 'home-sub-4')
+      const minuteOff = state.events.at(-1)!.at
+      state.clock.phase = 'fullTime'
+      const report = buildReport(state)
+      expect(report.events).toEqual([
+        { type: 'substitution', at: minuteOff, side: 'home', off, on: 'home-sub-4' },
+      ])
+      expect(report.minutesPlayed[off]).toBe(minuteOff.minute)
+      expect(report.minutesPlayed['home-sub-4']).toBe(90 - minuteOff.minute)
+      expect(Object.keys(report.minutesPlayed)).toHaveLength(23)
+      expect(report.minutesPlayed['home-sub-3']).toBeUndefined()
+    })
+
+    it('credits a goal to whoever was in the slot when it was scored', () => {
+      const state = createMatch(aSheet())
+      const first = state.players[9]!.id
+      goal(state, 9)
+      at(state, 50)
+      substitute(state, 9, 'home-sub-4')
+      goal(state, 9)
+      const scorers = buildReport(state).events.flatMap((e) =>
+        e.type === 'goal' ? [e.scorer] : [],
+      )
+      expect(scorers).toEqual([first, 'home-sub-4'])
+    })
+
+    it('counts a newcomer’s minutes until they are taken off or sent off', () => {
+      const state = createMatch(aSheet())
+      at(state, 30)
+      substitute(state, 9, 'home-sub-4')
+      substitute(state, 8, 'home-sub-3')
+      const on = state.events.at(-1)!.at.minute
+      at(state, 70)
+      substitute(state, 9, 'home-sub-2')
+      const off = state.events.at(-1)!.at.minute
+      emit(state, {
+        type: 'redCard',
+        tick: state.tick,
+        at: minute(80),
+        side: 'home',
+        player: 8,
+        secondYellow: false,
+      })
+      state.clock.phase = 'fullTime'
+      const played = buildReport(state).minutesPlayed
+      expect(played['home-sub-4']).toBe(off - on)
+      expect(played['home-sub-3']).toBe(80 - on)
+      expect(played['home-sub-2']).toBe(90 - off)
+    })
   })
 })

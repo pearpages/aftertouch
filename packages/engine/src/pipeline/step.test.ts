@@ -71,6 +71,13 @@ describe('step', () => {
     }
   })
 
+  it('makes a substitution the command asks for, in the tick it is sent', () => {
+    const state = createMatch(aSheet())
+    step(state, [{ type: 'substitute', off: 9, on: 'home-sub-4' }])
+    expect(state.players[9]!.id).toBe('home-sub-4')
+    expect(state.events.some((e) => e.type === 'substitution')).toBe(true)
+  })
+
   it('refuses a command for a player who is not on the pitch: that is a bug in the caller', () => {
     const state = createMatch(aSheet())
     expect(() => step(state, [move(22, 0)])).toThrow(/no player in slot 22/)

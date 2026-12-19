@@ -42,6 +42,23 @@ export interface MatchState {
   control: Control
   /** Each side's formation and tactic slider: the sheet's, until a `tactic` command (ADR-0021). */
   teams: { home: TeamTactic; away: TeamTactic }
+  /** Each side's bench from the sheet, and the substitutions made from it. */
+  benches: { home: Bench; away: Bench }
+}
+
+/** A side's bench: who can come on, and how many have. */
+export interface Bench {
+  /** In the sheet's order, each with their params worked out at kickoff (P11). */
+  readonly players: readonly BenchPlayer[]
+  /** Substitutions made so far: at most `SUBS_PER_SIDE`. */
+  subsMade: number
+}
+
+export interface BenchPlayer {
+  readonly id: string
+  readonly params: PlayerParams
+  /** Has come on: they cannot come on twice. */
+  used: boolean
 }
 
 /** How a side plays: one of the manager's formations, and the tactic slider, 0–100. */
@@ -163,11 +180,13 @@ export interface Aftertouch {
 }
 
 export interface PlayerBody {
-  readonly id: string
+  /** The player in this slot: a starter's id, or a bench player's after a substitution. */
+  id: string
   readonly side: Side
   /** The sheet's position, until a new formation moves them to another bank (ADR-0021). */
   position: Position
-  readonly params: PlayerParams
+  /** The slot's player's params: the newcomer's after a substitution. */
+  params: PlayerParams
   /**
    * The player's place in the formation: their kickoff spot in the first half, mirrored in the
    * second, and the place the AI's block carries with the ball. A drill sets it from its

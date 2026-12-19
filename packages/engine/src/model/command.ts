@@ -1,4 +1,4 @@
-import type { Formation, Side } from '@aftertouch/contract'
+import type { Formation, PlayerId, Side } from '@aftertouch/contract'
 import type { BinaryAngle } from '../math/angle.ts'
 
 /**
@@ -94,6 +94,16 @@ export type Command =
       readonly side: Side
       readonly formation: Formation
       readonly tactic: number
+    }
+  | {
+      /**
+       * A substitution (#168): the bench player `on` takes the place of the player in slot
+       * `off`, from their side's bench (`substitute`). Ignored after five, for a player out of
+       * play, for one who already came on, and after full time. The AI never sends it (P3).
+       */
+      readonly type: 'substitute'
+      readonly off: number
+      readonly on: PlayerId
     }
 
 /**

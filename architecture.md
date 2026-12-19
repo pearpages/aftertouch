@@ -65,6 +65,7 @@ Folders in `packages/engine/src/`: `math/`, `model/`, `systems/<system>/`, `pipe
 | 1 | events | The event log's types and the one way to append to it, used by every system | `emit(state, event)` |
 | 1 | tuning | Named constants with unit and reason, one file per system (`model/tuning/`) | Constants |
 | 1 | formations | Each formation as lines (position, count, depth) from the back, a 4-2-3-1 splitting its midfield in two; places at kickoff and re-forming | `formationLines`, `formationSpot`, `reform` |
+| 1 | substitute | A bench player into a slot, the laws' limits, the `substitution` event | `substitute`, `SUBS_PER_SIDE` |
 | 1 | clock, ends, kickoff, restart | Clock state, `matchMinute`; which end a side defends; kickoff line-up; restarts, their taker, opponents kept away | `matchMinute`, `defendedEnd`, `kickOff`, `awardRestart`, `keepAway` |
 | 1 | report | Folds the event log into a `MatchReport` | `buildReport(state)` |
 | 0 | math | Vectors as scalars, binary angles (0–1023), trig tables, sfc32 | Pure functions |
@@ -86,7 +87,12 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   ([ADR-0015](docs/adr/0015-garbage-caps-for-a-full-match.md); #42 makes it zero).
 
 - **One command type** for both the human and the AI: `Move`, `Sprint`, `Kick`, `Pass`, `Tackle`, `Steal` and the
-  human's `Switch` and `Tactic` (re-forms the team); `Substitute` later; the AI sends neither (P3).
+  human's `Switch`, `Tactic` (re-forms the team) and `Substitute`; the AI sends none of them (P3).
+- **Substitutions** (#168): `substitute` puts a bench player in a slot, at the same spot and
+  place, with their params (worked out at kickoff, so the tick allocates nothing) and fresh:
+  full energy, no card. Five a side; never a player sent off, a bench player twice, or after
+  full time. The slot's `id` changes, so the event log names slots, and the report reads who
+  was in each slot when an event happened.
 - **The ball.** A kick goes the way the kicker faces, power 0–1: a
   tap rolls to a stop (#81), a full kick rises. For 20 ticks, aftertouch steers it
   from the kicker's held direction ([ADR-0012](docs/adr/0012-aftertouch-from-held-direction.md)).
@@ -121,7 +127,7 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   most +5. A seeded
   toss, shown as a coin, picks home's first-half end. After full time nobody plays the ball.
 - **Report stats.** A shot heads for goal from within 35 m, its line within 6 m of the
-  posts; on target between them. Possession: live ticks by last touch. Corners, fouls, cards and penalty goals counted; assists, subs later.
+  posts; on target between them. Possession: live ticks by last touch. Corners, fouls, cards, penalty goals and substitutions counted; minutes played run from coming on to going off; assists later.
 - **The event log is the source of truth**: report, sound, on-screen score.
 - **The state is mutated inside `step`, but stays plain data**, so it can be cloned and hashed.
 - **AI v0**: the player nearest the ball (the human, on their side) chases, sprinting from 8 m, steals

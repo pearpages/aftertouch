@@ -1,4 +1,4 @@
-import type { Formation, MatchMinute, Side } from '@aftertouch/contract'
+import type { Formation, MatchMinute, PlayerId, Side } from '@aftertouch/contract'
 import type { MatchState } from './state.ts'
 
 /** Every event has the tick and the match minute it happened at. */
@@ -9,7 +9,7 @@ interface At {
 
 /**
  * What happened in a match, in the order it happened: the source of truth for the report, the
- * sound and the score on screen. More kinds come with the referee's laws and substitutions.
+ * sound and the score on screen. More kinds come with the referee's laws.
  */
 export type EngineEvent =
   | (At & {
@@ -70,6 +70,14 @@ export type EngineEvent =
       readonly side: Side
       readonly formation: Formation
       readonly tactic: number
+    })
+  | (At & {
+      /** A bench player came on in a slot (#168): the slot's player before and after. */
+      readonly type: 'substitution'
+      readonly side: Side
+      readonly slot: number
+      readonly off: PlayerId
+      readonly on: PlayerId
     })
   | (At & { readonly type: 'halfTime' })
   | (At & { readonly type: 'fullTime' })

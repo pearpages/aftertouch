@@ -2,6 +2,7 @@ import { toAngle } from '../math/angle.ts'
 import { commandBuffer, type Command, type CommandBuffer } from '../model/command.ts'
 import type { MatchState } from '../model/state.ts'
 import { forceBand } from '../model/tackle.ts'
+import { substitute } from '../model/substitute.ts'
 import { changeTactic } from '../model/tactic.ts'
 import { heldDirection, type AftertouchStrategy } from '../systems/physics/aftertouch.ts'
 import { decide } from '../systems/ai/decide.ts'
@@ -65,6 +66,10 @@ function applyCommand(state: MatchState, command: Command): void {
   }
   if (command.type === 'tactic') {
     changeTactic(state, command.side, command.formation, command.tactic)
+    return
+  }
+  if (command.type === 'substitute') {
+    substitute(state, command.off, command.on)
     return
   }
   const player = state.players[command.player]
