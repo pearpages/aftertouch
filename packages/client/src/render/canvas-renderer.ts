@@ -13,10 +13,11 @@ import {
   NO_PLAYER,
 } from '@aftertouch/engine'
 import { PIXELS_PER_METRE, VIEW_HEIGHT_PX, VIEW_WIDTH_PX } from '../camera/camera.ts'
-import type { Camera, Charge, Frame, Renderer } from '../ports.ts'
+import type { Camera, Charge, Frame, Renderer, SoundSettings } from '../ports.ts'
 import { pixelScreen, type Paint } from './pixel-screen.ts'
 import { tossCoin, tossWinner } from './toss.ts'
 import { pauseScreen } from './pause-screen.ts'
+import { MAX_VOLUME } from '../sound/settings.ts'
 import { BALL_FRAMES, BALL_SIZE_PX, ballFrameOf, ballShadowOf, paintBallFrames } from './ball.ts'
 import { BALL, drawOrder } from './depth.ts'
 import {
@@ -108,6 +109,7 @@ export function canvasRenderer(host: HTMLElement): Renderer & { dispose(): void 
     drawMinimap(ctx, f)
     drawScore(ctx, f)
     if (f.paused) drawPauseScreen(ctx, f)
+    if (f.sound !== null) drawSoundMeter(ctx, f.sound)
   }
 
   return {
@@ -807,6 +809,36 @@ function drawToss(ctx: CanvasRenderingContext2D, frame: Frame, progress: number)
     ctx.fillText(`${sheet[other].name.toUpperCase()} ATTACK DOWN`, cx, VIEW_HEIGHT_PX - 28)
   }
   ctx.textAlign = 'start'
+}
+
+/**
+ * The volume, for a moment after M, − or + (#27), top right: a speaker and ten bars rising
+ * left to right, lit up to the volume; muted, the speaker is crossed out and the bars dim.
+ * No words, so it needs no translation.
+ */
+function drawSoundMeter(ctx: CanvasRenderingContext2D, sound: SoundSettings): void {
+  const barW = 2
+  const gap = 1
+  const width = 10 + MAX_VOLUME * (barW + gap) + 4
+  const left = VIEW_WIDTH_PX - width - 4
+  const top = 4
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.45)'
+  ctx.fillRect(left, top, width, 11)
+  // The speaker: a box and its cone.
+  ctx.fillStyle = sound.muted ? '#9e9e9e' : LINE
+  ctx.fillRect(left + 3, top + 4, 2, 3)
+  ctx.fillRect(left + 5, top + 3, 1, 5)
+  ctx.fillRect(left + 6, top + 2, 1, 7)
+  if (sound.muted) {
+    ctx.fillStyle = RED_CARD
+    for (let i = 0; i < 7; i++) ctx.fillRect(left + 2 + i, top + 2 + i, 1, 1)
+  }
+  for (let step = 0; step < MAX_VOLUME; step++) {
+    const lit = step < sound.volume
+    ctx.fillStyle = !lit ? 'rgba(232, 245, 233, 0.2)' : sound.muted ? '#757575' : MARKER
+    const height = 2 + Math.round((step * 6) / (MAX_VOLUME - 1))
+    ctx.fillRect(left + 11 + step * (barW + gap), top + 9 - height, barW, height)
+  }
 }
 
 /** The coin's radius, in pixels. */

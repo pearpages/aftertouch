@@ -3,7 +3,9 @@ import { aSheet } from '@aftertouch/contract/testing'
 import { NO_PLAYER, type MatchState } from '@aftertouch/engine'
 import {
   NO_INPUT,
+  type AudioOut,
   type Frame,
+  type SoundSettings,
   type InputSource,
   type InputState,
   type Renderer,
@@ -16,6 +18,7 @@ import {
   FULL_FORCE_TICKS,
   FULL_PASS_POWER_TICKS,
   FULL_POWER_TICKS,
+  SOUND_SHOWN_MS,
   TOSS_MS,
 } from './match-loop.ts'
 
@@ -511,5 +514,115 @@ describe('the coin toss before kickoff', () => {
     clock.frame(STEP_MS)
     expect(render.frames.at(-1)!.toss).toBeNull()
     expect(loop.state.tick).toBe(1)
+  })
+})
+
+describe('the match loop: sound (#27)', () => {
+  const recorder = () => {
+    const calls: string[] = []
+    const audio: AudioOut = {
+      play: (cue) => calls.push(cue),
+      crowd: (level) => calls.push(`crowd ${level.toFixed(2)}`),
+      volume: (gain) => calls.push(`volume ${gain}`),
+      dispose: () => calls.push('dispose'),
+    }
+    return { audio, calls }
+  }
+
+  const soundSetup = (sound: Parameters<typeof createMatchLoop>[2] = {}) => {
+    const clock = fakeClock()
+    const input = fakeInput()
+    const render = fakeRenderer()
+    const out = recorder()
+    const loop = createMatchLoop(
+      aSheet(),
+      { clock: clock.clock, input: input.input, renderer: render.renderer, audio: out.audio },
+      sound,
+    )
+    inPlay(loop.state)
+    return { clock, input, render, out, loop }
+  }
+
+  it('starts at the volume it was given', () => {
+    const { out } = soundSetup({ sound: { settings: { volume: 5, muted: false } } })
+    expect(out.calls).toEqual(['volume 0.25'])
+  })
+
+  it('every tick is heard: a foul in the log whistles', () => {
+    const { clock, out, loop } = soundSetup()
+    loop.start()
+    loop.state.events.push({
+      type: 'foul',
+      tick: 0,
+      at: { minute: 1, stoppage: 0 },
+      side: 'home',
+      by: 1,
+      on: 12,
+    })
+    clock.frame(STEP_MS)
+    expect(out.calls).toContain('whistle')
+  })
+
+  it('M mutes once per press, says so, shows the meter for a moment and tells the host', () => {
+    const kept: SoundSettings[] = []
+    const { clock, input, render, out, loop } = soundSetup({
+      sound: { onSettings: (settings) => kept.push(settings) },
+    })
+    loop.start()
+    input.hold({ mute: true })
+    clock.frame(STEP_MS)
+    input.hold({})
+    clock.frame(STEP_MS)
+    expect(kept).toEqual([{ volume: 7, muted: true }])
+    expect(out.calls).toContain('volume 0')
+    expect(out.calls).toContain('blip')
+    expect(render.frames.at(-1)!.sound).toEqual({ volume: 7, muted: true })
+    clock.frame(SOUND_SHOWN_MS)
+    expect(render.frames.at(-1)!.sound).toBe(null)
+  })
+
+  it('a press in every frame steps the volume in every frame, as holding + does', () => {
+    const kept: SoundSettings[] = []
+    const { clock, input, loop } = soundSetup({
+      sound: { onSettings: (settings) => kept.push(settings) },
+    })
+    loop.start()
+    input.hold({ louder: true })
+    for (let i = 0; i < 3; i++) clock.frame(STEP_MS)
+    expect(kept.map((s) => s.volume)).toEqual([8, 9, 10])
+  })
+
+  it('− and + step the volume', () => {
+    const kept: SoundSettings[] = []
+    const { clock, input, loop } = soundSetup({
+      sound: { onSettings: (settings) => kept.push(settings) },
+    })
+    loop.start()
+    for (const key of ['louder', 'quieter', 'quieter'] as const) {
+      input.hold({ [key]: true })
+      clock.frame(STEP_MS)
+      input.hold({})
+      clock.frame(STEP_MS)
+    }
+    expect(kept.map((s) => s.volume)).toEqual([8, 7, 6])
+  })
+
+  it('the crowd murmurs each frame, hushes on pause and falls silent when the loop stops', () => {
+    const { clock, input, out, loop } = soundSetup()
+    loop.start()
+    clock.frame(STEP_MS)
+    const murmur = out.calls.at(-1)!
+    input.hold({ pause: true })
+    clock.frame(STEP_MS)
+    const hushed = out.calls.at(-1)!
+    loop.stop()
+    expect([murmur, hushed, out.calls.at(-1)]).toEqual(['crowd 0.30', 'crowd 0.10', 'crowd 0.00'])
+  })
+
+  it('in Training the crowd stays silent', () => {
+    const { clock, out, loop } = soundSetup({ sound: { crowd: false } })
+    loop.start()
+    clock.frame(STEP_MS)
+    expect(out.calls.filter((c) => c.startsWith('crowd'))).toEqual(['crowd 0.00'])
   })
 })

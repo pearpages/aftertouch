@@ -34,6 +34,15 @@ export interface InputState {
   readonly digit: number
   /** Shift was down when the number key went down: it sets the rival's tactic instead. */
   readonly shift: boolean
+  /**
+   * M was pressed since the last read: sound off, or on again (#27). These three are presses,
+   * not keys held: a read sees each press once.
+   */
+  readonly mute: boolean
+  /** − was pressed, or repeated while held, since the last read: one step quieter. */
+  readonly quieter: boolean
+  /** + was pressed, or repeated while held, since the last read: one step louder. */
+  readonly louder: boolean
 }
 
 export const NO_INPUT: InputState = {
@@ -49,6 +58,9 @@ export const NO_INPUT: InputState = {
   quit: false,
   digit: -1,
   shift: false,
+  mute: false,
+  quieter: false,
+  louder: false,
 }
 
 /** A keyboard, a gamepad (#23) or a test. */
@@ -85,6 +97,60 @@ export interface Frame {
   readonly charge: Charge | null
   /** The coin toss before kickoff, 0–1 of the way through; null once it is over or without one. */
   readonly toss: number | null
+  /** The sound settings, shown for a moment after M, − or + changed them; null otherwise. */
+  readonly sound: SoundSettings | null
+}
+
+/** How loud the match is (#27): kept between matches by the host. */
+export interface SoundSettings {
+  /** 0–10 steps; 0 is silent. */
+  readonly volume: number
+  /** Silenced with M, keeping the volume for when it comes back. */
+  readonly muted: boolean
+}
+
+/**
+ * A sound the match makes once (#27). Whistles are the referee's; `kick`, `trap`, `bounce`,
+ * `post` and `net` the ball's; `slide`, `poke` (a standing tackle or a steal) and `clash` (a
+ * foul's contact) the players'; `roar` and `gasp` the crowd's; `blip` a change the human made.
+ */
+export type SoundCue =
+  | 'whistle'
+  | 'longWhistle'
+  | 'finalWhistle'
+  | 'kick'
+  | 'trap'
+  | 'bounce'
+  | 'post'
+  | 'net'
+  | 'slide'
+  | 'poke'
+  | 'clash'
+  | 'roar'
+  | 'gasp'
+  | 'blip'
+
+/**
+ * Where the match's sound goes: Web Audio in the browser, a recorder in tests. It only plays
+ * what it is told; what to play, and when, is decided by the sound director.
+ */
+export interface AudioOut {
+  /** Plays `cue` once, `loudness` 0–1 (a soft tap to a full shot). */
+  play(cue: SoundCue, loudness: number): void
+  /** The crowd's murmur, 0 (silent) to 1 (on its feet); the sound glides to it. */
+  crowd(level: number): void
+  /** The master volume, 0–1, already curved for the ear; 0 is silent. */
+  volume(gain: number): void
+  /** Stops every sound and lets the device go. */
+  dispose(): void
+}
+
+/** An AudioOut that plays nothing: a match with no sound, and the default in tests. */
+export const SILENT: AudioOut = {
+  play: () => {},
+  crowd: () => {},
+  volume: () => {},
+  dispose: () => {},
 }
 
 /**

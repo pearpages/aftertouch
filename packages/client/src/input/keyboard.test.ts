@@ -36,6 +36,57 @@ describe('keyboardInput: an InputSource over keyboard events', () => {
     expect(input.read()).toEqual(NO_INPUT)
   })
 
+  it.each([
+    ['-', 'quieter'],
+    ['+', 'louder'],
+    ['=', 'louder'],
+  ] as const)(
+    'reads the volume key %s by its character, whatever the layout',
+    (character, action) => {
+      const target = new EventTarget()
+      const input = keyboardInput(target)
+      // Slash: where − is on a Spanish or Catalan keyboard.
+      target.dispatchEvent(Object.assign(key('keydown', 'Slash'), { key: character }))
+      expect(input.read()).toEqual({ ...NO_INPUT, [action]: true })
+    },
+  )
+
+  it('reads M, − and + as presses: each one once, however short, never as held', () => {
+    const target = new EventTarget()
+    const input = keyboardInput(target)
+    target.dispatchEvent(key('keydown', 'KeyM'))
+    target.dispatchEvent(key('keyup', 'KeyM'))
+    expect(input.read()).toEqual({ ...NO_INPUT, mute: true })
+    expect(input.read()).toEqual(NO_INPUT)
+    target.dispatchEvent(key('keydown', 'KeyM'))
+    expect(input.read().mute).toBe(true)
+    expect(input.read().mute).toBe(false)
+  })
+
+  it('holding + keeps raising the volume; holding M toggles once', () => {
+    const target = new EventTarget()
+    const input = keyboardInput(target)
+    const repeat = (code: string, character: string) =>
+      Object.assign(key('keydown', code), { key: character, repeat: true })
+    target.dispatchEvent(Object.assign(key('keydown', 'Equal'), { key: '=' }))
+    input.read()
+    target.dispatchEvent(repeat('Equal', '='))
+    expect(input.read().louder).toBe(true)
+    target.dispatchEvent(key('keydown', 'KeyM'))
+    input.read()
+    target.dispatchEvent(repeat('KeyM', 'm'))
+    expect(input.read().mute).toBe(false)
+  })
+
+  it('leaves Ctrl or Cmd with − and + to the browser, which zooms with them', () => {
+    const target = new EventTarget()
+    const input = keyboardInput(target)
+    const zoom = Object.assign(key('keydown', 'Equal'), { key: '=', metaKey: true })
+    target.dispatchEvent(zoom)
+    expect(zoom.defaultPrevented).toBe(false)
+    expect(input.read()).toEqual(NO_INPUT)
+  })
+
   it('reports the number key held and Shift, for tactics (ADR-0021)', () => {
     const target = new EventTarget()
     const input = keyboardInput(target)
