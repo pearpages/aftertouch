@@ -64,7 +64,7 @@ Folders in `packages/engine/src/`: `math/`, `model/`, `systems/<system>/`, `pipe
 | 1 | attributes | The **only** reader of raw attributes: a declarative curve table → `PlayerParams` at kickoff | `toParams(player)` |
 | 1 | events | The event log's types and the one way to append to it, used by every system | `emit(state, event)` |
 | 1 | tuning | Named constants with unit and reason, one file per system (`model/tuning/`) | Constants |
-| 1 | formations | Each formation as a table of base positions | Data |
+| 1 | formations | Each formation as lines (position, count, depth) from the back, a 4-2-3-1 splitting its midfield in two; places at kickoff and re-forming | `formationSpot`, `reform` |
 | 1 | clock, ends, kickoff, restart | Clock state, `matchMinute`; which end a side defends; kickoff line-up; restarts, their taker, opponents kept away | `matchMinute`, `defendedEnd`, `kickOff`, `awardRestart`, `keepAway` |
 | 1 | report | Folds the event log into a `MatchReport` | `buildReport(state)` |
 | 0 | math | Vectors as scalars, binary angles (0–1023), trig tables, sfc32 | Pure functions |

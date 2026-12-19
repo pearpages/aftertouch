@@ -98,7 +98,7 @@ function lineUp(team: TeamSheet, side: Side): PlayerBody[] {
   const spot = { x: 0, y: 0 }
   return team.starters.map((player) => {
     const mates = bank(player.position)
-    formationSpot(side, player.position, mates.indexOf(player), mates.length, spot)
+    formationSpot(side, team.formation, player.position, mates.indexOf(player), spot)
     const { x, y } = spot
     return {
       id: player.id,
