@@ -24,5 +24,6 @@ export { FORCE_FIRM_FROM, FORCE_FULL_FROM, PASS_INTO_SPACE_FROM } from './model/
 export type { Command } from './model/command.ts'
 export { NO_PLAYER } from './model/state.ts'
 export type { MatchState, Ball, PlayerBody, Control } from './model/state.ts'
-export type { PlayerParams } from './model/attributes.ts'
+export { attributeProfile } from './model/attributes.ts'
+export type { AttributeName, AttributeProfile, PlayerParams } from './model/attributes.ts'
 export type { EngineEvent } from './model/events.ts'

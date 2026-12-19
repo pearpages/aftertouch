@@ -61,7 +61,7 @@ Folders in `packages/engine/src/`: `math/`, `model/`, `systems/<system>/`, `pipe
 | 2 | ai | The commands for every player the human does not control | `decide(state, out)` |
 | 2 | fatigue | Stamina drain and its effect on params | `drain(state, params)` |
 | 1 | state | `MatchState`: plain, serialisable, clonable, hashable; pure queries over it (`nearestTo`) and slot iterators that take a module-level step (`forEachKeeper`) | Types and read-only queries |
-| 1 | attributes | The **only** reader of raw attributes: a declarative curve table → `PlayerParams` at kickoff | `toParams(player)` |
+| 1 | attributes | The **only** reader of raw attributes: a declarative curve table → `PlayerParams` at kickoff, and the eight as given for a screen to show (#169) | `toParams(player)`, `attributeProfile(player)` |
 | 1 | events | The event log's types and the one way to append to it, used by every system | `emit(state, event)` |
 | 1 | tuning | Named constants with unit and reason, one file per system (`model/tuning/`) | Constants |
 | 1 | formations | Each formation as lines (position, count, depth) from the back, a 4-2-3-1 splitting its midfield in two; places at kickoff and re-forming | `formationLines`, `formationSpot`, `reform` |
@@ -169,7 +169,7 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
 - **Folders:** `loop/` (fixed step, match), `input/` (keyboard, I J K L to binary
   angles), `camera/` (view size, lagged follow, clamped), `sound/` (director, settings, Web
   Audio), `render/` (pixel screen,
-  bitmap font, integer scale, sprites, ball, goal, flag, referee, lock ring, kits, markers, red cards, moments, caption, depth, line-ups, renderer), `ports.ts`, `index.ts` (`startMatch`).
+  bitmap font, integer scale, sprites, ball, goal, flag, referee, lock ring, kits, markers, red cards, moments, caption, depth, line-ups, radar, renderer), `ports.ts`, `index.ts` (`startMatch`).
 - **Pixels:** a 384 × 216 canvas at 5 px per metre, integer-scaled, smoothing off.
   `pixelScreen(host)` (#125) owns that canvas for the match and every demo screen: the view,
   the whole-number upscale, resizing, and `toView` for pointers. With `fine: true` its view
@@ -201,6 +201,9 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   and name players from the sheet. Before kickoff, `kickoffState` asks the engine itself to
   apply a picked tactic to a fresh match, so the screen shows what the match will play, and
   the loop's `kickoffTactic` option sends that tactic before the first tick. The font draws letters without accents (`fontText`).
+  Radar (`radar.ts`, #169): the eight attributes from the engine's `attributeProfile` on eight
+  axes, 1 at the centre and 99 on the rim, the picked player in yellow and the one under the
+  cursor in blue over them; the subs screen will draw it.
 - **Input → commands per tick**, for the human's player. I J K
   L send a move when they change or control moves; S sends a switch; F a kick and D a pass
   when let go, with power from how long it was held (full at 0.5 s, a pass 0.8 s; a bar shows it); without the ball F

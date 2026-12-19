@@ -19,6 +19,10 @@ its own. A new use of an attribute is written here first ([P4](../principles.md)
 | keeping | Keeper reflexes, diving reach, and catching against parrying |
 | stamina | How fast a player tires in the match; tiredness lowers pace and adds error. How long a sprint lasts |
 
+The subs screen also shows all eight as given, 1–99, on a radar chart that compares two
+players (#169). It reads them through the engine's `attributeProfile`, never the sheet's
+`attributes` (P4); showing them changes nothing in play.
+
 ## Curves in use
 
 Provisional and linear until #5 tunes them. `a` is the attribute, 1–99.
