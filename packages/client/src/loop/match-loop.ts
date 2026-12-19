@@ -17,10 +17,12 @@ import {
   type Charge,
   type InputSource,
   type InputState,
+  type PointerSource,
   type Renderer,
   type SoundSettings,
   type WallClock,
 } from '../ports.ts'
+import { openSubs, subsAfterKey, subsAfterPointer, type SubsState } from '../render/subs.ts'
 import { soundDirector } from '../sound/director.ts'
 import { adjustSound, DEFAULT_SOUND, gainOf, type SoundKey } from '../sound/settings.ts'
 import { stepsDue } from './fixed-step.ts'
@@ -105,7 +107,14 @@ export function chargeOf(
  */
 export function createMatchLoop(
   sheet: MatchSheet,
-  deps: { clock: WallClock; input: InputSource; renderer: Renderer; audio?: AudioOut },
+  deps: {
+    clock: WallClock
+    input: InputSource
+    renderer: Renderer
+    audio?: AudioOut
+    /** The mouse over the screen, for the subs screen (#171); none in tests that don't need it. */
+    pointer?: PointerSource
+  },
   options: {
     onFullTime?: (report: MatchReport) => void
     /**
@@ -148,6 +157,12 @@ export function createMatchLoop(
      * decides what quitting means; the loop keeps running until it is stopped.
      */
     onQuit?: () => void
+    /**
+     * B on the pause screen opens the subs screen for the human's side (#171), and the subs
+     * queued there are made on the first tick after resuming. True unless the host turns it
+     * off (a drill); never with no human side (P3).
+     */
+    subs?: boolean
   } = {},
 ): MatchLoop {
   const state = options.from ?? createMatch(sheet)
@@ -168,8 +183,14 @@ export function createMatchLoop(
   let digitHeld = -1
   /** When the coin toss began: −2 before its first frame, −1 with no toss or once it is over. */
   let tossFromMs = options.toss ? -2 : -1
-  /** Tactics picked by a number key, sent with the next tick's commands. */
-  const tacticCommands: Command[] = []
+  /** Tactics picked by a number key and subs queued on the subs screen, sent with the next tick's commands. */
+  const queuedCommands: Command[] = []
+  const canSub = options.subs !== false && state.control.side !== 'none'
+  /**
+   * The subs screen and what is queued on it, kept while paused (closed: back on the pause
+   * screen), so opening it again shows the queue; null once the match resumes (#171).
+   */
+  let subs: SubsState | null = null
   let shootTicks = 0
   /** Shoot went down without the ball: letting go tackles instead of kicking. */
   let tackling = false
@@ -201,9 +222,9 @@ export function createMatchLoop(
   const tick = () => {
     remember()
     let commands = state.control.player >= 0 ? humanCommands() : NONE
-    if (tacticCommands.length > 0) {
-      commands = [...commands, ...tacticCommands]
-      tacticCommands.length = 0
+    if (queuedCommands.length > 0) {
+      commands = [...commands, ...queuedCommands]
+      queuedCommands.length = 0
     }
     commandsSent += commands.length
     step(state, commands)
@@ -271,7 +292,7 @@ export function createMatchLoop(
   }
 
   const sendTactic = (side: Side, key: TacticKey) => {
-    tacticCommands.push({ type: 'tactic', side, formation: key.formation, tactic: key.tactic })
+    queuedCommands.push({ type: 'tactic', side, formation: key.formation, tactic: key.tactic })
     options.onTactic?.(side, key)
   }
 
@@ -290,24 +311,33 @@ export function createMatchLoop(
       tossFromMs = -1
     }
     const held = deps.input.read()
+    const pointer = deps.pointer?.read() ?? null
     changeSound(held, nowMs)
-    if (held.lineups) lineups = !lineups
     const pausePressed = held.pause && !pauseHeld
     const quitPressed = held.quit && !quitHeld
     pauseHeld = held.pause
     quitHeld = held.quit
-    // Space, Esc or Q while the line-ups show only closes them.
-    if (lineups && (pausePressed || quitPressed)) lineups = false
-    else {
-      if (pausePressed) paused = !paused
-      if (quitPressed && !quit && options.onQuit) {
-        if (paused) {
-          quit = true
-          options.onQuit()
-        } else paused = true
+    if (subs !== null && !subs.closed) {
+      // The subs screen has the keys and the pointer: nothing else happens until it closes.
+      for (const key of held.menuKeys) subs = subsAfterKey(subs, key)
+      if (pointer !== null) subs = subsAfterPointer(subs, pointer.x, pointer.y, pointer.pressed)
+    } else {
+      if (held.lineups) lineups = !lineups
+      // Space, Esc or Q while the line-ups show only closes them.
+      if (lineups && (pausePressed || quitPressed)) lineups = false
+      else {
+        if (pausePressed) paused = !paused
+        if (quitPressed && !quit && options.onQuit) {
+          if (paused) {
+            quit = true
+            options.onQuit()
+          } else paused = true
+        }
       }
+      if (paused && !lineups && held.bench && canSub) openSubsScreen()
+      if (!paused && subs !== null) makeQueuedSubs()
+      if (held.digit !== -1 && held.digit !== digitHeld) pickTactic(held)
     }
-    if (held.digit !== -1 && held.digit !== digitHeld) pickTactic(held)
     digitHeld = held.digit
     // While paused the wall time is let go, so resuming does not catch it up.
     const still = paused || lineups
@@ -321,6 +351,21 @@ export function createMatchLoop(
     }
     sound.frame(state, still)
     drawFrame(due.alpha, null, nowMs)
+  }
+
+  const openSubsScreen = () => {
+    const side = state.control.side
+    if (side === 'none') return
+    subs =
+      subs === null
+        ? openSubs(sheet, state, side)
+        : { ...subs, closed: false, picked: null, cursor: { column: 'pitch', row: 0 } }
+  }
+
+  /** On resuming, the subs queued on the screen go to the engine with the next tick. */
+  const makeQueuedSubs = () => {
+    for (const sub of subs!.queue) queuedCommands.push({ type: 'substitute', ...sub })
+    subs = null
   }
 
   /**
@@ -349,6 +394,8 @@ export function createMatchLoop(
       paused,
       lineups,
       canQuit: options.onQuit !== undefined,
+      canSub,
+      subs: subs !== null && !subs.closed ? subs : null,
       charge: chargeOf(shootTicks, passTicks, tackling, stealing),
       toss,
       sound: nowMs < soundShownUntilMs ? soundSettings : null,

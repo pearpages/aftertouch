@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { aPlayer } from '@aftertouch/contract/testing'
-import { toParams } from './attributes.ts'
+import { attributeProfile, toParams } from './attributes.ts'
 import { TICKS_PER_SECOND } from './time.ts'
 
 const withPace = (pace: number) =>
@@ -72,5 +72,32 @@ describe('toParams: sprint (#56, #132)', () => {
   it('empties a full bar in 2 s at stamina 1 and 4 s at stamina 99', () => {
     expect(1 / withStamina(1).sprintDrainPerTick / TICKS_PER_SECOND).toBeCloseTo(2, 10)
     expect(1 / withStamina(99).sprintDrainPerTick / TICKS_PER_SECOND).toBeCloseTo(4, 10)
+  })
+})
+
+describe('attributeProfile: the eight attributes for a screen to show (P4, #169)', () => {
+  it('gives each attribute as the sheet has it, always in the same order', () => {
+    const player = aPlayer({
+      attributes: {
+        pace: 91,
+        finishing: 12,
+        passing: 45,
+        dribbling: 67,
+        tackling: 3,
+        heading: 80,
+        keeping: 1,
+        stamina: 99,
+      },
+    })
+    expect(attributeProfile(player)).toEqual([
+      { name: 'pace', value: 91 },
+      { name: 'finishing', value: 12 },
+      { name: 'passing', value: 45 },
+      { name: 'dribbling', value: 67 },
+      { name: 'tackling', value: 3 },
+      { name: 'heading', value: 80 },
+      { name: 'keeping', value: 1 },
+      { name: 'stamina', value: 99 },
+    ])
   })
 })

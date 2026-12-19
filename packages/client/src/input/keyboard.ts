@@ -1,10 +1,11 @@
-import { NO_INPUT, type InputSource, type InputState } from '../ports.ts'
+import { NO_INPUT, type InputSource, type InputState, type MenuKey } from '../ports.ts'
+import { menuKeyOf } from './menu-keys.ts'
 
-type Key = Exclude<keyof InputState, 'digit' | 'shift'>
+type Key = Exclude<keyof InputState, 'digit' | 'shift' | 'menuKeys'>
 
 /**
  * The two-hand layout (#53): I J K L to run, F to shoot, D to pass, S to switch player, W to
- * sprint, Space to pause, Esc or Q to quit (#126: the first press pauses), Tab for the line-ups; the number keys and Shift pick tactics in drills (ADR-0021);
+ * sprint, Space to pause, Esc or Q to quit (#126: the first press pauses), Tab for the line-ups, B for the subs screen (#171); the number keys and Shift pick tactics in drills (ADR-0021);
  * M mutes, − and + set the volume (#27). Keys
  * are physical (`code`), so the layout holds on any keyboard; only − and + go by character.
  */
@@ -22,6 +23,7 @@ const KEYS: Readonly<Record<string, Key>> = {
   Tab: 'lineups',
   Escape: 'quit',
   KeyM: 'mute',
+  KeyB: 'bench',
 }
 
 /**
@@ -41,7 +43,7 @@ const VOLUME: ReadonlySet<Key> = new Set(['quieter', 'louder'])
  * Keys read as pressed since the last read, not as held: each press, however short, and each
  * repeat of a held − or +, is read once. M and Tab ignore repeats, so holding one toggles once.
  */
-const PRESSED: ReadonlySet<Key> = new Set(['mute', 'quieter', 'louder', 'lineups'])
+const PRESSED: ReadonlySet<Key> = new Set(['mute', 'quieter', 'louder', 'lineups', 'bench'])
 
 /**
  * An InputSource over keyboard events on `target` (the window, in the browser). It keeps the
@@ -54,6 +56,8 @@ export function keyboardInput(target: EventTarget): InputSource {
   let digitSeen = true
   let shiftDown = false
   let digitReleased = false
+  /** Menu keys pressed since the last read (#171), repeats included. */
+  let menuKeys: MenuKey[] = []
   const listener = (down: boolean) => (event: Event) => {
     const code = (event as KeyboardEvent).code
     if (code === 'ShiftLeft' || code === 'ShiftRight') {
@@ -74,13 +78,18 @@ export function keyboardInput(target: EventTarget): InputSource {
       }
       return
     }
+    const menuKey = menuKeyOf(code)
+    if (down && menuKey !== null) {
+      menuKeys.push(menuKey)
+      event.preventDefault()
+    }
     const key = KEYS[code] ?? BY_CHARACTER[(event as KeyboardEvent).key ?? '']
     if (key === undefined) return
     const browserShortcut = (event as KeyboardEvent).ctrlKey || (event as KeyboardEvent).metaKey
     if (down && browserShortcut && VOLUME.has(key)) return
     event.preventDefault()
     if (PRESSED.has(key)) {
-      const toggles = key === 'mute' || key === 'lineups'
+      const toggles = key === 'mute' || key === 'lineups' || key === 'bench'
       if (down && !(toggles && (event as KeyboardEvent).repeat)) held = { ...held, [key]: true }
       return
     }
@@ -92,16 +101,18 @@ export function keyboardInput(target: EventTarget): InputSource {
   const onBlur = () => {
     held = NO_INPUT
     shiftDown = false
+    menuKeys = []
   }
   target.addEventListener('keydown', onDown)
   target.addEventListener('keyup', onUp)
   target.addEventListener('blur', onBlur)
   return {
     read: () => {
-      const now = held
+      const now = menuKeys.length === 0 ? held : { ...held, menuKeys }
+      if (menuKeys.length > 0) menuKeys = []
       digitSeen = true
-      if (held.mute || held.quieter || held.louder || held.lineups) {
-        held = { ...held, mute: false, quieter: false, louder: false, lineups: false }
+      if (held.mute || held.quieter || held.louder || held.lineups || held.bench) {
+        held = { ...held, mute: false, quieter: false, louder: false, lineups: false, bench: false }
       }
       if (digitReleased) {
         digitReleased = false

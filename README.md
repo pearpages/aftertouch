@@ -26,7 +26,7 @@ mise trust && mise install && pnpm install
 ## Usage
 
 ```sh
-pnpm dev               # the demo: I J K L run, F shoot, D pass, W sprint, S switch, Space pause, Tab line-ups, 1–0 tactic, M sound
+pnpm dev               # the demo: I J K L run, F shoot, D pass, W sprint, S switch, Space pause (B subs), Tab line-ups, 1–0 tactic, M sound
 pnpm test -- --run     # every test, once
 pnpm build             # the demo into packages/demo/dist
 ```
@@ -55,7 +55,10 @@ kicks off on it. Enter kicks off, Esc goes back to the menu. In the match, Tab s
 line-ups as they stand, with the match standing still; Tab, Space or Esc plays on. Names are drawn without accents, as the game's font has none.
 
 Space pauses the match and shows the score, the goals, the stats so far and the keys; Esc or Q
-there quits to the menu (in play, the first press pauses). At full time the report follows the whistle: the score, the goals and
+there quits to the menu (in play, the first press pauses). B there opens the substitutions:
+pick who goes off with I J K L or the arrows and Enter (or the mouse), then who comes on,
+comparing the two on a radar of their eight attributes; Esc goes back. Up to five subs a
+match; they happen as soon as you resume. At full time the report follows the whistle: the score, the goals and
 the stats, and Enter goes back to the menu.
 In a match, keys 1 to 0 change your team's tactic, from all-out attack (1) to parking the bus
 (0), and the screen names each one; the match starts on the manager's tactic. Key 5 plays a

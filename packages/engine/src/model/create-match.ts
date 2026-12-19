@@ -5,7 +5,7 @@ import { tossEnds } from './ends.ts'
 import { formationSpot } from './formation.ts'
 import { kickOff } from './kickoff.ts'
 import { nearestTo } from './nearest.ts'
-import { NO_HOLD, type MatchState, type PlayerBody } from './state.ts'
+import { NO_HOLD, type Bench, type MatchState, type PlayerBody } from './state.ts'
 import { TICKS_PER_SECOND } from './time.ts'
 import { NO_PLAYER } from './state.ts'
 
@@ -76,6 +76,7 @@ export function createMatch(sheet: MatchSheet): MatchState {
       home: { formation: sheet.home.formation, tactic: sheet.home.tactic },
       away: { formation: sheet.away.formation, tactic: sheet.away.tactic },
     },
+    benches: { home: bench(sheet.home), away: bench(sheet.away) },
     homeEnd: -1,
   }
   // The toss, the PRNG's first roll, decides the ends.
@@ -89,6 +90,13 @@ export function createMatch(sheet: MatchSheet): MatchState {
         : nearestTo(state, control.side, 0, 0, NO_PLAYER, false)
   }
   return state
+}
+
+function bench(team: TeamSheet): Bench {
+  return {
+    players: team.bench.map((player) => ({ id: player.id, params: toParams(player), used: false })),
+    subsMade: 0,
+  }
 }
 
 function lineUp(team: TeamSheet, side: Side): PlayerBody[] {

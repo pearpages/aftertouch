@@ -4,6 +4,7 @@
  */
 import type { MatchSheet } from '@aftertouch/contract'
 import type { MatchState } from '@aftertouch/engine'
+import type { SubsState } from './render/subs.ts'
 
 /** The wall clock and the screen's frames. */
 export interface WallClock {
@@ -48,7 +49,17 @@ export interface InputState {
   readonly quieter: boolean
   /** + was pressed, or repeated while held, since the last read: one step louder. */
   readonly louder: boolean
+  /** B was pressed since the last read: on the pause screen, the subs screen (#171). A press. */
+  readonly bench: boolean
+  /**
+   * What the keys pressed since the last read do on a menu, in order, repeats included: the
+   * arrows or I J K L move, Enter chooses, Esc goes back (#171). Empty with none.
+   */
+  readonly menuKeys: readonly MenuKey[]
 }
+
+/** What a key does on a menu (#171). */
+export type MenuKey = 'up' | 'down' | 'left' | 'right' | 'choose' | 'back'
 
 export const NO_INPUT: InputState = {
   up: false,
@@ -67,11 +78,29 @@ export const NO_INPUT: InputState = {
   mute: false,
   quieter: false,
   louder: false,
+  bench: false,
+  menuKeys: [],
 }
 
 /** A keyboard, a gamepad (#23) or a test. */
 export interface InputSource {
   read(): InputState
+  /** Stops listening to the device. */
+  dispose(): void
+}
+
+/** A mouse or a finger over the screen, in view pixels (#171). */
+export interface PointerState {
+  readonly x: number
+  readonly y: number
+  /** Pressed since the last read, not only moved. */
+  readonly pressed: boolean
+}
+
+/** Where the pointer is, read on each frame. */
+export interface PointerSource {
+  /** Where it moved or was pressed since the last read, or null if it did neither. */
+  read(): PointerState | null
   /** Stops listening to the device. */
   dispose(): void
 }
@@ -101,6 +130,10 @@ export interface Frame {
   readonly lineups: boolean
   /** Q quits from the pause screen: the host passed `onQuit` (#126). */
   readonly canQuit: boolean
+  /** B opens the subs screen from the pause screen: a human side, in a match (#171). */
+  readonly canSub: boolean
+  /** The subs screen, open over the pause screen; null when it is not (#171). */
+  readonly subs: SubsState | null
   /** A shot or pass being held (#98): its power so far, 0–1; null when neither is. */
   readonly charge: Charge | null
   /** The coin toss before kickoff, 0–1 of the way through; null once it is over or without one. */

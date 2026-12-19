@@ -14,10 +14,11 @@ import {
 } from '@aftertouch/engine'
 import { PIXELS_PER_METRE, VIEW_HEIGHT_PX, VIEW_WIDTH_PX } from '../camera/camera.ts'
 import type { Camera, Charge, Frame, Renderer, SoundSettings } from '../ports.ts'
-import { pixelScreen, type Paint } from './pixel-screen.ts'
+import { pixelScreen, type Paint, type PixelScreen } from './pixel-screen.ts'
 import { tossCoin, tossWinner } from './toss.ts'
 import { pauseScreen } from './pause-screen.ts'
 import { drawLineups } from './lineup-view.ts'
+import { drawSubs } from './subs-view.ts'
 import { MAX_VOLUME } from '../sound/settings.ts'
 import { BALL_FRAMES, BALL_SIZE_PX, ballFrameOf, ballShadowOf, paintBallFrames } from './ball.ts'
 import { BALL, drawOrder } from './depth.ts'
@@ -87,9 +88,14 @@ const MINIMAP_PX_PER_M = 0.5
 
 /**
  * A Renderer that draws into a canvas it adds to `host`, rescaling with the window.
- * Returns it with `dispose`, which removes the canvas and stops listening.
+ * Returns it with `dispose`, which removes the canvas and stops listening, and with its
+ * `element` and `toView`, for a pointer over it (#171).
  */
-export function canvasRenderer(host: HTMLElement): Renderer & { dispose(): void } {
+export function canvasRenderer(host: HTMLElement): Renderer & {
+  dispose(): void
+  readonly element: HTMLCanvasElement
+  toView: PixelScreen['toView']
+} {
   const screen = pixelScreen(host)
   const players = playerArt()
   const ballSprite = ballArt()
@@ -116,6 +122,7 @@ export function canvasRenderer(host: HTMLElement): Renderer & { dispose(): void 
     drawCaption(paint, f, caption.look(tick + f.alpha))
     drawScore(ctx, f)
     if (f.lineups) drawLineups(paint, f.sheet, f.state, 'TAB, SPACE OR ESC TO PLAY ON')
+    else if (f.subs !== null) drawSubs(paint, f.sheet, f.subs)
     else if (f.paused) drawPauseScreen(ctx, f)
     if (f.sound !== null) drawSoundMeter(ctx, f.sound)
   }
@@ -126,6 +133,8 @@ export function canvasRenderer(host: HTMLElement): Renderer & { dispose(): void 
       screen.draw(paintFrame)
     },
     dispose: screen.dispose,
+    element: screen.element,
+    toView: screen.toView,
   }
 }
 
@@ -916,6 +925,7 @@ function drawPauseScreen(ctx: CanvasRenderingContext2D, frame: Frame): void {
         frame.sheet,
         frame.canQuit,
         frame.state.control.side === 'none',
+        frame.canSub,
       ),
     }
   }

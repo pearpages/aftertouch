@@ -712,3 +712,103 @@ describe('the match loop: sound (#27)', () => {
     expect(out.calls.filter((c) => c.startsWith('crowd'))).toEqual(['crowd 0.00'])
   })
 })
+
+describe('substitutions from the pause screen (#171)', () => {
+  /** Presses `keys` for one frame, then lets them go for the next. */
+  const tap = (s: ReturnType<typeof setup>, keys: Partial<InputState>) => {
+    s.input.hold(keys)
+    s.clock.frame(STEP_MS)
+    s.input.hold({})
+    s.clock.frame(STEP_MS)
+  }
+  const lastFrame = (s: ReturnType<typeof setup>) => s.render.frames.at(-1)!
+
+  it('opens the subs screen on B while paused, and not while the match plays', () => {
+    const s = setup()
+    s.loop.start()
+    tap(s, { bench: true })
+    expect(lastFrame(s).subs).toBeNull()
+    tap(s, { pause: true })
+    tap(s, { bench: true })
+    expect(lastFrame(s).subs).toMatchObject({ side: 'home', subsLeft: 5 })
+    expect(lastFrame(s).canSub).toBe(true)
+  })
+
+  it('makes the queued subs on the first tick after resuming, into the report', () => {
+    const s = setup()
+    s.loop.start()
+    tap(s, { pause: true })
+    tap(s, { bench: true })
+    // Up twice to the number 9 (slot 9), pick him, down once to the second sub, bring him on.
+    tap(s, { menuKeys: ['up', 'up', 'choose', 'down', 'choose'] })
+    expect(lastFrame(s).subs!.queue).toEqual([{ off: 9, on: 'home-sub-1' }])
+    const tick = s.loop.state.tick
+    expect(s.loop.state.players[9]!.id).toBe('home-9')
+    tap(s, { menuKeys: ['back'], quit: true })
+    expect(lastFrame(s).subs).toBeNull()
+    expect(lastFrame(s).paused).toBe(true)
+    expect(s.loop.state.tick).toBe(tick)
+    tap(s, { pause: true })
+    expect(s.loop.state.players[9]!.id).toBe('home-sub-1')
+    expect(s.loop.state.events.find((e) => e.type === 'substitution')).toMatchObject({
+      off: 'home-9',
+      on: 'home-sub-1',
+    })
+  })
+
+  it('keeps the queue when the screen is opened again before resuming', () => {
+    const s = setup()
+    s.loop.start()
+    tap(s, { pause: true })
+    tap(s, { bench: true })
+    tap(s, { menuKeys: ['choose', 'choose', 'back'] })
+    tap(s, { bench: true })
+    expect(lastFrame(s).subs!.queue).toEqual([{ off: 0, on: 'home-sub-0' }])
+    expect(lastFrame(s).subs!.subsLeft).toBe(4)
+  })
+
+  it('moves and chooses with the pointer', () => {
+    const s = setup()
+    let next: { x: number; y: number; pressed: boolean } | null = null
+    const loop = createMatchLoop(aSheet(), {
+      clock: s.clock.clock,
+      input: s.input.input,
+      renderer: s.render.renderer,
+      pointer: { read: () => [next, (next = null)][0] ?? null, dispose: () => {} },
+    })
+    loop.start()
+    tap(s, { pause: true })
+    tap(s, { bench: true })
+    next = { x: 20, y: 40 + 3 * 12 + 5, pressed: true }
+    s.clock.frame(STEP_MS)
+    expect(s.render.frames.at(-1)!.subs).toMatchObject({ picked: 3 })
+  })
+
+  it('offers no subs with no human side, nor in a drill', () => {
+    const clock = fakeClock()
+    const input = fakeInput()
+    const render = fakeRenderer()
+    const s = { clock, input, render, loop: null as never }
+    const watch = createMatchLoop(aSheet({ humanSide: 'none' }), {
+      clock: clock.clock,
+      input: input.input,
+      renderer: render.renderer,
+    })
+    watch.start()
+    tap(s, { pause: true })
+    tap(s, { bench: true })
+    expect(render.frames.at(-1)!.subs).toBeNull()
+    expect(render.frames.at(-1)!.canSub).toBe(false)
+    watch.stop()
+    const drill = createMatchLoop(
+      aSheet(),
+      { clock: clock.clock, input: input.input, renderer: render.renderer },
+      { subs: false },
+    )
+    drill.start()
+    tap(s, { pause: true })
+    tap(s, { bench: true })
+    expect(render.frames.at(-1)!.subs).toBeNull()
+    expect(render.frames.at(-1)!.canSub).toBe(false)
+  })
+})

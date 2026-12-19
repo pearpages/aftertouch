@@ -31,7 +31,9 @@ describe('keyboardInput: an InputSource over keyboard events', () => {
     const target = new EventTarget()
     const input = keyboardInput(target)
     target.dispatchEvent(key('keydown', code))
-    expect(input.read()).toEqual({ ...NO_INPUT, [action]: true })
+    // Esc is also a menu's back key (#171).
+    const menuKeys = code === 'Escape' ? ['back'] : []
+    expect(input.read()).toEqual({ ...NO_INPUT, [action]: true, menuKeys })
     target.dispatchEvent(key('keyup', code))
     expect(input.read()).toEqual(NO_INPUT)
   })
@@ -134,11 +136,11 @@ describe('keyboardInput: an InputSource over keyboard events', () => {
     expect(input.read()).toEqual(NO_INPUT)
   })
 
-  it('no longer runs on the arrows', () => {
+  it('no longer runs on the arrows: they only move on menus (#171)', () => {
     const target = new EventTarget()
     const input = keyboardInput(target)
     target.dispatchEvent(key('keydown', 'ArrowUp'))
-    expect(input.read()).toEqual(NO_INPUT)
+    expect(input.read()).toEqual({ ...NO_INPUT, menuKeys: ['up'] })
   })
 
   it('keeps the page from scrolling on the keys it uses, and leaves others alone', () => {
@@ -158,5 +160,26 @@ describe('keyboardInput: an InputSource over keyboard events', () => {
     input.dispose()
     target.dispatchEvent(key('keydown', 'KeyI'))
     expect(input.read().up).toBe(false)
+  })
+})
+
+describe('keyboardInput on menus (#171)', () => {
+  it('reads B as a press, once', () => {
+    const target = new EventTarget()
+    const input = keyboardInput(target)
+    target.dispatchEvent(key('keydown', 'KeyB'))
+    target.dispatchEvent(key('keyup', 'KeyB'))
+    expect(input.read().bench).toBe(true)
+    expect(input.read().bench).toBe(false)
+  })
+
+  it('collects the menu keys pressed since the last read, in order, repeats included', () => {
+    const target = new EventTarget()
+    const input = keyboardInput(target)
+    for (const code of ['ArrowDown', 'KeyK', 'Enter', 'Escape', 'KeyF'])
+      target.dispatchEvent(key('keydown', code))
+    target.dispatchEvent(Object.assign(key('keydown', 'ArrowUp'), { repeat: true }))
+    expect(input.read().menuKeys).toEqual(['down', 'down', 'choose', 'back', 'up'])
+    expect(input.read().menuKeys).toEqual([])
   })
 })

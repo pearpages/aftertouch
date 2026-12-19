@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildReport, createMatch, hashState, step } from '@aftertouch/engine'
-import { NONE, record, replay, SHEET } from './support/recorded-match.ts'
+import { NONE, record, replay, SHEET, SUB_ON } from './support/recorded-match.ts'
 
 /**
  * P2: a match is its sheet, its seed and its commands. Record one, replay it, and it must end
@@ -14,7 +14,9 @@ describe('a recorded match replays bit for bit (P2)', () => {
     const types = recorded.state.events.map((e) => e.type)
     expect(types).toContain('shot')
     expect(types).toContain('goal')
+    expect(types).toContain('substitution')
     expect(types.at(-1)).toBe('fullTime')
+    expect(buildReport(recorded.state).minutesPlayed[SUB_ON]).toBeGreaterThan(0)
   })
 
   it('ends in the same state and gives the same report when replayed', () => {
@@ -35,8 +37,8 @@ describe('a recorded match replays bit for bit (P2)', () => {
     // rules, tuning), this changes too: run the test, check the new report looks right, and
     // paste the new hash. If you did not, the engine stopped being deterministic.
     expect({ hash: hashState(recorded.state), report: buildReport(recorded.state).score }).toEqual({
-      hash: '4a94d3e9',
-      report: { home: 0, away: 1 },
+      hash: '6ce77854',
+      report: { home: 1, away: 1 },
     })
   })
 })

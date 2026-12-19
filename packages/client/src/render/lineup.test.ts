@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { aPlayer, aSheet, aTeam } from '@aftertouch/contract/testing'
-import { createMatch } from '@aftertouch/engine'
+import { createMatch, step } from '@aftertouch/engine'
 import type { MatchSheet } from '@aftertouch/contract'
 import { TACTIC_KEYS } from '../input/tactics.ts'
 import {
@@ -125,5 +125,18 @@ describe('the starting line-ups', () => {
     expect(numberColourOn('#ffffff')).toBe('#101010')
     expect(numberColourOn('#ffeb3b')).toBe('#101010')
     expect(numberColourOn('#1565c0')).toBe('#e8f5e9')
+  })
+})
+
+describe('the line-ups after a substitution (#171)', () => {
+  it('lists the newcomer in the slot and leaves them off the bench', () => {
+    const sheet = aSheet()
+    const state = createMatch(sheet)
+    step(state, [{ type: 'substitute', off: 10, on: 'home-sub-4' }])
+    const { home } = lineupsOf(sheet, state)
+    expect(home.rows.map((r) => r.name)).toContain('Sub 5')
+    expect(home.rows.map((r) => r.name)).not.toContain('FW 11')
+    expect(home.bench.join(' ')).not.toContain('Sub 5')
+    expect(home.bench.join(' ')).toContain('Sub 4')
   })
 })
