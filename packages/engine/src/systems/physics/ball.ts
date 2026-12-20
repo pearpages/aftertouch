@@ -2,6 +2,7 @@ import { ANGLES, angleOf, cosOf, sinOf, toAngle, type BinaryAngle } from '../../
 import { matchMinute } from '../../model/clock.ts'
 import { defendedEnd } from '../../model/ends.ts'
 import { emit } from '../../model/events.ts'
+import { holdThrowIn, throwInHeld } from '../../model/restart.ts'
 import { nextFloat } from '../../math/rng.ts'
 import {
   GOAL_DEPTH_M,
@@ -65,8 +66,8 @@ import { keeperHands } from './keeper.ts'
  * gravity, bounces and friction, the posts, the bar and the net, then close control by the
  * carrier, or a block (#68). A kick toward goal emits a `shot` event.
  * While the ball is dead, or the clock is stopped, it still moves (it settles in the net) but
- * nobody can play it; while a restart waits, only its taker can (a throw-in is a softer,
- * lofted throw, never steered). A penalty kick makes the keeper dive. A keeper's hands catch or
+ * nobody can play it; while a restart waits, only its taker can (a throw-in's ball waits in the
+ * taker's hands over their head, then is thrown in an arc toward a team-mate, never steered). A penalty kick makes the keeper dive. A keeper's hands catch or
  * parry a rival's ball in their box (#45); a ball in the hands stays there, at their feet, until
  * they kick it or carry it out of the box. Allocates nothing but that rare event (P11).
  */
@@ -77,6 +78,10 @@ export function advanceBall(state: MatchState, aftertouch: AftertouchStrategy): 
   for (let i = 0; i < state.players.length; i++) {
     state.players[i]!.kickPower = -1
     state.players[i]!.kickIsPass = false
+  }
+  if (throwInHeld(state)) {
+    holdThrowIn(state)
+    return
   }
   if (ball.hands !== NO_PLAYER && hold(state)) return
   // A ball at a carrier's feet moves as they move this tick, not as they moved the last: a
@@ -118,7 +123,8 @@ export function advanceBall(state: MatchState, aftertouch: AftertouchStrategy): 
 /** The first player in slot order who asked to kick and has the ball at their feet kicks it. */
 function kick(state: MatchState): void {
   const { ball } = state
-  if (ball.z > KICK_HEIGHT_M) return
+  const throwing = throwInHeld(state)
+  if (ball.z > KICK_HEIGHT_M && !throwing) return
   for (let i = 0; i < state.players.length; i++) {
     const p = state.players[i]!
     if (p.kickPower < 0) continue
@@ -135,6 +141,10 @@ function kick(state: MatchState): void {
     ball.untouchableTicks = KICK_CLEAR_TICKS
     ball.carrier = NO_PLAYER
     ball.passTo = NO_PLAYER
+    if (throwing) {
+      throwIn(state, i, power)
+      return
+    }
     let angle = p.facing
     let passM = 0
     if (p.kickIsPass) {
@@ -175,17 +185,6 @@ function kick(state: MatchState): void {
       // Into space, the team-mate who gets to the spot first runs onto it (#92).
       if (mate === NO_PLAYER) ball.passTo = runnerFor(state, i, ball.x + dx, ball.y + dy)
     }
-    if (state.restart.waiting && state.restart.kind === 'throwIn') {
-      // A throw, by hand: softer, a little lofted, never steered.
-      const speed =
-        THROW_SPEED_M_PER_TICK.min +
-        (THROW_SPEED_M_PER_TICK.max - THROW_SPEED_M_PER_TICK.min) * power
-      ball.vx = cosOf(angle) * speed
-      ball.vy = sinOf(angle) * speed
-      ball.vz = THROW_LIFT_M_PER_TICK
-      ball.aftertouch.ticksLeft = 0
-      return
-    }
     if (p.kickIsPass) pace(ball, angle, passM)
     else {
       const speed =
@@ -202,6 +201,28 @@ function kick(state: MatchState): void {
     if (state.restart.waiting && state.restart.kind === 'penalty') dive(state, p)
     return
   }
+}
+
+/**
+ * A throw-in: by hand from over the head, toward the team-mate a pass would go to (else
+ * where the taker faces), as far as `power` sends it, in a gravity arc; never steered. That
+ * team-mate runs onto it.
+ */
+function throwIn(state: MatchState, taker: number, power: number): void {
+  const { ball } = state
+  const mate = passTarget(state, taker)
+  const angle =
+    mate === NO_PLAYER
+      ? state.players[taker]!.facing
+      : angleOf(state.players[mate]!.x - ball.x, state.players[mate]!.y - ball.y)
+  const speed =
+    THROW_SPEED_M_PER_TICK.min + (THROW_SPEED_M_PER_TICK.max - THROW_SPEED_M_PER_TICK.min) * power
+  ball.vx = cosOf(angle) * speed
+  ball.vy = sinOf(angle) * speed
+  ball.vz = THROW_LIFT_M_PER_TICK
+  ball.passTo = mate
+  ball.passIntoSpace = true
+  ball.aftertouch.ticksLeft = 0
 }
 
 /**

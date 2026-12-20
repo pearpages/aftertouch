@@ -1,4 +1,5 @@
 import type { Side } from '@aftertouch/contract'
+import { throwInHeld } from './restart.ts'
 import { NO_PLAYER, type MatchState } from './state.ts'
 import { KICK_HEIGHT_M, KICK_REACH_M } from './tuning/physics.ts'
 
@@ -43,12 +44,14 @@ export function distanceTo(state: MatchState, i: number, x: number, y: number): 
 }
 
 /**
- * Whether slot `i` has the ball at their feet: near and low enough to kick it. The client uses
- * it to turn fire into a kick or, without the ball, a tackle.
+ * Whether slot `i` has the ball at their feet, near and low enough to kick it, or in their hands
+ * over their head for a throw-in. The client uses it to turn fire into a kick or a throw or,
+ * without the ball, a tackle.
  *
  * @example hasBall(state, state.control.player)
  */
 export function hasBall(state: MatchState, i: number): boolean {
   const { ball } = state
+  if (throwInHeld(state)) return i === state.restart.taker
   return ball.z < KICK_HEIGHT_M && distanceTo(state, i, ball.x, ball.y) <= KICK_REACH_M
 }

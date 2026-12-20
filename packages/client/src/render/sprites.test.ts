@@ -62,6 +62,7 @@ const AT: PoseContext = {
   kickAgoTicks: Infinity,
   scoredAgoTicks: Infinity,
   throwingIn: false,
+  threwIn: false,
   keeper: false,
   pokeAgoTicks: Infinity,
   fallen: false,
@@ -75,6 +76,7 @@ describe('spriteFor: a sprite for every pose and facing', () => {
     { kind: 'celebrate', frame: 0 },
     { kind: 'celebrate', frame: 1 },
     { kind: 'throwIn' },
+    { kind: 'thrown' },
     { kind: 'poke' },
   ]
   it.each([0, 128, 256, 384, 512, 640, 768, 896])('standing poses, facing %i', (f) => {
@@ -350,8 +352,11 @@ describe('poseOf: velocities come in metres per tick', () => {
     expect(poseOf(BODY, { ...AT, scoredAgoTicks: CELEBRATE_TICKS }).kind).toBe('stand')
   })
 
-  it('a throw-in taker holds the ball up', () => {
+  it('a throw-in taker holds the ball up, then shows the throw for a few ticks, not a kick', () => {
     expect(poseOf(BODY, { ...AT, throwingIn: true }).kind).toBe('throwIn')
+    const threw = { ...AT, threwIn: true }
+    expect(poseOf(BODY, { ...threw, kickAgoTicks: 0 }).kind).toBe('thrown')
+    expect(poseOf(BODY, { ...threw, kickAgoTicks: KICK_TICKS }).kind).toBe('stand')
   })
 })
 

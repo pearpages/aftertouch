@@ -1,6 +1,7 @@
 import type { Side } from '@aftertouch/contract'
 import { cosOf, sinOf, type BinaryAngle } from '../math/angle.ts'
 import { NO_PLAYER, type MatchState, type RestartKind } from './state.ts'
+import { THROW_HOLD_HEIGHT_M } from './tuning/physics.ts'
 
 /**
  * Calls a restart: the ball is dead for `inTicks`, then the referee sets up `kind` for `side`
@@ -61,20 +62,46 @@ export function keepAway(
 
 /**
  * Makes `slot` the taker: just behind the ball at the restart's spot, facing `facing`, still.
- * The restart then waits for their kick.
+ * At a throw-in they stand on the spot with the ball in their hands, over their head. The
+ * restart then waits for their kick or throw.
  */
 export function placeTaker(state: MatchState, slot: number, facing: BinaryAngle): void {
   const p = state.players[slot]!
   const restart = state.restart
-  p.x = restart.x - TAKER_BEHIND_M * cosOf(facing)
-  p.y = restart.y - TAKER_BEHIND_M * sinOf(facing)
+  const behindM = restart.kind === 'throwIn' ? 0 : TAKER_BEHIND_M
+  p.x = restart.x - behindM * cosOf(facing)
+  p.y = restart.y - behindM * sinOf(facing)
   p.vx = 0
   p.vy = 0
   p.facing = facing
   restart.taker = slot
   restart.waiting = true
   restart.waitedTicks = 0
+  if (restart.kind === 'throwIn') holdThrowIn(state)
 }
 
 /** How far behind the ball a taker stands: within kicking reach. */
 export const TAKER_BEHIND_M = 0.6
+
+/** Whether a throw-in's taker still holds the ball over their head, not yet thrown. */
+export function throwInHeld(state: MatchState): boolean {
+  const { restart } = state
+  return (
+    restart.kind === 'throwIn' &&
+    restart.waiting &&
+    restart.inTicks === 0 &&
+    state.ball.lastTouch === NO_PLAYER
+  )
+}
+
+/** Keeps a throw-in's ball in its taker's hands, over their head and still. Allocates nothing (P11). */
+export function holdThrowIn(state: MatchState): void {
+  const { ball } = state
+  const p = state.players[state.restart.taker]!
+  ball.x = p.x
+  ball.y = p.y
+  ball.z = THROW_HOLD_HEIGHT_M
+  ball.vx = 0
+  ball.vy = 0
+  ball.vz = 0
+}
