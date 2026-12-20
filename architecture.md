@@ -105,8 +105,11 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
 - **Restarts.** The referee sets the ball down and teleports the taker beside it, opponents
   9.15 m away (2 m at a throw-in). At the kickoff the taker faces a partner, so an unaimed
   kick is a pass. Until the kick only the taker plays the ball, turning on the spot: the human
-  aims with I J K L (a goal kick with the keeper); the AI kicks after 0.75 s. A throw-in
-  is softer, lofted; a free kick within 30 m of goal faces a wall of three.
+  aims with I J K L (a goal kick with the keeper); the AI kicks after 0.75 s. At a throw-in
+  the taker stands on the spot holding the ball over their head (2.4 m up, it counts as theirs
+  for `hasBall`); the throw goes toward the team-mate a pass would go to, at 6–16 m/s by how
+  long D is held, rising at 4 m/s, so gravity lands it 7–19 m away, and that team-mate runs
+  onto it; it is never steered. A free kick within 30 m of goal faces a wall of three.
 - **Tackles**, only with an opponent within 4 m: running, a slide (then down); standing, a
   poke. Within 1.5 m of the carrier a defender locks on (shadowing them when idle) and may
   steal. Force bands scale odds, reach and cards ([ADR-0020](docs/adr/0020-force-on-steal-and-tackle.md)).
@@ -177,7 +180,7 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   own 5 × 7 bitmap font (`pixel-font.ts`), each glyph cached per colour and size, and shares
   `PALETTE` with the match; the match's own HUD text is still the browser's monospace (#31).
   Players: 13 × 22 px, outlined, cached per kit; plain or striped shirts (stripes 2 px, socks plain); eight directions,
-  paced run, kicks, celebrations, throw-ins, back numbers; looks by id;
+  paced run, kicks, celebrations, throw-ins (held up, then thrown), back numbers; looks by id;
   a leg stretched on a steal or standing tackle, and a fouled player down head first while the
   ball is dead (`tackleWatch` in `moments.ts`, from the events and the steal cooldown, #142);
   keepers apart from both teams and the black referee.

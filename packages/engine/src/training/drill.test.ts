@@ -5,6 +5,7 @@ import { hashState } from '../model/hash.ts'
 import { kickOff } from '../model/kickoff.ts'
 import { PITCH_HALF_WIDTH_M } from '../model/pitch.ts'
 import { IN_POSITION_M, LANE_STEP_M } from '../model/tuning/ai.ts'
+import { THROW_HOLD_HEIGHT_M } from '../model/tuning/physics.ts'
 import { step } from '../pipeline/step.ts'
 import { DRILLS } from './catalogue.ts'
 import { placeDrill, drillEnd, slotOf, type Drill } from './drill.ts'
@@ -337,10 +338,16 @@ describe('the throw-in drill (a drill that starts from a throw-in)', () => {
       x: drill.ball!.x,
       y: drill.ball!.y,
     })
-    expect(state.ball).toMatchObject({ lastTouch: NO_PLAYER, carrier: NO_PLAYER, z: 0 })
     const p = state.players[me]!
-    // Just off the pitch behind the ball, facing in (−x from the right touchline) and up it.
-    expect(p.x).toBeGreaterThan(state.ball.x)
+    // On the spot, the ball in their hands over their head, facing in (−x from the right
+    // touchline) and up it.
+    expect(state.ball).toMatchObject({
+      lastTouch: NO_PLAYER,
+      carrier: NO_PLAYER,
+      x: p.x,
+      y: p.y,
+      z: THROW_HOLD_HEIGHT_M,
+    })
     expect(Math.cos((p.facing / 1024) * 2 * Math.PI)).toBeLessThan(0)
     expect(Math.sin((p.facing / 1024) * 2 * Math.PI)).toBeGreaterThan(0)
     expect(mates).toHaveLength(3)

@@ -382,6 +382,18 @@ const ARM_UP_SIDE: Rows = striped([
   '...U.........',
 ])
 
+/** An arm thrown forward and up from a side-facing shoulder, the ball just let go. */
+const ARM_THROWN_SIDE: Rows = striped([
+  '.............',
+  '.............',
+  '.............',
+  '.............',
+  '.............',
+  '.........UPl.',
+  '........UU...',
+  '.......U.....',
+])
+
 /** One direction's frames. */
 interface Direction {
   readonly stand: Rows
@@ -393,6 +405,8 @@ interface Direction {
   /** Two frames, arms up: on both feet, then a knee raised. */
   readonly celebrate: readonly Rows[]
   readonly throwIn: Rows
+  /** The throw-in just thrown: the arms come over and forward. */
+  readonly thrown: Rows
 }
 
 /** Arms up, facing the camera: a celebration turns to the crowd. */
@@ -424,6 +438,7 @@ const front = (head: Rows): Direction => ({
   poke: [...head, ...BODY.frontSwingA, ...LEGS.frontPoke],
   celebrate: [armsUp(head, LEGS.frontStand), armsUp(head, LEGS.frontHighA)],
   throwIn: armsUp(head, LEGS.frontStand),
+  thrown: [...head, ...BODY.frontSwingA, ...LEGS.frontStand],
 })
 
 /** Half turned: the legs stride across, toward the camera's corner or away from it. */
@@ -454,6 +469,7 @@ const side = (head: Rows): Direction => ({
   poke: [...head, ...BODY.sideKick, ...LEGS.sidePoke],
   celebrate: [armsUp(HEAD.front, LEGS.frontStand), armsUp(HEAD.front, LEGS.frontHighA)],
   throwIn: overlay([...head, ...BODY.sideArmsUp, ...LEGS.sideStand], ARM_UP_SIDE),
+  thrown: overlay([...head, ...BODY.sideArmsUp, ...LEGS.sideStand], ARM_THROWN_SIDE),
 })
 
 /** The five drawn directions, from facing the camera (down the screen) round to facing away. */
@@ -654,6 +670,7 @@ interface CompiledDirection {
   readonly poke: Sprite
   readonly celebrate: readonly Sprite[]
   readonly throwIn: Sprite
+  readonly thrown: Sprite
 }
 
 /** `back`: the direction shows the player's back, so the shirt number. */
@@ -664,6 +681,7 @@ const compileDirection = (d: Direction, back = false): CompiledDirection => ({
   poke: add(d.poke, back),
   celebrate: d.celebrate.map((rows) => add(rows)),
   throwIn: add(d.throwIn),
+  thrown: add(d.thrown, back),
 })
 
 /** Indexed by octant (0 is facing +x, counter-clockwise), with the mirror for the left side. */
@@ -798,6 +816,7 @@ export type Pose =
   | { readonly kind: 'poke' }
   | { readonly kind: 'celebrate'; readonly frame: number }
   | { readonly kind: 'throwIn' }
+  | { readonly kind: 'thrown' }
   | { readonly kind: 'lying' }
   | { readonly kind: 'sliding' }
   | { readonly kind: 'diving' }
@@ -842,8 +861,10 @@ export interface PoseContext {
   readonly kickAgoTicks: number
   /** Ticks since their side scored, or Infinity. */
   readonly scoredAgoTicks: number
-  /** The player waits to take a throw-in. */
+  /** The player waits to take a throw-in, the ball over their head. */
   readonly throwingIn: boolean
+  /** The player's last kick was a throw-in: it shows as the throw, not a kick. */
+  readonly threwIn: boolean
   /** A keeper: down after a dive, not a slide. */
   readonly keeper: boolean
   /** Ticks since the player last tried a steal or a tackle, or Infinity (#142). */
@@ -861,7 +882,7 @@ export function poseOf(p: PoseSource, at: PoseContext): Pose {
   // Fouled: down head first, the way they were pushed.
   if (at.fallen) return { kind: 'lying' }
   if (at.throwingIn) return { kind: 'throwIn' }
-  if (at.kickAgoTicks < KICK_TICKS) return { kind: 'kick' }
+  if (at.kickAgoTicks < KICK_TICKS) return at.threwIn ? { kind: 'thrown' } : { kind: 'kick' }
   if (at.pokeAgoTicks < POKE_TICKS) return { kind: 'poke' }
   if (at.scoredAgoTicks < CELEBRATE_TICKS) {
     return { kind: 'celebrate', frame: Math.floor(at.scoredAgoTicks / CELEBRATE_FRAME_TICKS) & 1 }
@@ -891,6 +912,8 @@ export function spriteFor(pose: Pose, facing: number): { sprite: Sprite; mirror:
       return { sprite: frames.celebrate[pose.frame]!, mirror }
     case 'throwIn':
       return { sprite: frames.throwIn, mirror }
+    case 'thrown':
+      return { sprite: frames.thrown, mirror }
     default:
       return { sprite: frames.stand, mirror }
   }

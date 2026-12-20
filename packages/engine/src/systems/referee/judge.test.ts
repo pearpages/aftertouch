@@ -15,7 +15,8 @@ import {
 } from '../../model/tuning/referee.ts'
 import { nextFloat } from '../../math/rng.ts'
 import { NO_PLAYER, type MatchState } from '../../model/state.ts'
-import { KICK_REACH_M } from '../../model/tuning/physics.ts'
+import { KICK_REACH_M, THROW_HOLD_HEIGHT_M } from '../../model/tuning/physics.ts'
+import { THROW_IN_INSIDE_M } from '../../model/tuning/referee.ts'
 import { KICKOFF_PARTNER_X_M } from '../../model/kickoff.ts'
 import { cosOf } from '../../math/angle.ts'
 import { judge } from './judge.ts'
@@ -137,9 +138,11 @@ describe('the ball out of play (first half: home defends −y)', () => {
     expect(state.events.filter((e) => e.type === 'corner')).toHaveLength(kind === 'corner' ? 1 : 0)
   })
 
-  it('stands the thrower outside the touchline, facing into the pitch', () => {
-    const { taker } = setUp(ballAt(PITCH_HALF_WIDTH_M + 0.3, 12, 0, 9))
-    expect(taker.x).toBeGreaterThan(PITCH_HALF_WIDTH_M)
+  it('stands the thrower on the spot by the touchline, the ball over their head, facing into the pitch', () => {
+    const state = ballAt(PITCH_HALF_WIDTH_M + 0.3, 12, 0, 9)
+    const { taker } = setUp(state)
+    expect(taker.x).toBeCloseTo(PITCH_HALF_WIDTH_M - THROW_IN_INSIDE_M, 9)
+    expect(state.ball).toMatchObject({ x: taker.x, y: taker.y, z: THROW_HOLD_HEIGHT_M })
     expect(cosOf(taker.facing)).toBeLessThan(0)
   })
 

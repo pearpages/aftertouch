@@ -13,8 +13,11 @@ import {
   DIVE_GUESS,
   DIVE_TICKS,
   KICK_REACH_M,
+  THROW_HOLD_HEIGHT_M,
   WON_BALL_GRACE_TICKS,
 } from '../../model/tuning/physics.ts'
+import { placeTaker } from '../../model/restart.ts'
+import { hasBall } from '../../model/nearest.ts'
 import { angleOf } from '../../math/angle.ts'
 import { nextFloat } from '../../math/rng.ts'
 import { heldDirection, type AftertouchStrategy } from './aftertouch.ts'
@@ -386,6 +389,63 @@ describe('a restart waiting for its taker', () => {
     expect(thrown.vx).toBeLessThan(kicked.vx)
     expect(thrown.vz).toBeGreaterThan(0)
     expect(thrown.aftertouch.ticksLeft).toBe(0)
+  })
+
+  /**
+   * A throw-in from the right touchline, by slot 9 facing straight in (−x), with a team-mate
+   * (slot 6) `offAngle` binary degrees to the right of that facing, 15 m away, and everyone else away.
+   */
+  const throwInWith = (offAngle: number) => {
+    const state = emptyPitch()
+    Object.assign(state.restart, { kind: 'throwIn', side: 'home', x: 33.7, y: 0, inTicks: 0 })
+    state.ball.lastTouch = NO_PLAYER
+    state.ball.carrier = NO_PLAYER
+    placeTaker(state, 9, 512)
+    const towards = ((512 + offAngle) / 1024) * 2 * Math.PI
+    Object.assign(state.players[6]!, {
+      x: 33.7 + Math.cos(towards) * 15,
+      y: Math.sin(towards) * 15,
+    })
+    return state
+  }
+
+  it("holds a throw-in over the taker's head, still, until they throw it", () => {
+    const state = throwInWith(0)
+    run(state, 60)
+    const taker = state.players[9]!
+    expect(state.ball).toMatchObject({ x: taker.x, y: taker.y, z: THROW_HOLD_HEIGHT_M, vz: 0 })
+    expect(state.ball.lastTouch).toBe(NO_PLAYER)
+    // The taker has it, so the client sends their fire as a throw, not a steal.
+    expect(hasBall(state, 9)).toBe(true)
+    expect(hasBall(state, 6)).toBe(false)
+  })
+
+  it('throws toward the team-mate in front, in an arc from over the head, as far as the power says', () => {
+    const landing = (power: number) => {
+      const state = throwInWith(60)
+      state.players[9]!.kickPower = power
+      advanceBall(state, heldDirection)
+      expect(state.ball.lastTouch).toBe(9)
+      expect(state.ball.passTo).toBe(6)
+      let top = state.ball.z
+      for (let t = 0; t < 200 && state.ball.z > 0; t++) {
+        advanceBall(state, heldDirection)
+        top = Math.max(top, state.ball.z)
+      }
+      expect(top).toBeGreaterThan(THROW_HOLD_HEIGHT_M)
+      const mate = state.players[6]!
+      const dx = state.ball.x - 33.7
+      const dy = state.ball.y
+      // Straight at the team-mate, though the taker faced 21° off them.
+      expect(Math.abs(Math.atan2(dy, dx) - Math.atan2(mate.y, mate.x - 33.7))).toBeLessThan(0.01)
+      return Math.hypot(dx, dy)
+    }
+    const soft = landing(0)
+    const hard = landing(1)
+    expect(soft).toBeGreaterThan(6)
+    expect(soft).toBeLessThan(9)
+    expect(hard).toBeGreaterThan(17)
+    expect(hard).toBeLessThan(21)
   })
 })
 
