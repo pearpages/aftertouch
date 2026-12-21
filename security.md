@@ -7,9 +7,9 @@ permission).
 
 ## Reporting a vulnerability
 
-Report privately through a GitHub private security advisory on the repository (being enabled
-in [#8](https://github.com/pearpages/aftertouch/issues/8)). Never open a public issue for an
-unfixed vulnerability.
+Report privately through a GitHub private security advisory on the repository: Security →
+[Report a vulnerability](https://github.com/pearpages/aftertouch/security/advisories/new).
+Never open a public issue for an unfixed vulnerability.
 
 ## Surface
 
@@ -39,7 +39,9 @@ Small: a static site with no backend, no accounts and no network calls of its ow
 Minimal runtime dependencies: the engine and contract have none, the client needs none beyond
 the browser. Lockfile committed. CI (`.github/workflows/ci.yml`) runs with read-only
 permissions, its actions pinned by full commit SHA; only its `deploy` job, on a push to `main`
-after every check passes, gets `pages: write` and `id-token: write` to publish the demo. @vitest/coverage-v8 is a dev dependency only, never shipped. Dependabot (`.github/dependabot.yml`) opens
+after every check passes, gets `pages: write` and `id-token: write` to publish the demo.
+`release.yml`, on a version tag only, gets `contents: write` to create the GitHub Release; it
+runs no project code. @vitest/coverage-v8 is a dev dependency only, never shipped. Dependabot (`.github/dependabot.yml`) opens
 weekly update PRs for npm packages and those actions; each bump still updates
 [docs/stack.md](docs/stack.md).
 

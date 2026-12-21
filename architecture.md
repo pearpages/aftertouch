@@ -364,3 +364,7 @@ A push to `main` that passes every check deploys `packages/demo/dist` to GitHub 
 at `aftertouch.pearpages.com` (a CNAME to `pearpages.github.io`; the custom domain is set in the
 repository's Pages settings, so no `CNAME` file). The `deploy` job in `ci.yml` runs only
 after `check`, and it alone may write to Pages. Pull requests never deploy.
+
+A release is a version tag: bump `version` in the root `package.json`, add its section to
+`CHANGELOG.md`, and push `v<version>`. `release.yml` checks that the tag, the version and the
+section agree, then publishes a GitHub Release with that section as its notes.

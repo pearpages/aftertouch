@@ -1,7 +1,18 @@
 {
   "name": "aftertouch",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "An original 90s-style top-down football action game for the browser, and the match engine for Futbol Manager.",
+  "keywords": [
+    "football",
+    "soccer",
+    "game",
+    "browser-game",
+    "retro",
+    "pixel-art",
+    "canvas",
+    "typescript",
+    "deterministic"
+  ],
   "homepage": "https://aftertouch.pearpages.com",
   "repository": {
     "type": "git",

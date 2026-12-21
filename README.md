@@ -1,19 +1,31 @@
 # Aftertouch
 
+[![Play the demo](https://img.shields.io/badge/play-aftertouch.pearpages.com-2e7d32)](https://aftertouch.pearpages.com)
+[![CI](https://github.com/pearpages/aftertouch/actions/workflows/ci.yml/badge.svg)](https://github.com/pearpages/aftertouch/actions/workflows/ci.yml)
+[![License: proprietary](https://img.shields.io/badge/license-proprietary-lightgrey)](LICENSE)
+
+[![Aftertouch: the title over a floodlit stadium at night](packages/demo/public/og.png)](https://aftertouch.pearpages.com)
+
 A fast, top-down football action game for the browser, in the spirit of the early-90s
 Amiga and PC football games: the ball runs loose off your feet, and you bend it after the
 kick.
 
-It is also the match engine for [Futbol Manager](https://futbol.pearpages.com): the manager
-hands Aftertouch a match sheet (its eleven, its tactic and every player's attributes), you play
-the match, and the result goes back to the manager as a full match report. A match is two
+It is built to be the match engine for [Futbol Manager](https://futbol.pearpages.com) (the
+integration is to come): the manager hands Aftertouch a match sheet (its eleven, its tactic and
+every player's attributes), you play the match, and the result goes back to the manager as a
+full match report. A match is two
 halves of 2, 3 or 4 minutes (3 + 3 by default), plus stoppage time. A coin toss before
 kickoff decides which way each team plays first.
 
 Aftertouch is an original game. Its name, art and sound are its own; only the genre's mechanics
 are borrowed.
 
-**Status:** designed, not built yet. Open work is in [GitHub Issues](https://github.com/pearpages/aftertouch/issues).
+**Play it at <https://aftertouch.pearpages.com>**, with the keyboard on a desktop: I J K L
+run, F shoots, D passes, W sprints, Space pauses.
+
+**Status:** playable. A whole friendly plays end to end against the computer, with Training
+drills, replays and substitutions; the Futbol Manager integration, gamepad and touch controls
+are still to come. Open work is in [GitHub Issues](https://github.com/pearpages/aftertouch/issues).
 
 ## Install
 
@@ -139,6 +151,7 @@ lasts; it refills when you stop sprinting, faster standing still.
 - [docs/attribute-mapping.md](docs/attribute-mapping.md): how the manager's attributes become
   physics and AI
 - [decisions.md](decisions.md): why things are the way they are
+- [CHANGELOG.md](CHANGELOG.md): what changed in each version
 
 Contributors and agents start at [AGENTS.md](AGENTS.md).
 
