@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { CONTRACT_VERSION, type MatchEvent, type MatchReport } from '@aftertouch/contract'
 import { aSheet } from '@aftertouch/contract/testing'
-import { MAX_GOAL_LINES, leavesReport, reportText } from './report.ts'
+import { MAX_GOAL_LINES, leavesReport, opensReplay, reportText } from './report.ts'
 
 const sheet = aSheet()
 const scorer = sheet.home.starters[9]!
@@ -66,5 +66,11 @@ describe('the full-time report on the canvas (#129)', () => {
     expect(leavesReport('Escape')).toBe(true)
     expect(leavesReport('KeyF')).toBe(false)
     expect(leavesReport('ArrowDown')).toBe(false)
+  })
+
+  it('opens the replay on R, and only on R', () => {
+    expect(opensReplay('KeyR')).toBe(true)
+    expect(opensReplay('Enter')).toBe(false)
+    expect(leavesReport('KeyR')).toBe(false)
   })
 })

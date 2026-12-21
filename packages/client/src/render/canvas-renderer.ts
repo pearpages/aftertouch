@@ -13,7 +13,7 @@ import {
   NO_PLAYER,
 } from '@aftertouch/engine'
 import { PIXELS_PER_METRE, VIEW_HEIGHT_PX, VIEW_WIDTH_PX } from '../camera/camera.ts'
-import type { Camera, Charge, Frame, Renderer, SoundSettings } from '../ports.ts'
+import type { Camera, Charge, Frame, Renderer, ReplayMark, SoundSettings } from '../ports.ts'
 import { pixelScreen, type Paint, type PixelScreen } from './pixel-screen.ts'
 import { tossCoin, tossWinner } from './toss.ts'
 import { pauseScreen } from './pause-screen.ts'
@@ -124,6 +124,7 @@ export function canvasRenderer(host: HTMLElement): Renderer & {
     if (f.lineups) drawLineups(paint, f.sheet, f.state, 'TAB, SPACE OR ESC TO PLAY ON')
     else if (f.subs !== null) drawSubs(paint, f.sheet, f.subs)
     else if (f.paused) drawPauseScreen(ctx, f)
+    if (f.replay !== null) drawReplayMark(paint, f.state.tick, f.replay)
     if (f.sound !== null) drawSoundMeter(ctx, f.sound)
   }
 
@@ -903,6 +904,33 @@ function drawSoundMeter(ctx: CanvasRenderingContext2D, sound: SoundSettings): vo
     const height = 2 + Math.round((step * 6) / (MAX_VOLUME - 1))
     ctx.fillRect(left + 11 + step * (barW + gap), top + 9 - height, barW, height)
   }
+}
+
+/**
+ * A replay is on screen (#30): REPLAY top right, under the sound meter, with a red light that
+ * blinks while it plays and the speed when it is not 1. The viewer adds its keys along the
+ * bottom and the tick, so a bug report can say exactly when.
+ */
+function drawReplayMark(paint: Paint, tick: number, mark: ReplayMark): void {
+  const label =
+    mark.speed === 0 ? 'REPLAY  PAUSED' : mark.speed === 1 ? 'REPLAY' : `REPLAY  X${mark.speed}`
+  const text = mark.viewer ? `${label}  TICK ${tick}` : label
+  const pad = 3
+  const light = 5
+  const width = light + pad + textWidthPx(text) + pad * 2
+  const left = VIEW_WIDTH_PX - width - 4
+  const top = 18
+  paint.rect(left, top, width, 11, 'rgba(0, 0, 0, 0.6)')
+  const blinkOn = mark.speed === 0 || Math.floor(tick / 30) % 2 === 0
+  if (blinkOn) paint.rect(left + pad, top + 3, light, light, RED_CARD)
+  paint.text(text, left + pad + light + pad, top + 2, { colour: LINE })
+  if (!mark.viewer) return
+  const keys = 'SPACE PAUSE  < > GOALS  UP/DOWN SPEED  ESC BACK'
+  const keysW = textWidthPx(keys) + pad * 2
+  const keysLeft = Math.round((VIEW_WIDTH_PX - keysW) / 2)
+  const keysTop = VIEW_HEIGHT_PX - 30
+  paint.rect(keysLeft, keysTop, keysW, 11, 'rgba(0, 0, 0, 0.6)')
+  paint.text(keys, keysLeft + pad, keysTop + 2, { colour: LINE })
 }
 
 /** The coin's radius, in pixels. */

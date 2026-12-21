@@ -12,6 +12,7 @@ import {
   type Renderer,
   type WallClock,
 } from '../ports.ts'
+import { GOAL_REPLAY_DELAY_TICKS } from '../replay/goal-replay.ts'
 import { STEP_MS } from './fixed-step.ts'
 import {
   chargeOf,
@@ -810,5 +811,70 @@ describe('substitutions from the pause screen (#171)', () => {
     tap(s, { bench: true })
     expect(render.frames.at(-1)!.subs).toBeNull()
     expect(render.frames.at(-1)!.canSub).toBe(false)
+  })
+})
+
+describe('goal replays (#30)', () => {
+  /** The ball a metre from a goal line, rolling over it: a goal on the next ticks. */
+  const shotIn = (state: MatchState) => {
+    inPlay(state)
+    Object.assign(state.ball, { x: 0, y: 52, z: 0, vx: 0, vy: 0.5, vz: 0, carrier: NO_PLAYER })
+  }
+  const scoreThenWait = (options: { goalReplays?: boolean } = {}) => {
+    const clock = fakeClock()
+    const input = fakeInput()
+    const render = fakeRenderer()
+    const loop = createMatchLoop(
+      aSheet(),
+      { clock: clock.clock, input: input.input, renderer: render.renderer },
+      options,
+    )
+    shotIn(loop.state)
+    loop.start()
+    // The goal, then the second the scorers celebrate, and a little more.
+    for (let i = 0; i < GOAL_REPLAY_DELAY_TICKS + 20; i++) clock.frame(STEP_MS)
+    return { clock, input, render, loop }
+  }
+
+  it('stands the match still after a goal and replays it, marked as a replay', () => {
+    const { clock, render, loop } = scoreThenWait()
+    const goal = loop.state.events.find((event) => event.type === 'goal')!
+    expect(goal).toBeDefined()
+    const stoodAt = loop.state.tick
+    expect(stoodAt).toBe(goal.tick + GOAL_REPLAY_DELAY_TICKS)
+    const replayFrames = render.frames.filter((frame) => frame.replay !== null)
+    expect(replayFrames.length).toBeGreaterThan(0)
+    expect(replayFrames[0]!.state).not.toBe(loop.state)
+    expect(replayFrames.at(-1)!.state.tick).toBeLessThanOrEqual(goal.tick + 20)
+    // It runs until the ball has been in the net a moment, then the match goes on.
+    for (let i = 0; i < 400; i++) clock.frame(STEP_MS)
+    expect(render.frames.at(-1)!.replay).toBeNull()
+    expect(loop.state.tick).toBeGreaterThan(stoodAt)
+  })
+
+  it('skips the replay on Space, and the match does not pause', () => {
+    const { clock, input, render, loop } = scoreThenWait()
+    expect(render.frames.at(-1)!.replay).not.toBeNull()
+    input.hold({ pause: true })
+    clock.frame(STEP_MS)
+    input.hold({})
+    clock.frame(STEP_MS)
+    expect(render.frames.at(-1)!.replay).toBeNull()
+    expect(render.frames.at(-1)!.paused).toBe(false)
+    const tick = loop.state.tick
+    clock.frame(STEP_MS)
+    expect(loop.state.tick).toBe(tick + 1)
+  })
+
+  it('records the match, for the replay viewer', () => {
+    const { loop } = scoreThenWait()
+    expect(loop.recording.checkpoints[0]!.state.tick).toBe(0)
+    expect(loop.recording.events).toBe(loop.state.events)
+  })
+
+  it('shows no replay when the host turns them off (a drill)', () => {
+    const { render, loop } = scoreThenWait({ goalReplays: false })
+    expect(loop.state.events.some((event) => event.type === 'goal')).toBe(true)
+    expect(render.frames.every((frame) => frame.replay === null)).toBe(true)
   })
 })

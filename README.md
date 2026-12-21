@@ -59,7 +59,12 @@ there quits to the menu (in play, the first press pauses). B there opens the sub
 pick who goes off with I J K L or the arrows and Enter (or the mouse), then who comes on,
 comparing the two on a radar of their eight attributes; Esc goes back. Up to five subs a
 match; they happen as soon as you resume. At full time the report follows the whistle: the score, the goals and
-the stats, and Enter goes back to the menu.
+the stats; Enter goes back to the menu, and R watches the whole match again: Space stands it
+still, Up and Down change the speed (up to four times), Left and Right jump from goal to goal,
+and Esc goes back to the report. The replay shows the tick, handy for reporting a bug.
+
+After every goal the match stands still for its replay: the last seconds before it play
+again, sound and all, marked REPLAY. Space, Enter or Esc skips it.
 In a match, keys 1 to 0 change your team's tactic, from all-out attack (1) to parking the bus
 (0), and the screen names each one; the match starts on the manager's tactic. Key 5 plays a
 4-2-3-1 built on possession, key 6 a balanced 4-4-2.

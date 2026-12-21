@@ -58,6 +58,9 @@ export const leavesReport = (code: string): boolean => {
   return key === 'choose' || key === 'back'
 }
 
+/** R on the report watches the match again (#30). */
+export const opensReplay = (code: string): boolean => code === 'KeyR'
+
 const minute = (event: MatchEvent): string =>
   event.at.stoppage > 0 ? `${event.at.minute}+${event.at.stoppage}'` : `${event.at.minute}'`
 
