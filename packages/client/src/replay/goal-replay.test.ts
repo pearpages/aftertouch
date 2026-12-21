@@ -7,6 +7,7 @@ import {
   GOAL_REPLAY_BEFORE_TICKS,
   GOAL_REPLAY_DELAY_TICKS,
   goalReplays,
+  skipsGoalReplay,
   type GoalReplay,
 } from './goal-replay.ts'
 import { playRecorded } from './played-match.test-support.ts'
@@ -98,5 +99,15 @@ describe('goalReplays', () => {
     const skipped = watch({ skipAfterFrames: 3 })
     expect(skipped.shown.length).toBe(shown.length)
     expect(skipped.shown.every((replay) => replay.frames === 3)).toBe(true)
+  })
+})
+
+describe('skipsGoalReplay', () => {
+  it('skips on Space, Esc or Enter, and on no other key', () => {
+    expect(skipsGoalReplay(true, false, [])).toBe(true)
+    expect(skipsGoalReplay(false, true, [])).toBe(true)
+    expect(skipsGoalReplay(false, false, ['choose'])).toBe(true)
+    expect(skipsGoalReplay(false, false, ['back'])).toBe(true)
+    expect(skipsGoalReplay(false, false, ['up', 'left'])).toBe(false)
   })
 })

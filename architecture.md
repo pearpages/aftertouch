@@ -171,10 +171,10 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
 - **A fixed-step loop with an accumulator** (`loop/`): the engine steps at 60 Hz and the
   renderer interpolates the last two states, ≤ 5 steps a frame.
 - **Folders:** `loop/` (fixed step, match, bodies), `replay/` (recording, replayer, playback,
-  goal replays, viewer), `input/` (keyboard, I J K L to binary
+  goal replays, viewer, the replay's frame), `input/` (keyboard, I J K L to binary
   angles), `camera/` (view size, lagged follow, clamped), `input/` also the menu keys and the pointer, `sound/` (director, settings, Web
   Audio), `render/` (pixel screen,
-  bitmap font, integer scale, sprites, ball, goal, flag, referee, lock ring, kits, markers, red cards, moments, caption, depth, line-ups, radar, subs, renderer), `ports.ts`, `index.ts` (`startMatch`, `startReplay`).
+  bitmap font, integer scale, sprites, ball, goal, flag, referee, lock ring, kits, markers, red cards, moments, caption, depth, line-ups, radar, subs, replay mark, renderer), `ports.ts`, `index.ts` (`startMatch`, `startReplay`).
 - **Pixels:** a 384 × 216 canvas at 5 px per metre, integer-scaled, smoothing off.
   `pixelScreen(host)` (#125) owns that canvas for the match and every demo screen: the view,
   the whole-number upscale, resizing, and `toView` for pointers. With `fine: true` its view

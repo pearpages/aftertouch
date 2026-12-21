@@ -1,5 +1,5 @@
 import { TICKS_PER_SECOND, type MatchState } from '@aftertouch/engine'
-import type { AudioOut } from '../ports.ts'
+import type { AudioOut, MenuKey } from '../ports.ts'
 import { createPlayback, type Playback } from './playback.ts'
 import type { Recording } from './recording.ts'
 
@@ -19,6 +19,17 @@ export interface GoalReplay {
    */
   frame(elapsedMs: number, skip: boolean): number
 }
+
+/**
+ * Whether this frame's keys skip a goal's replay: Space or Esc pressed (the loop reads them as
+ * presses of pause and quit), or Enter or Esc among the menu keys.
+ */
+export const skipsGoalReplay = (
+  pausePressed: boolean,
+  quitPressed: boolean,
+  menuKeys: readonly MenuKey[],
+): boolean =>
+  pausePressed || quitPressed || menuKeys.some((key) => key === 'choose' || key === 'back')
 
 /** How long after the goal the replay starts: the scorers celebrate first (the ball is dead 1.5 s). */
 export const GOAL_REPLAY_DELAY_TICKS = TICKS_PER_SECOND

@@ -26,9 +26,9 @@ import {
 import { openSubs, subsAfterKey, subsAfterPointer, type SubsState } from '../render/subs.ts'
 import { soundDirector } from '../sound/director.ts'
 import { adjustSound, DEFAULT_SOUND, gainOf, type SoundKey } from '../sound/settings.ts'
-import { goalReplays } from '../replay/goal-replay.ts'
-import type { Playback } from '../replay/playback.ts'
+import { goalReplays, skipsGoalReplay } from '../replay/goal-replay.ts'
 import { createRecorder, type Recording } from '../replay/recording.ts'
+import { replayFrame } from '../replay/replay-frame.ts'
 import { newBodies, rememberBodies } from './bodies.ts'
 import { stepsDue } from './fixed-step.ts'
 
@@ -334,14 +334,11 @@ export function createMatchLoop(
     const replay = replays?.showing ?? null
     if (replay !== null) {
       // A goal's replay has the screen: the match stands still, and the keys only skip it.
-      const skip =
-        pausePressed ||
-        quitPressed ||
-        held.menuKeys.some((key) => key === 'choose' || key === 'back')
+      const skip = skipsGoalReplay(pausePressed, quitPressed, held.menuKeys)
       const alpha = replays!.frame(nowMs - lastMs, skip)
       lastMs = nowMs
       carryMs = 0
-      drawReplay(replay, alpha, nowMs)
+      deps.renderer.draw(replayFrame(replay, alpha, sheet, GOAL_REPLAY_MARK, soundShown(nowMs)))
       return
     }
     if (subs !== null && !subs.closed) {
@@ -429,28 +426,12 @@ export function createMatchLoop(
       subs: subs !== null && !subs.closed ? subs : null,
       charge: chargeOf(shootTicks, passTicks, tackling, stealing),
       toss,
-      sound: nowMs < soundShownUntilMs ? soundSettings : null,
+      sound: soundShown(nowMs),
       replay: null,
     })
 
-  const drawReplay = (playback: Playback, alpha: number, nowMs: number) =>
-    deps.renderer.draw({
-      state: playback.replayer.state,
-      previous: playback.replayer.previous,
-      alpha,
-      camera: playback.camera,
-      controlled: playback.replayer.state.control.player,
-      sheet,
-      paused: false,
-      lineups: false,
-      canQuit: false,
-      canSub: false,
-      subs: null,
-      charge: null,
-      toss: null,
-      sound: nowMs < soundShownUntilMs ? soundSettings : null,
-      replay: GOAL_REPLAY_MARK,
-    })
+  /** The sound settings while the meter shows, after M, − or +; null otherwise. */
+  const soundShown = (nowMs: number) => (nowMs < soundShownUntilMs ? soundSettings : null)
 
   // Drill tactics start both sides on key 5, the human's last so its banner shows.
   if (options.tacticKeys) {

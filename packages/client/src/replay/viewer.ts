@@ -10,6 +10,7 @@ import {
 import { DEFAULT_SOUND, gainOf } from '../sound/settings.ts'
 import { GOAL_REPLAY_BEFORE_TICKS } from './goal-replay.ts'
 import { createPlayback } from './playback.ts'
+import { replayFrame } from './replay-frame.ts'
 import type { Recording } from './recording.ts'
 
 /** The replay viewer (#30): a whole recorded match to watch again. */
@@ -72,24 +73,8 @@ export function createReplayViewer(
     }
     const alpha = playback.advance(nowMs - lastMs, speed())
     lastMs = nowMs
-    const state = playback.replayer.state
-    deps.renderer.draw({
-      state,
-      previous: playback.replayer.previous,
-      alpha,
-      camera: playback.camera,
-      controlled: state.control.player,
-      sheet: recording.sheet,
-      paused: false,
-      lineups: false,
-      canQuit: false,
-      canSub: false,
-      subs: null,
-      charge: null,
-      toss: null,
-      sound: null,
-      replay: { speed: speed(), viewer: true },
-    })
+    const mark = { speed: speed(), viewer: true }
+    deps.renderer.draw(replayFrame(playback, alpha, recording.sheet, mark, null))
   }
 
   const seekGoal = (tick: number | null) => {
