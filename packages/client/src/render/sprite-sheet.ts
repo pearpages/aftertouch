@@ -30,6 +30,7 @@ export const SHEET_ROWS = [
   'kick',
   'celebrate (animated)',
   'throw-in',
+  'thrown',
 ] as const
 
 const CELL_W = 17
@@ -134,6 +135,7 @@ export function spriteSheet(
       { kind: 'kick' },
       { kind: 'celebrate', frame: Math.floor(tick / 12) & 1 },
       { kind: 'throwIn' },
+      { kind: 'thrown' },
     ]
     kits.forEach((kit, k) => {
       const left = MARGIN + k * (BLOCK_W + GAP)

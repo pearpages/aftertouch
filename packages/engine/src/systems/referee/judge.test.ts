@@ -14,8 +14,9 @@ import {
   AFTER_PENALTY_TICKS,
 } from '../../model/tuning/referee.ts'
 import { nextFloat } from '../../math/rng.ts'
-import type { MatchState } from '../../model/state.ts'
-import { KICK_REACH_M } from '../../model/tuning/physics.ts'
+import { NO_PLAYER, type MatchState } from '../../model/state.ts'
+import { KICK_REACH_M, THROW_HOLD_HEIGHT_M } from '../../model/tuning/physics.ts'
+import { THROW_IN_INSIDE_M } from '../../model/tuning/referee.ts'
 import { KICKOFF_PARTNER_X_M } from '../../model/kickoff.ts'
 import { cosOf } from '../../math/angle.ts'
 import { judge } from './judge.ts'
@@ -83,7 +84,7 @@ describe('goals', () => {
     expect(state.events).toHaveLength(1)
     expect(state.ball.y).toBe(PAST)
     judge(state)
-    expect(state.ball).toMatchObject({ x: 0, y: 0, z: 0, vx: 0, vy: 0, lastTouch: -1 })
+    expect(state.ball).toMatchObject({ x: 0, y: 0, z: 0, vx: 0, vy: 0, lastTouch: NO_PLAYER })
     expect(striker).toMatchObject({ x: striker.kickoffX, y: striker.kickoffY, vx: 0 })
     expect(state.restart.inTicks).toBe(0)
   })
@@ -137,9 +138,11 @@ describe('the ball out of play (first half: home defends −y)', () => {
     expect(state.events.filter((e) => e.type === 'corner')).toHaveLength(kind === 'corner' ? 1 : 0)
   })
 
-  it('stands the thrower outside the touchline, facing into the pitch', () => {
-    const { taker } = setUp(ballAt(PITCH_HALF_WIDTH_M + 0.3, 12, 0, 9))
-    expect(taker.x).toBeGreaterThan(PITCH_HALF_WIDTH_M)
+  it('stands the thrower on the spot by the touchline, the ball over their head, facing into the pitch', () => {
+    const state = ballAt(PITCH_HALF_WIDTH_M + 0.3, 12, 0, 9)
+    const { taker } = setUp(state)
+    expect(taker.x).toBeCloseTo(PITCH_HALF_WIDTH_M - THROW_IN_INSIDE_M, 9)
+    expect(state.ball).toMatchObject({ x: taker.x, y: taker.y, z: THROW_HOLD_HEIGHT_M })
     expect(cosOf(taker.facing)).toBeLessThan(0)
   })
 
@@ -158,7 +161,7 @@ describe('the ball out of play (first half: home defends −y)', () => {
     expect(state.restart).toMatchObject({ waiting: false, taker })
     state.ball.lastTouch = 3
     judge(state)
-    expect(state.restart.taker).toBe(-1)
+    expect(state.restart.taker).toBe(NO_PLAYER)
   })
 })
 
@@ -199,7 +202,7 @@ describe('fouls (first half: home defends −y)', () => {
   it('gives the other side a free kick where it happened, after a pause', () => {
     const state = fouled(14, 5, 10, -5)
     judge(state)
-    expect(state.foul.by).toBe(-1)
+    expect(state.foul.by).toBe(NO_PLAYER)
     expect(state.restart).toMatchObject({
       kind: 'freeKick',
       side: 'home',

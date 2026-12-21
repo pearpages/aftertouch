@@ -18,7 +18,7 @@ import {
   PITCH_HALF_WIDTH_M,
 } from '../../model/pitch.ts'
 import { awardRestart, keepAway, placeTaker } from '../../model/restart.ts'
-import type { MatchState, PlayerBody } from '../../model/state.ts'
+import { NO_PLAYER, type MatchState, type PlayerBody } from '../../model/state.ts'
 import { BALL_RADIUS_M } from '../../model/tuning/physics.ts'
 import {
   AFTER_FOUL_TICKS,
@@ -65,8 +65,8 @@ export function judge(state: MatchState): void {
     keepAway(state, other(restart.side), ball.x, ball.y, LAWS[restart.kind].keepAwayM)
     return
   }
-  if (restart.taker !== -1 && ball.lastTouch !== restart.taker) restart.taker = -1
-  if (state.foul.by !== -1) {
+  if (restart.taker !== NO_PLAYER && ball.lastTouch !== restart.taker) restart.taker = NO_PLAYER
+  if (state.foul.by !== NO_PLAYER) {
     book(state)
     restartAfterFoul(state)
     return
@@ -102,7 +102,8 @@ function out(state: MatchState, line: Line, end: End): void {
       side: other(defenders),
       scorer,
       ownGoal: toucher !== undefined && toucher.side === defenders,
-      penalty: state.restart.kind === 'penalty' && scorer !== -1 && scorer === state.restart.taker,
+      penalty:
+        state.restart.kind === 'penalty' && scorer !== NO_PLAYER && scorer === state.restart.taker,
     })
     awardRestart(state, 'kickoff', side, AFTER_GOAL_TICKS, 0, 0)
   } else if (law.restart === 'throwIn') {
@@ -150,8 +151,8 @@ function restartAfterFoul(state: MatchState): void {
     const y = Math.min(PITCH_HALF_LENGTH_M - 1, Math.max(-PITCH_HALF_LENGTH_M + 1, foul.y))
     awardRestart(state, 'freeKick', side, AFTER_FOUL_TICKS, x, y)
   }
-  foul.by = -1
-  foul.on = -1
+  foul.by = NO_PLAYER
+  foul.on = NO_PLAYER
 }
 
 /**
@@ -222,18 +223,18 @@ function setUp(state: MatchState): void {
   ball.vx = 0
   ball.vy = 0
   ball.vz = 0
-  ball.lastTouch = -1
+  ball.lastTouch = NO_PLAYER
   ball.untouchableTicks = 0
-  ball.carrier = -1
-  ball.passTo = -1
-  ball.hands = -1
+  ball.carrier = NO_PLAYER
+  ball.passTo = NO_PLAYER
+  ball.hands = NO_PLAYER
   ball.handsTicks = 0
   ball.aftertouch.ticksLeft = 0
   const side = restart.side
   const taker =
     LAWS[restart.kind].taker === 'keeper'
       ? keeperOf(state, side)
-      : nearestTo(state, side, restart.x, restart.y, -1, false)
+      : nearestTo(state, side, restart.x, restart.y, NO_PLAYER, false)
   placeTaker(state, taker, aim(state))
   if (restart.kind === 'freeKick') wall(state)
   if (restart.kind === 'penalty') clearArea(state)
@@ -294,7 +295,7 @@ function wall(state: MatchState): void {
   WALL_SLOTS.length = 0
   for (let n = 0; n < WALL.players; n++) {
     const slot = nearestOutfield(state, defenders, restart.x, restart.y)
-    if (slot === -1) return
+    if (slot === NO_PLAYER) return
     WALL_SLOTS.push(slot)
     const across = (n - (WALL.players - 1) / 2) * WALL.spacingM
     const p = state.players[slot]!
@@ -305,9 +306,9 @@ function wall(state: MatchState): void {
   }
 }
 
-/** The outfield player of `side` nearest (x, y) not yet in the wall, or −1. */
+/** The outfield player of `side` nearest (x, y) not yet in the wall, or `NO_PLAYER`. */
 function nearestOutfield(state: MatchState, side: Side, x: number, y: number): number {
-  let best = -1
+  let best = NO_PLAYER
   let bestD2 = Infinity
   for (let i = 0; i < state.players.length; i++) {
     const p = state.players[i]!
@@ -350,7 +351,7 @@ function keeperOf(state: MatchState, side: Side): number {
     const p = state.players[i]!
     if (p.side === side && p.position === 'GK' && !p.outOfPlay) return i
   }
-  return nearestTo(state, side, state.restart.x, state.restart.y, -1, false)
+  return nearestTo(state, side, state.restart.x, state.restart.y, NO_PLAYER, false)
 }
 
 /** The side defending `end` in this half. */

@@ -67,9 +67,14 @@ export const SHOT_RANGE_M = 35
 /** A shot's line may pass this far wide of a post and still count as a shot (off target). */
 export const SHOT_WIDE_M = 6
 
-/** A throw-in leaves the hands at 6 m/s (power 0) to 15 m/s (power 1), rising at 3 m/s. */
-export const THROW_SPEED_M_PER_TICK = { min: perTick(6), max: perTick(15) }
-export const THROW_LIFT_M_PER_TICK = perTick(3)
+/** A throw-in is held over the head, its hands this high, until it is thrown. */
+export const THROW_HOLD_HEIGHT_M = 2.4
+/**
+ * A throw-in leaves the hands at 6 m/s (power 0) to 16 m/s (power 1), rising at 4 m/s: gravity
+ * brings it down 1.2 s later, 7 to 19 m away.
+ */
+export const THROW_SPEED_M_PER_TICK = { min: perTick(6), max: perTick(16) }
+export const THROW_LIFT_M_PER_TICK = perTick(4)
 
 /** A slide tackle: the player shoots forward at 11 m/s (#132), slowing over 0.4 s, then is down 0.6 s. */
 export const SLIDE_SPEED_M_PER_TICK = perTick(11)
@@ -113,6 +118,12 @@ export const LOCK_GOAL_SIDE_M = 0.8
 export const LOCK_CLOSE_PER_TICK = 0.1
 /** Ticks a failed steal waits before the next (0.5 s). */
 export const STEAL_COOLDOWN_TICKS = 30
+/**
+ * Ticks a player who won the ball with a steal or a tackle is out of reach of steals and tackles
+ * (0.5 s, ADR-0027): long enough that a foul by the player robbed can no longer land in the same
+ * moment on screen as the win.
+ */
+export const WON_BALL_GRACE_TICKS = 30
 /** A steal takes the ball this far beyond the stealer, away from the carrier... */
 export const STEAL_TAKES_TO_M = 0.4
 /** ...rolling on that way this fast. */

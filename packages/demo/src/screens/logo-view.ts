@@ -7,6 +7,7 @@ import {
   LOGO_SCALE,
   LOGO_TEXT,
   LOGO_TOP_PX,
+  letterHoles,
   letterMask,
   logoLetter,
 } from './logo.ts'
@@ -94,6 +95,9 @@ function letterImages(mask: readonly (readonly boolean[])[]): {
   glint: HTMLCanvasElement
 } {
   const at = (x: number, y: number) => mask[y]?.[x] === true
+  // The block shows around the letter, never inside its counters: they stay open to the sky.
+  const holes = letterHoles(mask)
+  const hole = (x: number, y: number) => holes[y]?.[x] === true
   const letter = canvas()
   const g = letter.getContext('2d')!
   const dot = (x: number, y: number, colour: string) => {
@@ -106,6 +110,7 @@ function letterImages(mask: readonly (readonly boolean[])[]): {
   for (let d = DEPTH_PX; d >= 1; d--)
     for (let y = -1; y <= h; y++)
       for (let x = -1; x <= w; x++) {
+        if (hole(x + d, y + d)) continue
         if (at(x, y))
           dot(x + d, y + d, d === DEPTH_PX ? OUTLINE : mix(BLOCK_NEAR, BLOCK_FAR, d / DEPTH_PX))
         else if (d === DEPTH_PX && near(at, x, y)) dot(x + d, y + d, OUTLINE)

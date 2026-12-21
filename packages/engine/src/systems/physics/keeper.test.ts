@@ -3,7 +3,7 @@ import { aSheet } from '@aftertouch/contract/testing'
 import { matchInPlay as createMatch } from '../../testing.ts'
 import { seedRng } from '../../math/rng.ts'
 import { toParams } from '../../model/attributes.ts'
-import type { MatchState, PlayerBody } from '../../model/state.ts'
+import { NO_PLAYER, type MatchState, type PlayerBody } from '../../model/state.ts'
 import { GOAL_HALF_WIDTH_M, PITCH_HALF_LENGTH_M } from '../../model/pitch.ts'
 import { HANDS_MAX_TICKS } from '../../model/tuning/physics.ts'
 import { heldDirection } from './aftertouch.ts'
@@ -40,8 +40,8 @@ const shoot = (state: MatchState, aimX: number, mps: number, fromY = -36, fromX 
     vy: (dy / d) * (mps / 60),
     vz: 0,
     lastTouch: 14,
-    carrier: -1,
-    passTo: -1,
+    carrier: NO_PLAYER,
+    passTo: NO_PLAYER,
     untouchableTicks: 0,
   })
 }
@@ -111,8 +111,8 @@ describe('the keeper’s hands (#45)', () => {
     runShot(parried)
     const { ball } = parried
     expect(ball.lastTouch).toBe(0)
-    expect(ball.hands).toBe(-1)
-    expect(ball.carrier).toBe(-1)
+    expect(ball.hands).toBe(NO_PLAYER)
+    expect(ball.carrier).toBe(NO_PLAYER)
     expect(ball.vx).toBeGreaterThan(0) // out the side the keeper dived
     expect(ball.vy).toBeGreaterThan(0) // away from the goal
     expect(Math.abs(ball.vx)).toBeGreaterThan(Math.abs(ball.vy))
@@ -158,7 +158,7 @@ describe('the keeper’s hands (#45)', () => {
     state.ball.lastTouch = 3
     runShot(state)
     run(state, 60)
-    expect(state.ball.hands).toBe(-1)
+    expect(state.ball.hands).toBe(NO_PLAYER)
   })
 
   it('keeps it in their hands: no rival can take it, touching, tackling or kicking', () => {
@@ -184,7 +184,7 @@ describe('the keeper’s hands (#45)', () => {
     runShot(state)
     keeper(state).kickPower = 0.5
     run(state, 1)
-    expect(state.ball.hands).toBe(-1)
+    expect(state.ball.hands).toBe(NO_PLAYER)
     expect(state.ball.vy).toBeGreaterThan(0)
 
     const out = scene()
@@ -192,7 +192,7 @@ describe('the keeper’s hands (#45)', () => {
     runShot(out)
     Object.assign(keeper(out), { y: -PITCH_HALF_LENGTH_M + 17, intent: 256 })
     run(out, 2)
-    expect(out.ball.hands).toBe(-1)
+    expect(out.ball.hands).toBe(NO_PLAYER)
   })
 
   it('never holds it past 6 s: then it is kicked long up the pitch', () => {
@@ -201,7 +201,7 @@ describe('the keeper’s hands (#45)', () => {
     runShot(state)
     state.ball.handsTicks = HANDS_MAX_TICKS - 1
     run(state, 2)
-    expect(state.ball.hands).toBe(-1)
+    expect(state.ball.hands).toBe(NO_PLAYER)
     expect(state.ball.vy).toBeGreaterThan(0)
   })
 })

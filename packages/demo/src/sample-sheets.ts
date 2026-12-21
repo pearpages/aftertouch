@@ -11,45 +11,48 @@ import {
 } from '@aftertouch/contract'
 
 /*
- * Two invented sides for friendlies in the demo. Fictional names; attributes spread across a
- * first-division range so the difference shows.
+ * Two sides for friendlies in the demo, after the 1992-93 squads. Each name is a real player's
+ * with one letter changed, in the order the sheet fills: starters by line (GK, DF, MF, FW), then
+ * the bench (GK, DF, MF, FW, MF). Attributes are invented, spread across a first-division range
+ * so the difference shows.
  */
 
-const SURNAMES = [
-  'Puig',
-  'Soler',
-  'Vidal',
-  'Ferrer',
-  'Roca',
-  'Serra',
-  'Mas',
-  'Vila',
-  'Bosch',
-  'Pons',
-  'Casals',
-  'Font',
-  'Riera',
-  'Camps',
-  'Batlle',
-  'Coll',
-  'Prat',
-  'Sala',
-  'Torra',
-  'Valls',
-  'Grau',
-  'Llopis',
-  'Mir',
-  'Nadal',
-  'Oliva',
-  'Pujol',
-  'Rius',
-  'Sans',
-  'Tous',
-  'Vives',
-  'Aragó',
-  'Bonet',
-  'Costa',
-  'Duran',
+const BARCELONA_NAMES = [
+  'Zubizarrela',
+  'Ferrel',
+  'Koemam',
+  'Nadel',
+  'Juan Carlas',
+  'Eusevio',
+  'Guardiora',
+  'Bakelo',
+  'Laudrop',
+  'Stoichkof',
+  'Begiristaim',
+  'Busquels',
+  'Alexanco',
+  'Amar',
+  'Goikoetxia',
+  'Witschke',
+]
+
+const MADRID_NAMES = [
+  'Buyu',
+  'Chenda',
+  'Sanchiz',
+  'Rocka',
+  'Lasu',
+  'Hierra',
+  'Michal',
+  'Mille',
+  'Butragueñu',
+  'Zamorana',
+  'Luis Enrike',
+  'Jaso',
+  'Villarraya',
+  'Prosinecky',
+  'Alfanso',
+  'Martín Vázques',
 ]
 
 /** A position's typical shape around a level; `n` varies it a little from player to player. */
@@ -142,7 +145,7 @@ export const sampleSheet: MatchSheet = {
     { shirt: '#1d4594', shorts: '#17306a', stripes: '#a5193f' },
     '4-4-2',
     78,
-    SURNAMES.slice(0, 16),
+    BARCELONA_NAMES,
   ),
   away: team(
     'madrid',
@@ -150,6 +153,6 @@ export const sampleSheet: MatchSheet = {
     { shirt: '#f2f2f2', shorts: '#f2f2f2' },
     '4-3-3',
     74,
-    SURNAMES.slice(16),
+    MADRID_NAMES,
   ),
 }

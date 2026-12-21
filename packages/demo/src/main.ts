@@ -1,5 +1,11 @@
-import { startMatch } from '@aftertouch/client'
-import { validateSheet } from '@aftertouch/contract'
+import {
+  playWelcome,
+  startMatch,
+  startReplay,
+  type Recording,
+  type TacticKey,
+} from '@aftertouch/client'
+import { validateSheet, type MatchSheet } from '@aftertouch/contract'
 import { sampleSheet } from './sample-sheets.ts'
 import {
   firstScreen,
@@ -10,6 +16,7 @@ import {
   type Screen,
 } from './screens/flow.ts'
 import { mountIntro } from './screens/intro-view.ts'
+import { mountLineups } from './screens/lineups-view.ts'
 import { mountMenu } from './screens/menu-view.ts'
 import { reportText, type ReportText } from './screens/report.ts'
 import { mountReport } from './screens/report-view.ts'
@@ -28,9 +35,21 @@ let screen: Screen = firstScreen(location.hash)
 let leave: () => void = () => {}
 /** The last match's report, for the report screen. */
 let lastReport: ReportText | null = null
+/** The last match as played, for its replay from the report (#30). */
+let lastRecording: Recording | null = null
+/** The next friendly's sheet: made for its line-ups, then played. */
+let nextSheet: MatchSheet | null = null
+/** The tactic picked on the line-ups for the side the number keys change, if any. */
+let kickoffTactic: TacticKey | null = null
+/** Stops the welcome tune, which plays once over the intro and the menu, and not past them. */
+let stopWelcome: () => void = () => {}
 
 function go(next: Screen): void {
   if (next === screen) return
+  if (next !== 'intro' && next !== 'menu') {
+    stopWelcome()
+    stopWelcome = () => {}
+  }
   leave()
   host!.replaceChildren()
   screen = next
@@ -45,10 +64,22 @@ function mount(s: Screen): () => void {
       return mountIntro(host!, () => on('introDone'))
     case 'menu':
       return mountMenu(host!, on)
+    case 'matchLineups':
+      return lineups(host!, false)
+    case 'watchLineups':
+      return lineups(host!, true)
     case 'match':
-      return playMatch(host!)
+    case 'watch':
+      return playMatch(host!, nextSheet!, s === 'watch')
     case 'report':
-      return mountReport(host!, lastReport!, () => on('backToMenu'))
+      return mountReport(
+        host!,
+        lastReport!,
+        () => on('backToMenu'),
+        () => on('watchReplay'),
+      )
+    case 'replay':
+      return replay(host!, lastRecording!)
     case 'training':
       return training(host!)
   }
@@ -72,11 +103,18 @@ function training(host: HTMLElement): () => void {
   }
 }
 
-function playMatch(host: HTMLElement): () => void {
-  // A fresh seed for every friendly, so the toss, and everything else left to chance, differs
-  // each time. Futbol Manager sends its own.
+/**
+ * The next friendly's starting line-ups, before kickoff. Its sheet is made here, with a fresh
+ * seed, so the toss and everything else left to chance differ each time (Futbol Manager sends
+ * its own); the match then plays that same sheet.
+ */
+function lineups(host: HTMLElement, watching: boolean): () => void {
   const seed = crypto.getRandomValues(new Uint32Array(1))[0]!
-  const result = validateSheet({ ...sampleSheet, seed })
+  const result = validateSheet({
+    ...sampleSheet,
+    seed,
+    humanSide: watching ? 'none' : sampleSheet.humanSide,
+  })
   if (!result.ok) {
     const report = document.createElement('pre')
     report.className = 'demo__errors'
@@ -84,15 +122,38 @@ function playMatch(host: HTMLElement): () => void {
     host.append(report)
     return () => {}
   }
-  const sheet = result.value
+  nextSheet = result.value
+  // The side the number keys change: the human's, or watching, the one they coach.
+  const side = sampleSheet.humanSide === 'none' ? 'home' : sampleSheet.humanSide
+  return mountLineups(
+    host,
+    nextSheet,
+    side,
+    (tactic) => {
+      kickoffTactic = tactic
+      on('kickOff')
+    },
+    () => on('backToMenu'),
+  )
+}
+
+/**
+ * A friendly between the sample teams, on the sheet its line-ups showed. Watching, the AI
+ * plays both sides and the number keys set the tactic of the side the player would have
+ * played: they coach it from the bench.
+ */
+function playMatch(host: HTMLElement, sheet: MatchSheet, watching: boolean): () => void {
   let whistle = 0
   const match = startMatch(host, sheet, {
     // The pitch shows FULL TIME for a moment, then the report takes over (#129).
     onFullTime: (report) => {
       lastReport = reportText(report, sheet)
+      lastRecording = match.loop.recording
       whistle = window.setTimeout(() => on('fullTime'), FULL_TIME_PAUSE_MS)
     },
     onQuit: () => on('quit'),
+    ...(watching && sampleSheet.humanSide !== 'none' ? { coachSide: sampleSheet.humanSide } : {}),
+    ...(kickoffTactic !== null ? { kickoffTactic } : {}),
   })
   // In `pnpm dev` only: the running match, to inspect from the browser console.
   if (import.meta.env.DEV) Object.assign(window, { aftertouch: match })
@@ -102,12 +163,23 @@ function playMatch(host: HTMLElement): () => void {
   }
 }
 
+/**
+ * The last match again (#30), from the report and back to it on Esc. In `pnpm dev` only, the
+ * viewer is on `window.aftertouch`, to read its tick from the console.
+ */
+function replay(host: HTMLElement, recording: Recording): () => void {
+  const shown = startReplay(host, recording, { onBack: () => on('leaveReplay') })
+  if (import.meta.env.DEV) Object.assign(window, { aftertouch: shown })
+  return () => shown.stop()
+}
+
 /** How long FULL TIME stays on the pitch before the report. */
 const FULL_TIME_PAUSE_MS = 2500
 
 if (spritesPage) {
   void import('./sprites/sprite-page.ts').then((page) => page.mountSprites(host))
 } else {
+  if (screen === 'intro') stopWelcome = playWelcome()
   leave = mount(screen)
   addEventListener('hashchange', () => go(screenForHash(screen, location.hash)))
 }

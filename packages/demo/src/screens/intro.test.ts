@@ -8,6 +8,7 @@ import {
   LOGO_TEXT,
   LOGO_TOP_PX,
   LOGO_W_PX,
+  letterHoles,
   letterMask,
   logoLetter,
 } from './logo.ts'
@@ -103,11 +104,42 @@ describe('the logo', () => {
     const a = letterMask(0)
     expect(a).toHaveLength(LETTER_H * LOGO_SCALE)
     expect(a[0]).toHaveLength(LETTER_W * LOGO_SCALE)
-    // The A's top bar starts at logo column 2: its top-left corner is cut, its middle is not.
-    expect(a[0]![2 * LOGO_SCALE]).toBe(false)
-    expect(a[0]![4 * LOGO_SCALE]).toBe(true)
+    // The A's crossbar meets its legs on the left: no cut on the inside.
+    expect(a[5 * LOGO_SCALE]![2 * LOGO_SCALE]).toBe(true)
+    // Its feet are cut.
+    expect(a[LETTER_H * LOGO_SCALE - 1]![0]).toBe(false)
     // The H's crossbar meets its uprights: no cut on the inside.
     const h = letterMask(LOGO_TEXT.indexOf('H'))
     expect(h[4 * LOGO_SCALE]![2 * LOGO_SCALE]).toBe(true)
+  })
+
+  it("runs steps on the diagonal: the A's shoulders, the R's leg, the O's corners", () => {
+    const at = (letter: string, y: number, x: number) =>
+      letterMask(LOGO_TEXT.indexOf(letter))[y]![x]
+    // The A's shoulder: the cell left of its top bar is half inked, along the slope.
+    expect(at('A', LOGO_SCALE - 1, 2 * LOGO_SCALE - 1)).toBe(true)
+    expect(at('A', 0, LOGO_SCALE)).toBe(false)
+    // The R's leg: the cell right of its knee is half inked.
+    expect(at('R', 7 * LOGO_SCALE - 1, 6 * LOGO_SCALE)).toBe(true)
+    // …and a notch, pointing in, where the bowl's slope meets the leg's.
+    expect(at('R', 6 * LOGO_SCALE + 3, 7 * LOGO_SCALE - 1)).toBe(false)
+    // The O's top-left corner is a slope, not a square.
+    expect(at('O', LOGO_SCALE - 1, LOGO_SCALE - 1)).toBe(true)
+    expect(at('O', 0, 0)).toBe(false)
+  })
+
+  it('keeps the inside corners square where strokes meet: the T under its bar', () => {
+    const t = letterMask(LOGO_TEXT.indexOf('T'))
+    for (let y = 2 * LOGO_SCALE; y < 3 * LOGO_SCALE; y++)
+      for (let x = 2 * LOGO_SCALE; x < 3 * LOGO_SCALE; x++) expect(t[y]![x]).toBe(false)
+  })
+
+  it("finds the counters the outside cannot reach: the O's middle, not the C's mouth", () => {
+    const middle = [5 * LOGO_SCALE, 4 * LOGO_SCALE] as const
+    const o = letterHoles(letterMask(LOGO_TEXT.indexOf('O')))
+    const c = letterHoles(letterMask(LOGO_TEXT.indexOf('C')))
+    expect(o[middle[0]]![middle[1]]).toBe(true)
+    expect(o[0]![0]).toBe(false)
+    expect(c[middle[0]]![middle[1]]).toBe(false)
   })
 })

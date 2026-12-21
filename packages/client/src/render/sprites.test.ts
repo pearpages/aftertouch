@@ -21,6 +21,7 @@ import {
   paintAtlas,
   paletteFor,
   poseOf,
+  POKE_TICKS,
   runDistances,
   runFrameOf,
   shade,
@@ -61,7 +62,10 @@ const AT: PoseContext = {
   kickAgoTicks: Infinity,
   scoredAgoTicks: Infinity,
   throwingIn: false,
+  threwIn: false,
   keeper: false,
+  pokeAgoTicks: Infinity,
+  fallen: false,
 }
 
 describe('spriteFor: a sprite for every pose and facing', () => {
@@ -72,6 +76,8 @@ describe('spriteFor: a sprite for every pose and facing', () => {
     { kind: 'celebrate', frame: 0 },
     { kind: 'celebrate', frame: 1 },
     { kind: 'throwIn' },
+    { kind: 'thrown' },
+    { kind: 'poke' },
   ]
   it.each([0, 128, 256, 384, 512, 640, 768, 896])('standing poses, facing %i', (f) => {
     for (const pose of standing) {
@@ -117,6 +123,13 @@ describe('spriteFor: a sprite for every pose and facing', () => {
     expect(spriteFor({ kind: 'stand' }, RIGHT).sprite.spotY).toBe(SPRITE_HEIGHT_PX - 1)
     expect(spriteFor({ kind: 'sliding' }, RIGHT).sprite.spotY).toBe(LYING_HEIGHT_PX - 1)
     expect(spriteFor({ kind: 'sliding' }, UP).sprite.spotY).toBe(9)
+  })
+
+  it('a poke stretches the leading leg: the boot at the far edge, the way they face', () => {
+    // Side on, facing right: a boot on the bottom row, at the right edge inside the outline.
+    expect(render({ kind: 'poke' }, RIGHT).at(-2)!.slice(-3)).toContain('b')
+    expect(render({ kind: 'poke' }, RIGHT)).not.toEqual(render({ kind: 'stand' }, RIGHT))
+    expect(render({ kind: 'poke' }, DOWN)).not.toEqual(render({ kind: 'stand' }, DOWN))
   })
 
   it('facing left is facing right in a mirror', () => {
@@ -316,6 +329,18 @@ describe('poseOf: velocities come in metres per tick', () => {
     expect(poseOf({ ...BODY, downTicks: 10 }, { ...AT, keeper: true }).kind).toBe('lying')
   })
 
+  it('a steal or a standing tackle stretches a leg for a few ticks, even running', () => {
+    expect(poseOf({ ...BODY, vx: 0.1 }, { ...AT, pokeAgoTicks: 0 }).kind).toBe('poke')
+    expect(poseOf({ ...BODY, vx: 0.1 }, { ...AT, pokeAgoTicks: POKE_TICKS }).kind).toBe('run')
+    // A slide is drawn as a slide, though it is a tackle too.
+    expect(poseOf({ ...BODY, sliding: true }, { ...AT, pokeAgoTicks: 0 }).kind).toBe('sliding')
+  })
+
+  it('a fouled player lies on the ground, head first, whatever else', () => {
+    const busy = { ...AT, kickAgoTicks: 0, pokeAgoTicks: 0, fallen: true }
+    expect(poseOf({ ...BODY, vx: 0.1 }, busy).kind).toBe('lying')
+  })
+
   it('a kick shows for a few ticks, even running', () => {
     expect(poseOf({ ...BODY, vx: 0.1 }, { ...AT, kickAgoTicks: 0 }).kind).toBe('kick')
     expect(poseOf({ ...BODY, vx: 0.1 }, { ...AT, kickAgoTicks: KICK_TICKS }).kind).toBe('run')
@@ -327,8 +352,11 @@ describe('poseOf: velocities come in metres per tick', () => {
     expect(poseOf(BODY, { ...AT, scoredAgoTicks: CELEBRATE_TICKS }).kind).toBe('stand')
   })
 
-  it('a throw-in taker holds the ball up', () => {
+  it('a throw-in taker holds the ball up, then shows the throw for a few ticks, not a kick', () => {
     expect(poseOf(BODY, { ...AT, throwingIn: true }).kind).toBe('throwIn')
+    const threw = { ...AT, threwIn: true }
+    expect(poseOf(BODY, { ...threw, kickAgoTicks: 0 }).kind).toBe('thrown')
+    expect(poseOf(BODY, { ...threw, kickAgoTicks: KICK_TICKS }).kind).toBe('stand')
   })
 })
 

@@ -1,4 +1,4 @@
-import type { DrillCard, DrillEnd } from '@aftertouch/client/training'
+import { NO_PLAYER, type DrillCard, type DrillEnd } from '@aftertouch/client/training'
 
 /** What the page shows, read from the URL's hash (#84). */
 export type Route =
@@ -59,7 +59,7 @@ const CARDS: Readonly<Record<DrillCard, string>> = {
 export function describeEnd(end: DrillEnd): string {
   switch (end.kind) {
     case 'goal':
-      return end.scorer === -1
+      return end.scorer === NO_PLAYER
         ? `Goal for ${end.side}`
         : `Goal for ${end.side} (${who(end.scorer)})`
     case 'foul':

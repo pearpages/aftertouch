@@ -19,6 +19,7 @@ describe('the bitmap font (#125)', () => {
 
   it('draws lower case as capitals, and stands in for quotes, dashes and the ellipsis', () => {
     expect(fontText('Time up… “Goal” – it’s 2×')).toBe('TIME UP... "GOAL" - IT\'S 2X')
+    expect(fontText('Aragó, Muñoz, Çaval · Gil')).toBe('ARAGO, MUNOZ, CAVAL · GIL')
   })
 
   it('draws a character it lacks as ?', () => {

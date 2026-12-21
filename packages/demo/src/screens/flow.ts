@@ -1,12 +1,36 @@
 /**
  * The demo's screens (#126) and how the player moves between them: the intro, then the menu,
- * from which a match (and its report at full time, #129) or Training mode. Training is the
+ * from which a match (and its report at full time, #129, and from the report its replay, #30),
+ * a watched match (the AI plays both sides and the player coaches one) or Training mode. Both matches open on the starting
+ * line-ups, which kick off or go back to the menu. Training is the
  * only one with a route, `#/training`, so a link to it skips the intro and the menu.
  */
-export type Screen = 'intro' | 'menu' | 'match' | 'report' | 'training'
+export type Screen =
+  | 'intro'
+  | 'menu'
+  | 'matchLineups'
+  | 'match'
+  | 'watchLineups'
+  | 'watch'
+  | 'report'
+  | 'replay'
+  | 'training'
 
-/** What moves the player on: the intro ending, a menu choice, full time, quitting, or going back. */
-export type FlowEvent = 'introDone' | 'playMatch' | 'training' | 'fullTime' | 'quit' | 'backToMenu'
+/**
+ * What moves the player on: the intro ending, a menu choice, kicking off from the line-ups,
+ * full time, quitting, going back, or watching the replay from the report and leaving it.
+ */
+export type FlowEvent =
+  | 'introDone'
+  | 'playMatch'
+  | 'watchMatch'
+  | 'training'
+  | 'kickOff'
+  | 'fullTime'
+  | 'quit'
+  | 'backToMenu'
+  | 'watchReplay'
+  | 'leaveReplay'
 
 /** Training's route: `#/training`, and `#/training/<drill>` for one drill. */
 export const isTrainingHash = (hash: string): boolean =>
@@ -29,11 +53,20 @@ export function nextScreen(screen: Screen, event: FlowEvent): Screen {
     case 'intro':
       return event === 'introDone' ? 'menu' : screen
     case 'menu':
-      return event === 'playMatch' ? 'match' : event === 'training' ? 'training' : screen
+      if (event === 'playMatch') return 'matchLineups'
+      if (event === 'watchMatch') return 'watchLineups'
+      return event === 'training' ? 'training' : screen
+    case 'matchLineups':
+      return event === 'kickOff' ? 'match' : event === 'backToMenu' ? 'menu' : screen
+    case 'watchLineups':
+      return event === 'kickOff' ? 'watch' : event === 'backToMenu' ? 'menu' : screen
     case 'match':
+    case 'watch':
       return event === 'fullTime' ? 'report' : event === 'quit' ? 'menu' : screen
     case 'report':
-      return event === 'backToMenu' ? 'menu' : screen
+      return event === 'backToMenu' ? 'menu' : event === 'watchReplay' ? 'replay' : screen
+    case 'replay':
+      return event === 'leaveReplay' ? 'report' : screen
     case 'training':
       return event === 'backToMenu' ? 'menu' : screen
   }

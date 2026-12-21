@@ -1,14 +1,18 @@
 import { describe, expect, it } from 'vitest'
+import { TACTIC_KEYS } from '../input/tactics.ts'
 import { aSheet } from '@aftertouch/contract/testing'
-import type { MatchState } from '@aftertouch/engine'
+import { NO_PLAYER, type MatchState } from '@aftertouch/engine'
 import {
   NO_INPUT,
+  type AudioOut,
   type Frame,
+  type SoundSettings,
   type InputSource,
   type InputState,
   type Renderer,
   type WallClock,
 } from '../ports.ts'
+import { GOAL_REPLAY_DELAY_TICKS } from '../replay/goal-replay.ts'
 import { STEP_MS } from './fixed-step.ts'
 import {
   chargeOf,
@@ -16,6 +20,7 @@ import {
   FULL_FORCE_TICKS,
   FULL_PASS_POWER_TICKS,
   FULL_POWER_TICKS,
+  SOUND_SHOWN_MS,
   TOSS_MS,
 } from './match-loop.ts'
 
@@ -53,7 +58,7 @@ const fakeRenderer = () => {
 const inPlay = (state: MatchState) => {
   for (const p of state.players) Object.assign(p, { x: p.kickoffX, y: p.kickoffY })
   state.restart.waiting = false
-  state.restart.taker = -1
+  state.restart.taker = NO_PLAYER
 }
 
 const setup = () => {
@@ -351,6 +356,71 @@ describe('pausing', () => {
   })
 })
 
+describe('the tactic picked before kickoff', () => {
+  it('plays the human side on it from the first tick, and leaves the other side alone', () => {
+    const clock = fakeClock()
+    const input = fakeInput()
+    const render = fakeRenderer()
+    const loop = createMatchLoop(
+      aSheet(),
+      { clock: clock.clock, input: input.input, renderer: render.renderer },
+      { kickoffTactic: TACTIC_KEYS[2]! },
+    )
+    inPlay(loop.state)
+    loop.start()
+    clock.frame(STEP_MS)
+    expect(loop.state.teams.home).toEqual({ formation: '4-3-3', tactic: 80 })
+    expect(loop.state.teams.away.formation).toBe('4-4-2')
+  })
+})
+
+describe('the line-ups (Tab)', () => {
+  it('shows them on a press of Tab, the match standing still, and hides them on the next', () => {
+    const { clock, input, render, loop } = setup()
+    loop.start()
+    clock.frame(STEP_MS)
+    input.hold({ lineups: true })
+    clock.frame(STEP_MS)
+    const tick = loop.state.tick
+    input.hold({})
+    clock.frame(STEP_MS * 60)
+    expect(loop.state.tick).toBe(tick)
+    expect(render.frames.at(-1)!.lineups).toBe(true)
+    expect(render.frames.at(-1)!.paused).toBe(false)
+    input.hold({ lineups: true })
+    clock.frame(STEP_MS)
+    expect(render.frames.at(-1)!.lineups).toBe(false)
+    expect(loop.state.tick).toBe(tick + 1)
+  })
+
+  it('closes them on Space or Esc, which then neither pause nor quit', () => {
+    let quits = 0
+    const clock = fakeClock()
+    const input = fakeInput()
+    const render = fakeRenderer()
+    const loop = createMatchLoop(
+      aSheet(),
+      { clock: clock.clock, input: input.input, renderer: render.renderer },
+      { onQuit: () => (quits += 1) },
+    )
+    inPlay(loop.state)
+    loop.start()
+    for (const close of [{ pause: true }, { quit: true }]) {
+      input.hold({ lineups: true })
+      clock.frame(STEP_MS)
+      input.hold({})
+      clock.frame(STEP_MS)
+      input.hold(close)
+      clock.frame(STEP_MS)
+      expect(render.frames.at(-1)!.lineups).toBe(false)
+      expect(render.frames.at(-1)!.paused).toBe(false)
+      input.hold({})
+      clock.frame(STEP_MS)
+    }
+    expect(quits).toBe(0)
+  })
+})
+
 describe('quitting from the pause screen (#126)', () => {
   const withQuit = () => {
     const clock = fakeClock()
@@ -436,12 +506,12 @@ describe('the tactic keys (ADR-0021)', () => {
     expect(picked.slice(2)).toEqual(['home All-out attack', 'home Park the bus'])
   })
 
-  it('starts both sides on key 5, the human’s last', () => {
+  it('starts both sides on key 6, 4-4-2 Balanced, the human’s last (ADR-0029)', () => {
     const { clock, loop, picked } = withKeys(true)
     clock.frame(STEP_MS)
-    expect(picked).toEqual(['away Balanced, forward', 'home Balanced, forward'])
-    expect(loop.state.teams.home).toEqual({ formation: '4-4-2', tactic: 55 })
-    expect(loop.state.teams.away).toEqual({ formation: '4-4-2', tactic: 55 })
+    expect(picked).toEqual(['away Balanced', 'home Balanced'])
+    expect(loop.state.teams.home).toEqual({ formation: '4-4-2', tactic: 50 })
+    expect(loop.state.teams.away).toEqual({ formation: '4-4-2', tactic: 50 })
   })
 
   it('sets the rival’s with Shift', () => {
@@ -449,7 +519,7 @@ describe('the tactic keys (ADR-0021)', () => {
     input.hold({ digit: 3, shift: true })
     clock.frame(STEP_MS)
     expect(loop.state.teams.away).toEqual({ formation: '4-3-3', tactic: 80 })
-    expect(loop.state.teams.home.tactic).toBe(55)
+    expect(loop.state.teams.home.tactic).toBe(50)
   })
 
   it('in a match, starts on the sheet’s tactic and changes only the human’s side (P3)', () => {
@@ -478,6 +548,26 @@ describe('the tactic keys (ADR-0021)', () => {
     input.hold({ digit: 1 })
     clock.frame(STEP_MS)
     expect(loop.state.teams.home.tactic).toBe(50)
+  })
+
+  it('in watch mode, coaches only the coached side while the AI plays both (P3)', () => {
+    const clock = fakeClock()
+    const input = fakeInput()
+    const picked: string[] = []
+    const loop = createMatchLoop(
+      aSheet({ humanSide: 'none' }),
+      { clock: clock.clock, input: input.input, renderer: fakeRenderer().renderer },
+      { coachSide: 'away', onTactic: (side, key) => picked.push(`${side} ${key.name}`) },
+    )
+    loop.start()
+    input.hold({ digit: 9 })
+    clock.frame(STEP_MS)
+    expect(loop.state.teams.away).toEqual({ formation: '5-4-1', tactic: 10 })
+    input.hold({ digit: 1, shift: true })
+    clock.frame(STEP_MS)
+    expect(loop.state.teams.home.tactic).toBe(50)
+    expect(loop.controlled).toBe(NO_PLAYER)
+    expect(picked).toEqual(['away Defensive'])
   })
 })
 
@@ -511,5 +601,280 @@ describe('the coin toss before kickoff', () => {
     clock.frame(STEP_MS)
     expect(render.frames.at(-1)!.toss).toBeNull()
     expect(loop.state.tick).toBe(1)
+  })
+})
+
+describe('the match loop: sound (#27)', () => {
+  const recorder = () => {
+    const calls: string[] = []
+    const audio: AudioOut = {
+      play: (cue) => calls.push(cue),
+      crowd: (level) => calls.push(`crowd ${level.toFixed(2)}`),
+      volume: (gain) => calls.push(`volume ${gain}`),
+      dispose: () => calls.push('dispose'),
+    }
+    return { audio, calls }
+  }
+
+  const soundSetup = (sound: Parameters<typeof createMatchLoop>[2] = {}) => {
+    const clock = fakeClock()
+    const input = fakeInput()
+    const render = fakeRenderer()
+    const out = recorder()
+    const loop = createMatchLoop(
+      aSheet(),
+      { clock: clock.clock, input: input.input, renderer: render.renderer, audio: out.audio },
+      sound,
+    )
+    inPlay(loop.state)
+    return { clock, input, render, out, loop }
+  }
+
+  it('starts at the volume it was given', () => {
+    const { out } = soundSetup({ sound: { settings: { volume: 5, muted: false } } })
+    expect(out.calls).toEqual(['volume 0.25'])
+  })
+
+  it('every tick is heard: a foul in the log whistles', () => {
+    const { clock, out, loop } = soundSetup()
+    loop.start()
+    loop.state.events.push({
+      type: 'foul',
+      tick: 0,
+      at: { minute: 1, stoppage: 0 },
+      side: 'home',
+      by: 1,
+      on: 12,
+    })
+    clock.frame(STEP_MS)
+    expect(out.calls).toContain('whistle')
+  })
+
+  it('M mutes once per press, says so, shows the meter for a moment and tells the host', () => {
+    const kept: SoundSettings[] = []
+    const { clock, input, render, out, loop } = soundSetup({
+      sound: { onSettings: (settings) => kept.push(settings) },
+    })
+    loop.start()
+    input.hold({ mute: true })
+    clock.frame(STEP_MS)
+    input.hold({})
+    clock.frame(STEP_MS)
+    expect(kept).toEqual([{ volume: 7, muted: true }])
+    expect(out.calls).toContain('volume 0')
+    expect(out.calls).toContain('blip')
+    expect(render.frames.at(-1)!.sound).toEqual({ volume: 7, muted: true })
+    clock.frame(SOUND_SHOWN_MS)
+    expect(render.frames.at(-1)!.sound).toBe(null)
+  })
+
+  it('a press in every frame steps the volume in every frame, as holding + does', () => {
+    const kept: SoundSettings[] = []
+    const { clock, input, loop } = soundSetup({
+      sound: { onSettings: (settings) => kept.push(settings) },
+    })
+    loop.start()
+    input.hold({ louder: true })
+    for (let i = 0; i < 3; i++) clock.frame(STEP_MS)
+    expect(kept.map((s) => s.volume)).toEqual([8, 9, 10])
+  })
+
+  it('− and + step the volume', () => {
+    const kept: SoundSettings[] = []
+    const { clock, input, loop } = soundSetup({
+      sound: { onSettings: (settings) => kept.push(settings) },
+    })
+    loop.start()
+    for (const key of ['louder', 'quieter', 'quieter'] as const) {
+      input.hold({ [key]: true })
+      clock.frame(STEP_MS)
+      input.hold({})
+      clock.frame(STEP_MS)
+    }
+    expect(kept.map((s) => s.volume)).toEqual([8, 7, 6])
+  })
+
+  it('the crowd murmurs each frame, hushes on pause and falls silent when the loop stops', () => {
+    const { clock, input, out, loop } = soundSetup()
+    loop.start()
+    clock.frame(STEP_MS)
+    const murmur = out.calls.at(-1)!
+    input.hold({ pause: true })
+    clock.frame(STEP_MS)
+    const hushed = out.calls.at(-1)!
+    loop.stop()
+    expect([murmur, hushed, out.calls.at(-1)]).toEqual(['crowd 0.30', 'crowd 0.10', 'crowd 0.00'])
+  })
+
+  it('in Training the crowd stays silent', () => {
+    const { clock, out, loop } = soundSetup({ sound: { crowd: false } })
+    loop.start()
+    clock.frame(STEP_MS)
+    expect(out.calls.filter((c) => c.startsWith('crowd'))).toEqual(['crowd 0.00'])
+  })
+})
+
+describe('substitutions from the pause screen (#171)', () => {
+  /** Presses `keys` for one frame, then lets them go for the next. */
+  const tap = (s: ReturnType<typeof setup>, keys: Partial<InputState>) => {
+    s.input.hold(keys)
+    s.clock.frame(STEP_MS)
+    s.input.hold({})
+    s.clock.frame(STEP_MS)
+  }
+  const lastFrame = (s: ReturnType<typeof setup>) => s.render.frames.at(-1)!
+
+  it('opens the subs screen on B while paused, and not while the match plays', () => {
+    const s = setup()
+    s.loop.start()
+    tap(s, { bench: true })
+    expect(lastFrame(s).subs).toBeNull()
+    tap(s, { pause: true })
+    tap(s, { bench: true })
+    expect(lastFrame(s).subs).toMatchObject({ side: 'home', subsLeft: 5 })
+    expect(lastFrame(s).canSub).toBe(true)
+  })
+
+  it('makes the queued subs on the first tick after resuming, into the report', () => {
+    const s = setup()
+    s.loop.start()
+    tap(s, { pause: true })
+    tap(s, { bench: true })
+    // Up twice to the number 9 (slot 9), pick him, down once to the second sub, bring him on.
+    tap(s, { menuKeys: ['up', 'up', 'choose', 'down', 'choose'] })
+    expect(lastFrame(s).subs!.queue).toEqual([{ off: 9, on: 'home-sub-1' }])
+    const tick = s.loop.state.tick
+    expect(s.loop.state.players[9]!.id).toBe('home-9')
+    tap(s, { menuKeys: ['back'], quit: true })
+    expect(lastFrame(s).subs).toBeNull()
+    expect(lastFrame(s).paused).toBe(true)
+    expect(s.loop.state.tick).toBe(tick)
+    tap(s, { pause: true })
+    expect(s.loop.state.players[9]!.id).toBe('home-sub-1')
+    expect(s.loop.state.events.find((e) => e.type === 'substitution')).toMatchObject({
+      off: 'home-9',
+      on: 'home-sub-1',
+    })
+  })
+
+  it('keeps the queue when the screen is opened again before resuming', () => {
+    const s = setup()
+    s.loop.start()
+    tap(s, { pause: true })
+    tap(s, { bench: true })
+    tap(s, { menuKeys: ['choose', 'choose', 'back'] })
+    tap(s, { bench: true })
+    expect(lastFrame(s).subs!.queue).toEqual([{ off: 0, on: 'home-sub-0' }])
+    expect(lastFrame(s).subs!.subsLeft).toBe(4)
+  })
+
+  it('moves and chooses with the pointer', () => {
+    const s = setup()
+    let next: { x: number; y: number; pressed: boolean } | null = null
+    const loop = createMatchLoop(aSheet(), {
+      clock: s.clock.clock,
+      input: s.input.input,
+      renderer: s.render.renderer,
+      pointer: { read: () => [next, (next = null)][0] ?? null, dispose: () => {} },
+    })
+    loop.start()
+    tap(s, { pause: true })
+    tap(s, { bench: true })
+    next = { x: 20, y: 40 + 3 * 12 + 5, pressed: true }
+    s.clock.frame(STEP_MS)
+    expect(s.render.frames.at(-1)!.subs).toMatchObject({ picked: 3 })
+  })
+
+  it('offers no subs with no human side, nor in a drill', () => {
+    const clock = fakeClock()
+    const input = fakeInput()
+    const render = fakeRenderer()
+    const s = { clock, input, render, loop: null as never }
+    const watch = createMatchLoop(aSheet({ humanSide: 'none' }), {
+      clock: clock.clock,
+      input: input.input,
+      renderer: render.renderer,
+    })
+    watch.start()
+    tap(s, { pause: true })
+    tap(s, { bench: true })
+    expect(render.frames.at(-1)!.subs).toBeNull()
+    expect(render.frames.at(-1)!.canSub).toBe(false)
+    watch.stop()
+    const drill = createMatchLoop(
+      aSheet(),
+      { clock: clock.clock, input: input.input, renderer: render.renderer },
+      { subs: false },
+    )
+    drill.start()
+    tap(s, { pause: true })
+    tap(s, { bench: true })
+    expect(render.frames.at(-1)!.subs).toBeNull()
+    expect(render.frames.at(-1)!.canSub).toBe(false)
+  })
+})
+
+describe('goal replays (#30)', () => {
+  /** The ball a metre from a goal line, rolling over it: a goal on the next ticks. */
+  const shotIn = (state: MatchState) => {
+    inPlay(state)
+    Object.assign(state.ball, { x: 0, y: 52, z: 0, vx: 0, vy: 0.5, vz: 0, carrier: NO_PLAYER })
+  }
+  const scoreThenWait = (options: { goalReplays?: boolean } = {}) => {
+    const clock = fakeClock()
+    const input = fakeInput()
+    const render = fakeRenderer()
+    const loop = createMatchLoop(
+      aSheet(),
+      { clock: clock.clock, input: input.input, renderer: render.renderer },
+      options,
+    )
+    shotIn(loop.state)
+    loop.start()
+    // The goal, then the second the scorers celebrate, and a little more.
+    for (let i = 0; i < GOAL_REPLAY_DELAY_TICKS + 20; i++) clock.frame(STEP_MS)
+    return { clock, input, render, loop }
+  }
+
+  it('stands the match still after a goal and replays it, marked as a replay', () => {
+    const { clock, render, loop } = scoreThenWait()
+    const goal = loop.state.events.find((event) => event.type === 'goal')!
+    expect(goal).toBeDefined()
+    const stoodAt = loop.state.tick
+    expect(stoodAt).toBe(goal.tick + GOAL_REPLAY_DELAY_TICKS)
+    const replayFrames = render.frames.filter((frame) => frame.replay !== null)
+    expect(replayFrames.length).toBeGreaterThan(0)
+    expect(replayFrames[0]!.state).not.toBe(loop.state)
+    expect(replayFrames.at(-1)!.state.tick).toBeLessThanOrEqual(goal.tick + 20)
+    // It runs until the ball has been in the net a moment, then the match goes on.
+    for (let i = 0; i < 400; i++) clock.frame(STEP_MS)
+    expect(render.frames.at(-1)!.replay).toBeNull()
+    expect(loop.state.tick).toBeGreaterThan(stoodAt)
+  })
+
+  it('skips the replay on Space, and the match does not pause', () => {
+    const { clock, input, render, loop } = scoreThenWait()
+    expect(render.frames.at(-1)!.replay).not.toBeNull()
+    input.hold({ pause: true })
+    clock.frame(STEP_MS)
+    input.hold({})
+    clock.frame(STEP_MS)
+    expect(render.frames.at(-1)!.replay).toBeNull()
+    expect(render.frames.at(-1)!.paused).toBe(false)
+    const tick = loop.state.tick
+    clock.frame(STEP_MS)
+    expect(loop.state.tick).toBe(tick + 1)
+  })
+
+  it('records the match, for the replay viewer', () => {
+    const { loop } = scoreThenWait()
+    expect(loop.recording.checkpoints[0]!.state.tick).toBe(0)
+    expect(loop.recording.events).toBe(loop.state.events)
+  })
+
+  it('shows no replay when the host turns them off (a drill)', () => {
+    const { render, loop } = scoreThenWait({ goalReplays: false })
+    expect(loop.state.events.some((event) => event.type === 'goal')).toBe(true)
+    expect(render.frames.every((frame) => frame.replay === null)).toBe(true)
   })
 })

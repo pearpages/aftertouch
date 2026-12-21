@@ -19,7 +19,12 @@ Small: a static site with no backend, no accounts and no network calls of its ow
   page, or from the demo's bundled samples. It is validated against the contract version
   before the engine sees it; an unsupported or malformed sheet is refused, never patched up.
   Team and player names are drawn as text on the canvas, never inserted as HTML.
-- **Keyboard and gamepad input** only produce engine commands.
+- **Keyboard and gamepad input** only produce engine commands, and M, − and + the sound
+  settings.
+- **Local storage** holds one key, `aftertouch.sound`: the volume and mute (#27), nothing
+  personal. It is read as untrusted: anything but a whole volume 0–10 and a boolean is ignored
+  for the defaults, and a storage that throws (blocked, full) is ignored too.
+- **Web Audio** plays sound synthesised in the page; nothing is fetched.
 - No cookies, no storage of personal data. If analytics are added to the demo, they follow
   the same cookie-free approach as Futbol Manager.
 

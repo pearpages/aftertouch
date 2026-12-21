@@ -31,8 +31,74 @@ describe('keyboardInput: an InputSource over keyboard events', () => {
     const target = new EventTarget()
     const input = keyboardInput(target)
     target.dispatchEvent(key('keydown', code))
-    expect(input.read()).toEqual({ ...NO_INPUT, [action]: true })
+    // Esc is also a menu's back key (#171).
+    const menuKeys = code === 'Escape' ? ['back'] : []
+    expect(input.read()).toEqual({ ...NO_INPUT, [action]: true, menuKeys })
     target.dispatchEvent(key('keyup', code))
+    expect(input.read()).toEqual(NO_INPUT)
+  })
+
+  it.each([
+    ['-', 'quieter'],
+    ['+', 'louder'],
+    ['=', 'louder'],
+  ] as const)(
+    'reads the volume key %s by its character, whatever the layout',
+    (character, action) => {
+      const target = new EventTarget()
+      const input = keyboardInput(target)
+      // Slash: where − is on a Spanish or Catalan keyboard.
+      target.dispatchEvent(Object.assign(key('keydown', 'Slash'), { key: character }))
+      expect(input.read()).toEqual({ ...NO_INPUT, [action]: true })
+    },
+  )
+
+  it('reads M, − and + as presses: each one once, however short, never as held', () => {
+    const target = new EventTarget()
+    const input = keyboardInput(target)
+    target.dispatchEvent(key('keydown', 'KeyM'))
+    target.dispatchEvent(key('keyup', 'KeyM'))
+    expect(input.read()).toEqual({ ...NO_INPUT, mute: true })
+    expect(input.read()).toEqual(NO_INPUT)
+    target.dispatchEvent(key('keydown', 'KeyM'))
+    expect(input.read().mute).toBe(true)
+    expect(input.read().mute).toBe(false)
+  })
+
+  it('reads Tab as a press, for the line-ups: once, however short, and not again while held', () => {
+    const target = new EventTarget()
+    const input = keyboardInput(target)
+    const tab = key('keydown', 'Tab')
+    target.dispatchEvent(tab)
+    target.dispatchEvent(key('keyup', 'Tab'))
+    expect(tab.defaultPrevented).toBe(true)
+    expect(input.read()).toEqual({ ...NO_INPUT, lineups: true })
+    expect(input.read()).toEqual(NO_INPUT)
+    target.dispatchEvent(Object.assign(key('keydown', 'Tab'), { repeat: true }))
+    expect(input.read().lineups).toBe(false)
+  })
+
+  it('holding + keeps raising the volume; holding M toggles once', () => {
+    const target = new EventTarget()
+    const input = keyboardInput(target)
+    const repeat = (code: string, character: string) =>
+      Object.assign(key('keydown', code), { key: character, repeat: true })
+    target.dispatchEvent(Object.assign(key('keydown', 'Equal'), { key: '=' }))
+    input.read()
+    target.dispatchEvent(repeat('Equal', '='))
+    expect(input.read().louder).toBe(true)
+    target.dispatchEvent(key('keydown', 'KeyM'))
+    input.read()
+    target.dispatchEvent(repeat('KeyM', 'm'))
+    expect(input.read().mute).toBe(false)
+  })
+
+  it('leaves Ctrl or Cmd with − and + to the browser, which zooms with them', () => {
+    const target = new EventTarget()
+    const input = keyboardInput(target)
+    const zoom = Object.assign(key('keydown', 'Equal'), { key: '=', metaKey: true })
+    target.dispatchEvent(zoom)
+    expect(zoom.defaultPrevented).toBe(false)
     expect(input.read()).toEqual(NO_INPUT)
   })
 
@@ -70,11 +136,11 @@ describe('keyboardInput: an InputSource over keyboard events', () => {
     expect(input.read()).toEqual(NO_INPUT)
   })
 
-  it('no longer runs on the arrows', () => {
+  it('no longer runs on the arrows: they only move on menus (#171)', () => {
     const target = new EventTarget()
     const input = keyboardInput(target)
     target.dispatchEvent(key('keydown', 'ArrowUp'))
-    expect(input.read()).toEqual(NO_INPUT)
+    expect(input.read()).toEqual({ ...NO_INPUT, menuKeys: ['up'] })
   })
 
   it('keeps the page from scrolling on the keys it uses, and leaves others alone', () => {
@@ -94,5 +160,26 @@ describe('keyboardInput: an InputSource over keyboard events', () => {
     input.dispose()
     target.dispatchEvent(key('keydown', 'KeyI'))
     expect(input.read().up).toBe(false)
+  })
+})
+
+describe('keyboardInput on menus (#171)', () => {
+  it('reads B as a press, once', () => {
+    const target = new EventTarget()
+    const input = keyboardInput(target)
+    target.dispatchEvent(key('keydown', 'KeyB'))
+    target.dispatchEvent(key('keyup', 'KeyB'))
+    expect(input.read().bench).toBe(true)
+    expect(input.read().bench).toBe(false)
+  })
+
+  it('collects the menu keys pressed since the last read, in order, repeats included', () => {
+    const target = new EventTarget()
+    const input = keyboardInput(target)
+    for (const code of ['ArrowDown', 'KeyK', 'Enter', 'Escape', 'KeyF'])
+      target.dispatchEvent(key('keydown', code))
+    target.dispatchEvent(Object.assign(key('keydown', 'ArrowUp'), { repeat: true }))
+    expect(input.read().menuKeys).toEqual(['down', 'down', 'choose', 'back', 'up'])
+    expect(input.read().menuKeys).toEqual([])
   })
 })

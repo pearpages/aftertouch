@@ -3,7 +3,7 @@
  * the parameters the systems use, along the curves in docs/attribute-mapping.md. Those curves
  * are provisional and linear until #5.
  */
-import type { PlayerSheet } from '@aftertouch/contract'
+import { ATTRIBUTE_KEYS, type PlayerSheet } from '@aftertouch/contract'
 import { TICKS_PER_SECOND } from './time.ts'
 
 export interface PlayerParams {
@@ -87,4 +87,20 @@ export function toParams(player: PlayerSheet): PlayerParams {
     holdSkill: along(HOLD_SKILL, dribbling),
     sprintDrainPerTick: 1 / (along(SPRINT_SECONDS, stamina) * TICKS_PER_SECOND),
   }
+}
+
+/** One of the eight attributes of Futbol Manager's model. */
+export type AttributeName = (typeof ATTRIBUTE_KEYS)[number]
+
+/** A player's eight attributes, 1–99, always in the same order: pace first, stamina last. */
+export type AttributeProfile = readonly { readonly name: AttributeName; readonly value: number }[]
+
+/**
+ * A player's attributes as the sheet gives them, for a screen to show (#169): the one way
+ * raw attributes leave the engine (P4). Not on the tick path: it allocates.
+ *
+ * @example attributeProfile(sheet.home.bench[0])[0] // { name: 'pace', value: 62 }
+ */
+export function attributeProfile(player: PlayerSheet): AttributeProfile {
+  return ATTRIBUTE_KEYS.map((name) => ({ name, value: player.attributes[name] }))
 }

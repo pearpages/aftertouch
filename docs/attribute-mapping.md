@@ -19,6 +19,10 @@ its own. A new use of an attribute is written here first ([P4](../principles.md)
 | keeping | Keeper reflexes, diving reach, and catching against parrying |
 | stamina | How fast a player tires in the match; tiredness lowers pace and adds error. How long a sprint lasts |
 
+The subs screen also shows all eight as given, 1–99, on a radar chart that compares two
+players (#169). It reads them through the engine's `attributeProfile`, never the sheet's
+`attributes` (P4); showing them changes nothing in play.
+
 ## Curves in use
 
 Provisional and linear until #5 tunes them. `a` is the attribute, 1–99.
@@ -106,7 +110,9 @@ until they kick or pass it.
 
 - **Formation:** each player's base position, which shifts with the ball. Defenders, then
   midfielders, then forwards line up in banks at 66%, 38% and 15% of their half from halfway,
-  spread evenly across 56 m.
+  spread evenly across 56 m. A 4-2-3-1 plays its midfield as two lines: 2 holding at 50% and
+  3 further up at 27%, the first two midfielders of the sheet holding
+  ([ADR-0029](adr/0029-4-2-3-1-on-key-5.md)).
 - **Slider (0–100):** a split between attack and defence, as in the manager. With
   `t = (slider − 50) / 50`, from −1 to +1 ([ADR-0021](adr/0021-tactics-change-in-play.md)):
 
@@ -125,8 +131,9 @@ until they kick or pass it.
 
 - **A change during the match** (a `tactic` command) re-forms the team: the outfield players,
   ordered defenders first, then the deepest, then the most central, fill the new formation's
-  banks in that order. Within a bank they take its places from one touchline to the other as
-  they stand, so nobody crosses the pitch. The new places keep the team's depth: as far up or
+  lines from the back in that order, so a 4-2-3-1's deepest midfielders hold. Within a line
+  they take its places from one touchline to the other as they stand, so nobody crosses the
+  pitch. The new places keep the team's depth: as far up or
   back from the formation's own as the old ones were (none in a match; a drill's layout
   sets one). A player keeps their attributes in a new position.
 

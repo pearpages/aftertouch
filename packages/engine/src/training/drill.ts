@@ -5,12 +5,14 @@ import {
   withAttributes,
   type AttributeOverrides,
 } from '@aftertouch/contract/testing'
-import { cosOf, sinOf, type BinaryAngle } from '../math/angle.ts'
+import { angleOf, cosOf, sinOf, type BinaryAngle } from '../math/angle.ts'
 import { createMatch } from '../model/create-match.ts'
 import { PITCH_HALF_WIDTH_M, PLAYABLE_MARGIN_M } from '../model/pitch.ts'
-import type { MatchState, RestartKind } from '../model/state.ts'
+import { placeTaker } from '../model/restart.ts'
+import { NO_PLAYER, type MatchState, type RestartKind } from '../model/state.ts'
 import { TICKS_PER_SECOND } from '../model/time.ts'
 import { BLOCK_SIDEWAYS, TACTIC_NARROW } from '../model/tuning/ai.ts'
+import { THROW_IN_INSIDE_M } from '../model/tuning/referee.ts'
 import { attackPushM, blockLineM } from '../model/tactic.ts'
 
 /** A player in a drill: their side, and `n`, their place in the team sheet, 0 (the keeper) to 10. */
@@ -45,7 +47,7 @@ export interface DrillPlayer extends PlayerRef {
 export interface Drill {
   /** Lower-case words joined by hyphens: the route, `#/training/<name>`. */
   readonly name: string
-  /** The group it is listed under: Formation, Controls, Passing, Winning the ball back, Fouls, Shots, The keeper. */
+  /** The group it is listed under: Formation, Controls, Passing, Throw-ins, Winning the ball back, Fouls, Shots, The keeper. */
   readonly group: string
   /** One line on what to try. */
   readonly tryThis: string
@@ -58,10 +60,16 @@ export interface Drill {
   readonly ball?: { readonly x: number; readonly y: number }
   /** The PRNG seed; 1 by default. */
   readonly seed?: number
-  /** Shift with a number key picks the rival's tactic, and both start on key 5 (ADR-0021); off by default. */
+  /** Shift with a number key picks the rival's tactic, and both start on key 6 (ADR-0029); off by default. */
   readonly tacticKeys?: boolean
   /** The card the referee shows for every foul, instead of rolling one; rolled by default. */
   readonly booking?: 'yellow'
+  /**
+   * The run starts from this restart, taken by the human: a throw-in from `ball`'s spot, which
+   * lies on a touchline, `THROW_IN_INSIDE_M` inside it. The ball is dead until they throw it;
+   * opponents keep their distance. By default the ball is in play.
+   */
+  readonly restart?: 'throwIn'
 }
 
 /** The card a foul ended a run with: none, a yellow, a second yellow (a red), or a straight red. */
@@ -81,6 +89,9 @@ const AT_FEET_M = 0.5
 /** Set-aside players stand this far outside the touchline, one every `ASIDE_GAP_M` up it. */
 const ASIDE_OUT_M = PITCH_HALF_WIDTH_M + PLAYABLE_MARGIN_M + 1
 const ASIDE_GAP_M = 5
+
+/** Where the ball lies for a throw-in from a touchline: this far across from the centre. */
+const THROW_IN_X_M = PITCH_HALF_WIDTH_M - THROW_IN_INSIDE_M
 
 /** The engine's slot for a drill player: home are 0–10, away 11–21. */
 export function slotOf(ref: PlayerRef): number {
@@ -108,7 +119,7 @@ export function placeDrill(drill: Drill): { sheet: MatchSheet; state: MatchState
   state.homeEnd = -1
   state.clock.stopped = true
   state.restart.waiting = false
-  state.restart.taker = -1
+  state.restart.taker = NO_PLAYER
   state.restart.inTicks = 0
   const aside = { home: 0, away: 0 }
   state.players.forEach((p, slot) => {
@@ -147,23 +158,38 @@ export function placeDrill(drill: Drill): { sheet: MatchSheet; state: MatchState
   } else {
     ball.x = drill.ball!.x
     ball.y = drill.ball!.y
-    ball.lastTouch = -1
-    ball.carrier = -1
+    ball.lastTouch = NO_PLAYER
+    ball.carrier = NO_PLAYER
   }
-  anchorToLayout(state)
+  if (drill.restart === 'throwIn') throwIn(state, slotOf(drill.human))
+  anchorToLayout(state, drill.restart === 'throwIn' ? slotOf(drill.human) : ball.lastTouch)
   control.player = slotOf(drill.human)
   return { sheet, state }
 }
 
 /**
+ * Sets a throw-in up for `taker`, home, from where the ball lies, as the referee would: the
+ * taker just behind it facing into the pitch and a little up it, and the ball waiting for them.
+ */
+function throwIn(state: MatchState, taker: number): void {
+  const { restart, ball } = state
+  restart.kind = 'throwIn'
+  restart.side = 'home'
+  restart.x = ball.x
+  restart.y = ball.y
+  // Home attacks +y in a drill: into the pitch, and half as much up it.
+  placeTaker(state, taker, angleOf(-Math.sign(ball.x), 0.5))
+}
+
+/**
  * Makes each player's place in the formation their starting spot (#104). The AI's block
  * carries those places with the ball, a share of its x and all of its y, pushed up for the
- * side with it, so the places are set back by where the ball starts: at the start, each
+ * side with it (`withBall`'s, the taker's at a throw-in), so the places are set back by where the ball starts: at the start, each
  * player's place in the block is exactly where they stand.
  */
-function anchorToLayout(state: MatchState): void {
+function anchorToLayout(state: MatchState, withBall: number): void {
   const { ball } = state
-  const owner = ball.lastTouch === -1 ? undefined : state.players[ball.lastTouch]
+  const owner = withBall === NO_PLAYER ? undefined : state.players[withBall]
   for (const p of state.players) {
     if (p.outOfPlay) continue
     // First half: home attacks +y, the formation is not mirrored.
@@ -226,6 +252,11 @@ function check(s: Drill): void {
     fail('give the ball a spot or a player, not both')
   if (s.withBall !== undefined && !seen.has(slotOf(s.withBall)))
     fail(`the carrier, ${named(s.withBall)}, is not in the drill`)
+  if (s.restart === 'throwIn') {
+    if (s.ball === undefined) fail("a throw-in needs the ball's spot, not a carrier")
+    else if (Math.abs(s.ball.x) !== THROW_IN_X_M)
+      fail(`a throw-in is taken from a touchline: the ball's x is ±${THROW_IN_X_M}`)
+  }
 }
 
 function sheetFor(s: Drill): MatchSheet {

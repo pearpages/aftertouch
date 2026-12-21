@@ -3,6 +3,7 @@ import { aSheet, aTeam } from '@aftertouch/contract/testing'
 import { createMatch } from './create-match.ts'
 import { KICKOFF_PARTNER_X_M } from './kickoff.ts'
 import { PITCH_HALF_LENGTH_M, PITCH_HALF_WIDTH_M } from './pitch.ts'
+import { NO_PLAYER } from './state.ts'
 
 describe('createMatch', () => {
   it('puts the 22 starters on the pitch, home first, in the order of the sheet', () => {
@@ -19,7 +20,15 @@ describe('createMatch', () => {
   it('starts at tick 0 with the ball still on the centre spot', () => {
     const state = createMatch(aSheet())
     expect(state.tick).toBe(0)
-    expect(state.ball).toMatchObject({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, lastTouch: -1 })
+    expect(state.ball).toMatchObject({
+      x: 0,
+      y: 0,
+      z: 0,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      lastTouch: NO_PLAYER,
+    })
     expect(state.ball.aftertouch.ticksLeft).toBe(0)
   })
 

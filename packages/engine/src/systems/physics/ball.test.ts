@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { aSheet } from '@aftertouch/contract/testing'
 import { matchInPlay as createMatch } from '../../testing.ts'
-import type { MatchState, PlayerBody } from '../../model/state.ts'
+import { NO_PLAYER, type MatchState, type PlayerBody } from '../../model/state.ts'
 import {
   GOAL_DEPTH_M,
   GOAL_HALF_WIDTH_M,
@@ -13,7 +13,11 @@ import {
   DIVE_GUESS,
   DIVE_TICKS,
   KICK_REACH_M,
+  THROW_HOLD_HEIGHT_M,
+  WON_BALL_GRACE_TICKS,
 } from '../../model/tuning/physics.ts'
+import { placeTaker } from '../../model/restart.ts'
+import { hasBall } from '../../model/nearest.ts'
 import { angleOf } from '../../math/angle.ts'
 import { nextFloat } from '../../math/rng.ts'
 import { heldDirection, type AftertouchStrategy } from './aftertouch.ts'
@@ -262,6 +266,21 @@ describe('close control (#68, ADR-0016)', () => {
     expect(state.ball.lastTouch).toBe(14)
   })
 
+  it('gives a rival who takes the ball off the carrier with a touch the grace of a ball won (ADR-0027)', () => {
+    const state = dribble(0.7, 90)
+    expect(state.players[0]!.graceTicks).toBe(0) // picking up a loose ball wins nothing
+    const mate = state.players[1]!
+    Object.assign(mate, { x: state.ball.x + 0.1, y: state.ball.y + 0.4, intent: null })
+    run(state, 1)
+    expect(mate.graceTicks).toBe(0) // nor does a team-mate near it
+    Object.assign(mate, { x: -36 })
+    const rival = state.players[14]!
+    Object.assign(rival, { x: state.ball.x + 0.1, y: state.ball.y + 0.4, intent: null })
+    run(state, 1)
+    expect(state.ball.lastTouch).toBe(14)
+    expect(rival.graceTicks).toBe(WON_BALL_GRACE_TICKS)
+  })
+
   it('controls a pass at once, but a shot faster than 30 m/s bounces off (#101)', () => {
     const state = emptyPitch()
     const p = state.players[3]!
@@ -371,6 +390,63 @@ describe('a restart waiting for its taker', () => {
     expect(thrown.vz).toBeGreaterThan(0)
     expect(thrown.aftertouch.ticksLeft).toBe(0)
   })
+
+  /**
+   * A throw-in from the right touchline, by slot 9 facing straight in (−x), with a team-mate
+   * (slot 6) `offAngle` binary degrees to the right of that facing, 15 m away, and everyone else away.
+   */
+  const throwInWith = (offAngle: number) => {
+    const state = emptyPitch()
+    Object.assign(state.restart, { kind: 'throwIn', side: 'home', x: 33.7, y: 0, inTicks: 0 })
+    state.ball.lastTouch = NO_PLAYER
+    state.ball.carrier = NO_PLAYER
+    placeTaker(state, 9, 512)
+    const towards = ((512 + offAngle) / 1024) * 2 * Math.PI
+    Object.assign(state.players[6]!, {
+      x: 33.7 + Math.cos(towards) * 15,
+      y: Math.sin(towards) * 15,
+    })
+    return state
+  }
+
+  it("holds a throw-in over the taker's head, still, until they throw it", () => {
+    const state = throwInWith(0)
+    run(state, 60)
+    const taker = state.players[9]!
+    expect(state.ball).toMatchObject({ x: taker.x, y: taker.y, z: THROW_HOLD_HEIGHT_M, vz: 0 })
+    expect(state.ball.lastTouch).toBe(NO_PLAYER)
+    // The taker has it, so the client sends their fire as a throw, not a steal.
+    expect(hasBall(state, 9)).toBe(true)
+    expect(hasBall(state, 6)).toBe(false)
+  })
+
+  it('throws toward the team-mate in front, in an arc from over the head, as far as the power says', () => {
+    const landing = (power: number) => {
+      const state = throwInWith(60)
+      state.players[9]!.kickPower = power
+      advanceBall(state, heldDirection)
+      expect(state.ball.lastTouch).toBe(9)
+      expect(state.ball.passTo).toBe(6)
+      let top = state.ball.z
+      for (let t = 0; t < 200 && state.ball.z > 0; t++) {
+        advanceBall(state, heldDirection)
+        top = Math.max(top, state.ball.z)
+      }
+      expect(top).toBeGreaterThan(THROW_HOLD_HEIGHT_M)
+      const mate = state.players[6]!
+      const dx = state.ball.x - 33.7
+      const dy = state.ball.y
+      // Straight at the team-mate, though the taker faced 21° off them.
+      expect(Math.abs(Math.atan2(dy, dx) - Math.atan2(mate.y, mate.x - 33.7))).toBeLessThan(0.01)
+      return Math.hypot(dx, dy)
+    }
+    const soft = landing(0)
+    const hard = landing(1)
+    expect(soft).toBeGreaterThan(6)
+    expect(soft).toBeLessThan(9)
+    expect(hard).toBeGreaterThan(17)
+    expect(hard).toBeLessThan(21)
+  })
 })
 
 describe('a penalty kick (#17)', () => {
@@ -379,7 +455,7 @@ describe('a penalty kick (#17)', () => {
   const penalty = (aimX: number, guess: 'left' | 'right' | 'stay') => {
     const state = emptyPitch()
     Object.assign(state.restart, { waiting: true, taker: 14, kind: 'penalty', x: 0, y: SPOT_Y })
-    Object.assign(state.ball, { x: 0, y: SPOT_Y, z: 0, vx: 0, vy: 0, vz: 0, lastTouch: -1 })
+    Object.assign(state.ball, { x: 0, y: SPOT_Y, z: 0, vx: 0, vy: 0, vz: 0, lastTouch: NO_PLAYER })
     const facing = angleOf(aimX, -PITCH_HALF_LENGTH_M - SPOT_Y)
     Object.assign(state.players[14]!, {
       x: 0,
@@ -445,7 +521,7 @@ describe('a pass (#69)', () => {
     Object.assign(state.players[slot]!, { x, y })
   /** The first player after the passer to touch the ball, within `ticks`. */
   const reached = (state: MatchState, ticks = 300) => {
-    if (state.ball.lastTouch === -1) run(state, 1)
+    if (state.ball.lastTouch === NO_PLAYER) run(state, 1)
     for (let t = 0; t < ticks && state.ball.lastTouch === 0; t++) run(state, 1)
     return state.ball.lastTouch
   }

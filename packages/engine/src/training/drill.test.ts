@@ -5,9 +5,11 @@ import { hashState } from '../model/hash.ts'
 import { kickOff } from '../model/kickoff.ts'
 import { PITCH_HALF_WIDTH_M } from '../model/pitch.ts'
 import { IN_POSITION_M, LANE_STEP_M } from '../model/tuning/ai.ts'
+import { THROW_HOLD_HEIGHT_M } from '../model/tuning/physics.ts'
 import { step } from '../pipeline/step.ts'
 import { DRILLS } from './catalogue.ts'
 import { placeDrill, drillEnd, slotOf, type Drill } from './drill.ts'
+import { NO_PLAYER } from '../model/state.ts'
 
 const pass: Drill = {
   name: 'test-pass',
@@ -60,12 +62,12 @@ describe('placeDrill: a drill becomes a match state', () => {
     const { name, group, tryThis, players, human } = pass
     const loose: Drill = { name, group, tryThis, players, human, ball: { x: 3, y: 5 } }
     const { state } = placeDrill(loose)
-    expect(state.ball).toMatchObject({ x: 3, y: 5, lastTouch: -1, carrier: -1 })
+    expect(state.ball).toMatchObject({ x: 3, y: 5, lastTouch: NO_PLAYER, carrier: NO_PLAYER })
   })
 
   it('starts in play: no kickoff to wait for, nothing dead', () => {
     const { state } = placeDrill(pass)
-    expect(state.restart).toMatchObject({ waiting: false, taker: -1, inTicks: 0 })
+    expect(state.restart).toMatchObject({ waiting: false, taker: NO_PLAYER, inTicks: 0 })
     expect(state.tick).toBe(0)
     expect(state.events).toEqual([])
   })
@@ -316,5 +318,92 @@ describe('the second-yellow drill (a booked player fouls again)', () => {
       { type: 'redCard', side: 'home', player: me, secondYellow: true },
     ])
     expect(state.players[me]!.outOfPlay).toBe(true)
+  })
+})
+
+describe('the throw-in drill (a drill that starts from a throw-in)', () => {
+  const drill = DRILLS.find((d) => d.name === 'throw-in')!
+  const me = slotOf(drill.human)
+  const presser = slotOf({ side: 'away', n: 7 })
+  const mates = drill.players.filter((p) => p.side === 'home' && p.n !== drill.human.n)
+
+  it('starts with the ball dead on the touchline, the human its taker, facing into the pitch', () => {
+    const { state } = placeDrill(drill)
+    expect(state.restart).toMatchObject({
+      kind: 'throwIn',
+      side: 'home',
+      waiting: true,
+      taker: me,
+      inTicks: 0,
+      x: drill.ball!.x,
+      y: drill.ball!.y,
+    })
+    const p = state.players[me]!
+    // On the spot, the ball in their hands over their head, facing in (−x from the right
+    // touchline) and up it.
+    expect(state.ball).toMatchObject({
+      lastTouch: NO_PLAYER,
+      carrier: NO_PLAYER,
+      x: p.x,
+      y: p.y,
+      z: THROW_HOLD_HEIGHT_M,
+    })
+    expect(Math.cos((p.facing / 1024) * 2 * Math.PI)).toBeLessThan(0)
+    expect(Math.sin((p.facing / 1024) * 2 * Math.PI)).toBeGreaterThan(0)
+    expect(mates).toHaveLength(3)
+    expect(drillEnd(state)).toBe(null)
+  })
+
+  it('waits for the throw: nobody moves, and the rival keeps 2 m off the ball', () => {
+    const { state } = placeDrill(drill)
+    for (let t = 0; t < 120; t++) step(state, [])
+    expect(state.restart.waiting).toBe(true)
+    const r = state.players[presser]!
+    expect(Math.hypot(r.x - state.ball.x, r.y - state.ball.y)).toBeGreaterThanOrEqual(2)
+    for (const m of mates) {
+      const p = state.players[slotOf(m)]!
+      expect([p.x, p.y]).toEqual([m.x, m.y])
+    }
+    expect(drillEnd(state)).toBe(null)
+  })
+
+  it('throws to a team-mate with a pass, and the rival comes to press', () => {
+    const { state } = placeDrill(drill)
+    // Turn on the spot to the midfielder in the middle, then throw.
+    const mid = state.players[slotOf({ side: 'home', n: 6 })]!
+    const ball = state.ball
+    const towards =
+      Math.round((Math.atan2(mid.y - ball.y, mid.x - ball.x) / (2 * Math.PI)) * 1024 + 1024) % 1024
+    step(state, [{ type: 'move', player: me, direction: towards }])
+    step(state, [{ type: 'move', player: me, direction: null }])
+    step(state, [{ type: 'pass', player: me, power: 0.7 }])
+    for (let t = 0; t < 180 && state.players[state.ball.carrier]?.side !== 'home'; t++) {
+      step(state, [])
+    }
+    expect(state.restart.waiting).toBe(false)
+    expect(state.players[state.ball.carrier]?.side).toBe('home')
+    expect(state.ball.carrier).toBe(slotOf({ side: 'home', n: 6 }))
+    const start = drill.players.find((p) => slotOf(p) === presser)!
+    const r = state.players[presser]!
+    expect(Math.hypot(r.x - start.x, r.y - start.y)).toBeGreaterThan(1)
+  })
+
+  it('refuses a throw-in whose ball is not on a touchline', () => {
+    expect(() => placeDrill({ ...drill, ball: { x: 10, y: -10 } })).toThrow(
+      /throw-in: a throw-in is taken from a touchline/,
+    )
+    const { name, group, tryThis, players, human } = drill
+    const carried: Drill = {
+      name,
+      group,
+      tryThis,
+      players,
+      human,
+      restart: 'throwIn',
+      withBall: human,
+    }
+    expect(() => placeDrill(carried)).toThrow(
+      /throw-in: a throw-in needs the ball's spot, not a carrier/,
+    )
   })
 })

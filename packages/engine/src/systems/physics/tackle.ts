@@ -2,7 +2,7 @@ import { cosOf, sinOf } from '../../math/angle.ts'
 import { matchMinute } from '../../model/clock.ts'
 import { emit } from '../../model/events.ts'
 import { nextFloat } from '../../math/rng.ts'
-import type { FoulKind, MatchState, PlayerBody } from '../../model/state.ts'
+import { NO_PLAYER, type FoulKind, type MatchState, type PlayerBody } from '../../model/state.ts'
 import {
   FULL,
   SOFT,
@@ -26,6 +26,7 @@ import {
   STEAL_TAKES_TO_M,
   TACKLE_KNOCK_M_PER_TICK,
   TACKLE_OPPONENT_WITHIN_M,
+  WON_BALL_GRACE_TICKS,
 } from '../../model/tuning/physics.ts'
 
 /**
@@ -35,7 +36,8 @@ import {
  * gets: the ball, knocked on the way they face, with a `tackle` event; or an opponent, which
  * is a foul: a `tackle` and `foul` event, and `state.foul` (with how it happened, for the
  * referee's cards) for the referee. Either ends the
- * tackle. A tackle starts only with an opponent within 4 m (#57): further away it does
+ * tackle. The first foul of a tick stands: the ball is dead, so no later tackle or steal that
+ * tick, by either side, counts. A tackle starts only with an opponent within 4 m (#57): further away it does
  * nothing, and nobody goes to ground. A steal by a player locked on the carrier is a roll of
  * `stealOutcome`. Each comes with a force band (ADR-0020) that scales its odds, its reach and
  * how it is booked. Nothing starts while the ball is dead or a restart waits. Allocates nothing
@@ -50,13 +52,17 @@ export function advanceTackles(state: MatchState): void {
     p.tackleAsked = false
     p.stealAsked = false
     if (p.stealCooldownTicks > 0) p.stealCooldownTicks -= 1
-    if (!live || p.outOfPlay) {
+    if (p.graceTicks > 0) p.graceTicks = live ? p.graceTicks - 1 : 0
+    // A foul earlier this tick killed the ball: a later tackle, by either side, comes too late.
+    if (!live || p.outOfPlay || state.foul.by !== NO_PLAYER) {
       p.tackleTicks = 0
       continue
     }
     const ready = p.tackleTicks === 0 && p.downTicks === 0
-    if (stealAsked && ready && p.lockedOn !== -1 && p.stealCooldownTicks === 0) steal(state, i)
-    else if (asked && ready && opponentInReach(state, i, TACKLE_OPPONENT_WITHIN_M) !== -1) start(p)
+    if (stealAsked && ready && p.lockedOn !== NO_PLAYER && p.stealCooldownTicks === 0)
+      steal(state, i)
+    else if (asked && ready && opponentInReach(state, i, TACKLE_OPPONENT_WITHIN_M) !== NO_PLAYER)
+      start(p)
     if (p.tackleTicks > 0) resolve(state, i)
   }
 }
@@ -71,15 +77,17 @@ function steal(state: MatchState, i: number): void {
   const p = state.players[i]!
   const victim = p.lockedOn
   const carrier = state.players[victim]!
+  // Out of reach after winning the ball (ADR-0027): no try, so no roll and no cooldown.
+  if (carrier.graceTicks > 0) return
   // Nobody steals from a keeper's hands (#45).
   const outcome =
-    state.ball.hands !== -1
+    state.ball.hands !== NO_PLAYER
       ? 'none'
       : stealOutcome(stealChance(p.params, carrier.params), p.stealForce, nextFloat(state.rng))
   if (outcome === 'foul') {
     emit(state, { type: 'tackle', tick: state.tick, at: matchMinute(state), player: i, won: false })
     foul(state, i, victim, 'standing')
-    p.lockedOn = -1
+    p.lockedOn = NO_PLAYER
     return
   }
   if (outcome === 'none') {
@@ -99,10 +107,11 @@ function steal(state: MatchState, i: number): void {
   ball.vy = uy * STEAL_KNOCK_M_PER_TICK
   ball.vz = 0
   ball.lastTouch = i
-  ball.carrier = -1
-  ball.passTo = -1
+  ball.carrier = NO_PLAYER
+  ball.passTo = NO_PLAYER
   ball.aftertouch.ticksLeft = 0
-  p.lockedOn = -1
+  p.lockedOn = NO_PLAYER
+  p.graceTicks = WON_BALL_GRACE_TICKS
   emit(state, { type: 'tackle', tick: state.tick, at: matchMinute(state), player: i, won: true })
 }
 
@@ -125,15 +134,20 @@ function resolve(state: MatchState, i: number): void {
   const reach = tackleReachM(p.params, p.tackleForce)
   const bx = ball.x - p.x
   const by = ball.y - p.y
-  // A ball in a keeper's hands cannot be tackled away (#45).
+  // A ball in a keeper's hands cannot be tackled away (#45), nor one an opponent just won (ADR-0027).
+  const owner = state.players[ball.lastTouch]
+  const ownerInGrace = owner !== undefined && owner.side !== p.side && owner.graceTicks > 0
   const reachesBall =
-    ball.hands === -1 && ball.z < KICK_HEIGHT_M && bx * bx + by * by <= reach * reach
+    ball.hands === NO_PLAYER &&
+    !ownerInGrace &&
+    ball.z < KICK_HEIGHT_M &&
+    bx * bx + by * by <= reach * reach
   const victim = opponentInReach(state, i, reach)
   // Roll only when it decides something, so the PRNG's sequence depends on real contests.
-  const roll = reachesBall && victim !== -1 ? nextFloat(state.rng) : 0
+  const roll = reachesBall && victim !== NO_PLAYER ? nextFloat(state.rng) : 0
   const outcome = tackleOutcome(
     reachesBall,
-    victim !== -1,
+    victim !== NO_PLAYER,
     roll,
     cleanChanceAt(p.params, p.tackleForce),
   )
@@ -155,9 +169,10 @@ function resolve(state: MatchState, i: number): void {
     ball.vz = 0
     ball.lastTouch = i
     ball.untouchableTicks = KICK_CLEAR_TICKS
-    ball.carrier = -1
-    ball.passTo = -1
+    ball.carrier = NO_PLAYER
+    ball.passTo = NO_PLAYER
     ball.aftertouch.ticksLeft = 0
+    p.graceTicks = WON_BALL_GRACE_TICKS
   } else {
     foul(state, i, victim, foulKind(p, state.players[victim]!))
   }
@@ -203,14 +218,15 @@ function end(p: PlayerBody): void {
   p.sliding = false
 }
 
-/** The nearest opponent within `reach` of slot `i`, or −1. */
+/** The nearest opponent within `reach` of slot `i`, or `NO_PLAYER`. */
 function opponentInReach(state: MatchState, i: number, reach: number): number {
   const p = state.players[i]!
-  let best = -1
+  let best = NO_PLAYER
   let bestD2 = reach * reach
   for (let j = 0; j < state.players.length; j++) {
     const o = state.players[j]!
-    if (o.side === p.side || o.outOfPlay) continue
+    // An opponent in grace after winning the ball is out of reach (ADR-0027).
+    if (o.side === p.side || o.outOfPlay || o.graceTicks > 0) continue
     const dx = o.x - p.x
     const dy = o.y - p.y
     const d2 = dx * dx + dy * dy

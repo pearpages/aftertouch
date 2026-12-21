@@ -41,11 +41,20 @@ export function logoLetter(i: number): { rows: readonly string[]; leftPx: number
   }
 }
 
+/** The four diagonal directions, as row and column steps. */
+const DIAGONALS = [
+  [-1, -1],
+  [-1, 1],
+  [1, -1],
+  [1, 1],
+] as const
+
 /**
  * Letter `i` at view resolution: `LETTER_W × LOGO_SCALE` by `LETTER_H × LOGO_SCALE` cells,
- * true where it is inked, with every outer corner cut on the diagonal.
+ * true where it is inked. Steps run on the diagonal (the A's shoulders, the R's leg, the O's
+ * corners), every other outer corner is cut, and inside corners where strokes meet stay square.
  *
- * @example letterMask(0)[0]![0] // false: the A's top-left corner is cut
+ * @example letterMask(0)[0]![0] // false: the A's top-left corner is sloped away
  */
 export function letterMask(i: number): boolean[][] {
   const rows = LETTERS[LOGO_TEXT[i]!]!
@@ -55,24 +64,76 @@ export function letterMask(i: number): boolean[][] {
       inked(Math.floor(y / LOGO_SCALE), Math.floor(x / LOGO_SCALE)),
     ),
   )
+  // A cell in its view pixels, counted from its corner towards (dr, dc).
+  const fromCorner = (r: number, c: number, dr: number, dc: number, k: number, j: number) => {
+    const y = dr < 0 ? r * LOGO_SCALE + k : (r + 1) * LOGO_SCALE - 1 - k
+    const x = dc < 0 ? c * LOGO_SCALE + j : (c + 1) * LOGO_SCALE - 1 - j
+    return { y, x }
+  }
+  // The steps: an empty cell with ink on two sides that meet at a corner, where that ink is
+  // the edge of a stair and not a stroke running on, is inked to the diagonal on that corner.
+  const sloped = new Set<string>()
+  for (let r = 0; r < LETTER_H; r++)
+    for (let c = 0; c < LETTER_W; c++) {
+      if (inked(r, c)) continue
+      for (const [dr, dc] of DIAGONALS) {
+        if (!inked(r + dr, c) || !inked(r, c + dc)) continue
+        if (inked(r + dr, c - dc) && inked(r - dr, c + dc)) continue
+        sloped.add(`${r},${c}`)
+        for (let k = 0; k < LOGO_SCALE; k++)
+          for (let j = 0; j < LOGO_SCALE - k; j++) {
+            const { y, x } = fromCorner(r, c, dr, dc, k, j)
+            mask[y]![x] = true
+          }
+      }
+    }
+  // The other outer corners: a triangle cut off each.
   for (let r = 0; r < LETTER_H; r++)
     for (let c = 0; c < LETTER_W; c++) {
       if (!inked(r, c)) continue
-      for (const [dr, dc] of [
-        [-1, -1],
-        [-1, 1],
-        [1, -1],
-        [1, 1],
-      ] as const) {
+      for (const [dr, dc] of DIAGONALS) {
         if (inked(r + dr, c) || inked(r, c + dc)) continue
-        // An outer corner: cut a triangle off it.
+        if (sloped.has(`${r + dr},${c}`) || sloped.has(`${r},${c + dc}`)) continue
         for (let k = 0; k < CHAMFER_PX; k++)
           for (let j = 0; j < CHAMFER_PX - k; j++) {
-            const y = dr < 0 ? r * LOGO_SCALE + k : (r + 1) * LOGO_SCALE - 1 - k
-            const x = dc < 0 ? c * LOGO_SCALE + j : (c + 1) * LOGO_SCALE - 1 - j
+            const { y, x } = fromCorner(r, c, dr, dc, k, j)
             mask[y]![x] = false
           }
       }
     }
   return mask
+}
+
+/**
+ * The counters of a letter's mask: the empty pixels the outside cannot reach (the middle of
+ * the O, the A's eye), where the letter's block must not show.
+ *
+ * @example letterHoles(letterMask(LOGO_TEXT.indexOf('O')))[30]![24] // true
+ */
+export function letterHoles(mask: readonly (readonly boolean[])[]): boolean[][] {
+  const h = mask.length
+  const w = mask[0]!.length
+  const outside = mask.map((row) => row.map(() => false))
+  const queue: [number, number][] = []
+  const reach = (y: number, x: number) => {
+    if (y < 0 || y >= h || x < 0 || x >= w || mask[y]![x] || outside[y]![x]) return
+    outside[y]![x] = true
+    queue.push([y, x])
+  }
+  for (let x = 0; x < w; x++) {
+    reach(0, x)
+    reach(h - 1, x)
+  }
+  for (let y = 0; y < h; y++) {
+    reach(y, 0)
+    reach(y, w - 1)
+  }
+  while (queue.length > 0) {
+    const [y, x] = queue.pop()!
+    reach(y - 1, x)
+    reach(y + 1, x)
+    reach(y, x - 1)
+    reach(y, x + 1)
+  }
+  return mask.map((row, y) => row.map((ink, x) => !ink && !outside[y]![x]))
 }

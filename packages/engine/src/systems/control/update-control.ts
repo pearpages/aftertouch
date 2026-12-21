@@ -2,6 +2,7 @@ import type { Side } from '@aftertouch/contract'
 import { distanceTo, hasBall, nearestTo } from '../../model/nearest.ts'
 import { NO_HOLD, type MatchState } from '../../model/state.ts'
 import { RECEIVE_WITHIN_M, SWITCH_AROUND_M, SWITCH_MARGIN_M } from '../../model/tuning/ai.ts'
+import { NO_PLAYER } from '../../model/state.ts'
 
 /**
  * Picks the player the human controls, before the AI decides for the rest (ADR-0006). A
@@ -37,7 +38,7 @@ function pickControlled(state: MatchState): void {
   const { ball, restart } = state
   if (state.players[control.player]?.outOfPlay === true) {
     // Sent off: control goes at once to the team-mate nearest the ball.
-    control.player = nearestTo(state, control.side, ball.x, ball.y, -1, false)
+    control.player = nearestTo(state, control.side, ball.x, ball.y, NO_PLAYER, false)
     control.heldTouch = NO_HOLD
   }
   // The human's side has a restart: they take it, a goal kick with the keeper (#59).
@@ -52,23 +53,25 @@ function pickControlled(state: MatchState): void {
   // A team-mate's touch takes control; the keeper's only once they have it, a catch too, not a
   // parry (#59, #45).
   const receivedBy =
-    ours && (toucher.position !== 'GK' || ball.carrier === ball.lastTouch) ? ball.lastTouch : -1
-  if (!ours) control.received = -1
+    ours && (toucher.position !== 'GK' || ball.carrier === ball.lastTouch)
+      ? ball.lastTouch
+      : NO_PLAYER
+  if (!ours) control.received = NO_PLAYER
   if (!ours && state.players[control.player]?.position === 'GK') {
     // The side lost the ball: the keeper goes back to the AI, to guard the goal (#59).
-    const outfield = nearestTo(state, control.side, ball.x, ball.y, -1, false)
-    if (outfield !== -1) control.player = outfield
+    const outfield = nearestTo(state, control.side, ball.x, ball.y, NO_PLAYER, false)
+    if (outfield !== NO_PLAYER) control.player = outfield
     control.heldTouch = NO_HOLD
   }
   // A switch, defending or attacking (#55); never off the player with the ball at their feet.
   if (requested && !(ours && hasBall(state, control.player))) {
     const next = nextAround(state, control.side, control.player)
-    if (next !== -1) control.player = next
+    if (next !== NO_PLAYER) control.player = next
     control.heldTouch = ball.lastTouch
     control.received = receivedBy
     return
   }
-  if (receivedBy !== -1 && receivedBy !== control.received) {
+  if (receivedBy !== NO_PLAYER && receivedBy !== control.received) {
     control.player = receivedBy
     control.received = receivedBy
     control.heldTouch = NO_HOLD
@@ -82,14 +85,16 @@ function pickControlled(state: MatchState): void {
   if (ours) {
     // The side has the ball. On its way, a pass hands control to who it is for, or into space
     // to the team-mate nearest it, once it is within RECEIVE_WITHIN_M of them (#75).
-    if (ball.carrier !== -1) return
+    if (ball.carrier !== NO_PLAYER) return
     // Into space, its runner takes control at once (#92), to be steered onto it.
-    if (ball.passIntoSpace && ball.passTo !== -1) {
+    if (ball.passIntoSpace && ball.passTo !== NO_PLAYER) {
       control.player = ball.passTo
       return
     }
     const to =
-      ball.passTo !== -1 ? ball.passTo : nearestTo(state, control.side, ball.x, ball.y, -1, false)
+      ball.passTo !== NO_PLAYER
+        ? ball.passTo
+        : nearestTo(state, control.side, ball.x, ball.y, NO_PLAYER, false)
     const receiver = state.players[to]
     if (receiver === undefined || receiver.position === 'GK' || to === control.player) return
     if (distanceTo(state, to, ball.x, ball.y) < RECEIVE_WITHIN_M) control.player = to
@@ -99,8 +104,8 @@ function pickControlled(state: MatchState): void {
   const rival = state.players[ball.carrier]
   const x = rival !== undefined && rival.side !== control.side ? rival.x : ball.x
   const y = rival !== undefined && rival.side !== control.side ? rival.y : ball.y
-  const nearest = nearestTo(state, control.side, x, y, -1, false)
-  if (nearest === -1 || nearest === control.player) return
+  const nearest = nearestTo(state, control.side, x, y, NO_PLAYER, false)
+  if (nearest === NO_PLAYER || nearest === control.player) return
   const gain = distanceTo(state, control.player, x, y) - distanceTo(state, nearest, x, y)
   if (gain > SWITCH_MARGIN_M) control.player = nearest
 }
@@ -116,7 +121,7 @@ function nextAround(state: MatchState, side: Side, current: number): number {
   const cur = state.players[current]
   const curD2 = cur === undefined ? -1 : d2(cur.x - ball.x, cur.y - ball.y)
   const around2 = SWITCH_AROUND_M * SWITCH_AROUND_M
-  let best = -1
+  let best = NO_PLAYER
   let bestD2 = Infinity
   for (let i = 0; i < state.players.length; i++) {
     const p = state.players[i]!
@@ -129,7 +134,7 @@ function nextAround(state: MatchState, side: Side, current: number): number {
       bestD2 = pd2
     }
   }
-  if (best !== -1) return best
+  if (best !== NO_PLAYER) return best
   return nearestTo(state, side, ball.x, ball.y, current, false)
 }
 

@@ -32,7 +32,7 @@ imports `client` and `contract`.
 | contract | The match sheet and match report types, their version, `validateSheet`, and builders for tests (`@aftertouch/contract/testing`) | No dependencies |
 | engine | Simulation, rules, AI, clock, the event log and the report | Its tsconfig has no DOM lib, so it cannot touch the browser |
 | client | Game loop, renderer, camera, input, menus, sound, i18n | Reads engine state; never writes it |
-| demo | The standalone friendlies site | A flow of screens (#126): menu, then a match with two sample sheets (Esc or Q pauses, and quits from the pause screen; the report follows full time and leads back, #129) or Training mode at `#/training` (#124). Dev only: `window.aftertouch` (the match), `#/sprites` |
+| demo | The standalone friendlies site | A flow of screens (#126): menu, then the starting line-ups (Enter kicks off, Esc goes back), then a match with two sample sheets, or Watch Match (the same sheets with `humanSide: 'none'`: the AI plays both, the number keys coach the home side through `coachSide`) (Esc or Q pauses, and quits from the pause screen; the report follows full time and leads back, #129, or with R to the match's replay, #30, and Esc back to the report) or Training mode at `#/training` (#124). Dev only: `window.aftertouch` (the match), `#/sprites` |
 
 ### Inside the engine
 
@@ -60,11 +60,12 @@ Folders in `packages/engine/src/`: `math/`, `model/`, `systems/<system>/`, `pipe
 | 2 | control | Which player the human controls | `updateControl(state)` |
 | 2 | ai | The commands for every player the human does not control | `decide(state, out)` |
 | 2 | fatigue | Stamina drain and its effect on params | `drain(state, params)` |
-| 1 | state | `MatchState`: plain, serialisable, clonable, hashable; pure queries over it (`nearestTo`) | Types and read-only queries |
-| 1 | attributes | The **only** reader of raw attributes: a declarative curve table → `PlayerParams` at kickoff | `toParams(player)` |
+| 1 | state | `MatchState`: plain, serialisable, clonable, hashable; pure queries over it (`nearestTo`) and slot iterators that take a module-level step (`forEachKeeper`) | Types and read-only queries |
+| 1 | attributes | The **only** reader of raw attributes: a declarative curve table → `PlayerParams` at kickoff, and the eight as given for a screen to show (#169) | `toParams(player)`, `attributeProfile(player)` |
 | 1 | events | The event log's types and the one way to append to it, used by every system | `emit(state, event)` |
 | 1 | tuning | Named constants with unit and reason, one file per system (`model/tuning/`) | Constants |
-| 1 | formations | Each formation as a table of base positions | Data |
+| 1 | formations | Each formation as lines (position, count, depth) from the back, a 4-2-3-1 splitting its midfield in two; places at kickoff and re-forming | `formationLines`, `formationSpot`, `reform` |
+| 1 | substitute | A bench player into a slot, the laws' limits, the `substitution` event | `substitute`, `SUBS_PER_SIDE` |
 | 1 | clock, ends, kickoff, restart | Clock state, `matchMinute`; which end a side defends; kickoff line-up; restarts, their taker, opponents kept away | `matchMinute`, `defendedEnd`, `kickOff`, `awardRestart`, `keepAway` |
 | 1 | report | Folds the event log into a `MatchReport` | `buildReport(state)` |
 | 0 | math | Vectors as scalars, binary angles (0–1023), trig tables, sfc32 | Pure functions |
@@ -86,7 +87,12 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   ([ADR-0015](docs/adr/0015-garbage-caps-for-a-full-match.md); #42 makes it zero).
 
 - **One command type** for both the human and the AI: `Move`, `Sprint`, `Kick`, `Pass`, `Tackle`, `Steal` and the
-  human's `Switch` and `Tactic` (re-forms the team); `Substitute` later; the AI sends neither (P3).
+  human's `Switch`, `Tactic` (re-forms the team) and `Substitute`; the AI sends none of them (P3).
+- **Substitutions** (#168): `substitute` puts a bench player in a slot, at the same spot and
+  place, with their params (worked out at kickoff, so the tick allocates nothing) and fresh:
+  full energy, no card. Five a side; never a player sent off, a bench player twice, or after
+  full time. The slot's `id` changes, so the event log names slots, and the report reads who
+  was in each slot when an event happened.
 - **The ball.** A kick goes the way the kicker faces, power 0–1: a
   tap rolls to a stop (#81), a full kick rises. For 20 ticks, aftertouch steers it
   from the kicker's held direction ([ADR-0012](docs/adr/0012-aftertouch-from-held-direction.md)).
@@ -99,13 +105,19 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
 - **Restarts.** The referee sets the ball down and teleports the taker beside it, opponents
   9.15 m away (2 m at a throw-in). At the kickoff the taker faces a partner, so an unaimed
   kick is a pass. Until the kick only the taker plays the ball, turning on the spot: the human
-  aims with I J K L (a goal kick with the keeper); the AI kicks after 0.75 s. A throw-in
-  is softer, lofted; a free kick within 30 m of goal faces a wall of three.
+  aims with I J K L (a goal kick with the keeper); the AI kicks after 0.75 s. At a throw-in
+  the taker stands on the spot holding the ball over their head (2.4 m up, it counts as theirs
+  for `hasBall`); the throw goes toward the team-mate a pass would go to, at 6–16 m/s by how
+  long D is held, rising at 4 m/s, so gravity lands it 7–19 m away, and that team-mate runs
+  onto it; it is never steered. A free kick within 30 m of goal faces a wall of three.
 - **Tackles**, only with an opponent within 4 m: running, a slide (then down); standing, a
   poke. Within 1.5 m of the carrier a defender locks on (shadowing them when idle) and may
   steal. Force bands scale odds, reach and cards ([ADR-0020](docs/adr/0020-force-on-steal-and-tackle.md)).
   Only the ball is clean, only an opponent a foul, both a roll on `tackling`
-  (`tackleOutcome`). The physics flags a foul and how it happened; the referee books it
+  (`tackleOutcome`). The first foul of a tick stands: no later tackle or steal that tick
+  counts, by either side. Whoever wins the ball from a rival, with a steal, a clean tackle or a
+  touch off their feet, is out of reach of both for 0.5 s (`graceTicks`,
+  [ADR-0027](docs/adr/0027-grace-for-every-ball-won-from-a-rival.md)). The physics flags a foul and how it happened; the referee books it
   (`CARDS`; a second yellow is red; a red puts the player out of play, ignored by every
   system, and `walkingOff`: the physics walks them at 2.5 m/s to the nearer touchline, the
   renderer draws them with a red card overhead, then they are parked beyond it), giving a penalty in the box, else a free kick. At a penalty the keeper guesses a side.
@@ -118,7 +130,7 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   most +5. A seeded
   toss, shown as a coin, picks home's first-half end. After full time nobody plays the ball.
 - **Report stats.** A shot heads for goal from within 35 m, its line within 6 m of the
-  posts; on target between them. Possession: live ticks by last touch. Corners, fouls, cards and penalty goals counted; assists, subs later.
+  posts; on target between them. Possession: live ticks by last touch. Corners, fouls, cards, penalty goals and substitutions counted; minutes played run from coming on to going off; assists later.
 - **The event log is the source of truth**: report, sound, on-screen score.
 - **The state is mutated inside `step`, but stays plain data**, so it can be cloned and hashed.
 - **AI v0**: the player nearest the ball (the human, on their side) chases, sprinting from 8 m, steals
@@ -132,7 +144,10 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
 ### Inside the demo
 
 - **Screens** (`screens/`, #126): `flow.ts` says which screen follows which (intro → menu →
-  match and its report, or Training, and back), `nav.ts` reads the keys and finds the row
+  line-ups → match and its report, and from the report its replay (`startReplay`, #30), or
+  Training, and back; `lineups-view.ts` draws the client's
+  `drawLineups` over the backdrop; the number keys pick the human's or coached side's tactic
+  there, and the sheet and tactic it shows are the ones the match then plays), `nav.ts` reads the keys and finds the row
   under a pointer, `menu.ts` is the menu's state, `intro.ts` the intro's timeline (#128: what
   shows `ms` after it began, over 5.6 s, ending on the menu's own layout), `logo.ts` the
   hand-drawn logo, `report.ts` the full-time report's lines (#129), and `training-list.ts`
@@ -146,17 +161,20 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   stadium (sky, two floodlight pylons, the stand's roof and crowd, the boards, the pitch in
   perspective); its still parts are drawn once into an image, and each frame adds the
   lights, stars and camera flashes. `logo-view.ts` draws each letter of the logo once
-  (`letterMask`: the 8 × 10 design at 6 ×, outer corners cut) with its face, outline, bevel
-  and block, and copies it after that. `ball-view.ts` shades a panelled ball that turns as it
+  (`letterMask`: the 8 × 10 design at 6 ×, steps run on the diagonal, other outer corners
+  cut) with its face, outline, bevel and block, the block kept out of the counters
+  (`letterHoles`), and copies it after that. `ball-view.ts` shades a panelled ball that turns as it
   rolls. The intro's ball comes to rest where the menu keeps it.
 
 ### Inside the client
 
 - **A fixed-step loop with an accumulator** (`loop/`): the engine steps at 60 Hz and the
   renderer interpolates the last two states, ≤ 5 steps a frame.
-- **Folders:** `loop/` (fixed step, match), `input/` (keyboard, I J K L to binary
-  angles), `camera/` (view size, lagged follow, clamped), `render/` (pixel screen,
-  bitmap font, integer scale, sprites, ball, goal, flag, referee, lock ring, kits, markers, red cards, moments, depth, renderer), `ports.ts`, `index.ts` (`startMatch`).
+- **Folders:** `loop/` (fixed step, match, bodies), `replay/` (recording, replayer, playback,
+  goal replays, viewer, the replay's frame), `input/` (keyboard, I J K L to binary
+  angles), `camera/` (view size, lagged follow, clamped), `input/` also the menu keys and the pointer, `sound/` (director, settings, Web
+  Audio), `render/` (pixel screen,
+  bitmap font, integer scale, sprites, ball, goal, flag, referee, lock ring, kits, markers, red cards, moments, caption, depth, line-ups, radar, subs, replay mark, renderer), `ports.ts`, `index.ts` (`startMatch`, `startReplay`).
 - **Pixels:** a 384 × 216 canvas at 5 px per metre, integer-scaled, smoothing off.
   `pixelScreen(host)` (#125) owns that canvas for the match and every demo screen: the view,
   the whole-number upscale, resizing, and `toView` for pointers. With `fine: true` its view
@@ -164,32 +182,106 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   own 5 × 7 bitmap font (`pixel-font.ts`), each glyph cached per colour and size, and shares
   `PALETTE` with the match; the match's own HUD text is still the browser's monospace (#31).
   Players: 13 × 22 px, outlined, cached per kit; plain or striped shirts (stripes 2 px, socks plain); eight directions,
-  paced run, kicks, celebrations, throw-ins, back numbers; looks by id;
+  paced run, kicks, celebrations, throw-ins (held up, then thrown), back numbers; looks by id;
+  a leg stretched on a steal or standing tackle, and a fouled player down head first while the
+  ball is dead (`tackleWatch` in `moments.ts`, from the events and the steal cooldown, #142);
   keepers apart from both teams and the black referee.
   Over the head (`markers.ts`): the human's magenta arrow, the rival-with-the-ball's red
   one, the energy and power bars, and a booked player's yellow card to the final whistle,
   beside the arrow and under the bars; a test checks the colours stand apart and nothing overlaps (#120).
+  The referee's banner (`calls.ts`): a foul, a card or a penalty with who fouled, their team
+  and shirt number ("YELLOW CARD · MADRID 9", #143), the stoppage board and a new tactic.
   Ball: 7 × 7 px, rolling panels, heights at 8 px/m; score by minute, each side's red cards
   beside its name, stacked front card leftmost, a new one flashing white for 2 s
   (`red-cards.ts`, #121).
+  Possession caption, bottom left (`caption.ts`): the shirt number on a chip in the shirt colour and the
+  name in the bitmap font, for whoever has the ball at their feet or in their hands; it slides in for a
+  new player, stays 1 s after the ball leaves them, then fades, so a loose ball clears it.
   Goals, flags: depth-sorted (#109).
+  Line-ups (`lineup.ts`, pure: each side's rows by line, the lines the engine's
+  `formationLines` gives (a 4-2-3-1 has two MF lines), shirts placed on a pitch the home side
+  defends from the left, outfield lines spread evenly, the bench wrapped with a `+N` count; `lineup-view.ts`): `drawLineups`
+  draws both on any `Paint`, the match's grid or a fine one, so the match (Tab) and the demo's
+  screen before kickoff share it. They read a `MatchState` (who plays where, the formation)
+  and name players from the sheet. Before kickoff, `kickoffState` asks the engine itself to
+  apply a picked tactic to a fresh match, so the screen shows what the match will play, and
+  the loop's `kickoffTactic` option sends that tactic before the first tick. The font draws letters without accents (`fontText`).
+  Radar (`radar.ts`, #169): the eight attributes from the engine's `attributeProfile` on eight
+  axes, 1 at the centre and 99 on the rim, the picked player in yellow and the one under the
+  cursor in blue over them.
+  Subs screen (`subs.ts`, pure, #170; `subs-view.ts`): the human side's players on the pitch
+  and its bench, as they will be once the queued subs are made; I J K L or the arrows move,
+  Enter picks who goes off and then who comes on, Esc unpicks and then closes; a pointer
+  moves the cursor and a press chooses. The radar compares the player picked with the one
+  under the cursor. Sent-off players, bench players who came on and a sixth sub are refused.
+  The match loop opens it and plays the queue (below).
 - **Input → commands per tick**, for the human's player. I J K
   L send a move when they change or control moves; S sends a switch; F a kick and D a pass
   when let go, with power from how long it was held (full at 0.5 s, a pass 0.8 s; a bar shows it); without the ball F
   tackles and D steals at once. Aftertouch is the
   direction still held just after a kick, never after a pass. Space pauses, showing summary and keys (and Esc or Q to quit, when the host passed `onQuit`; in play the first press pauses). 1–0 set
-  our tactic (in drills: Shift, rival's).
+  our tactic (in drills: Shift, rival's; in watch mode, with no human side, the `coachSide`'s,
+  and the pause screen lists only the coach's keys). Tab, a press read once like M, shows both
+  line-ups and holds the match still without pausing; Tab, Space or Esc closes them and does
+  nothing else. B on the pause screen opens the subs screen for the human's side (#171; not
+  in watch mode, nor in drills: `subs: false`): while it is open it alone reads the menu keys
+  (`menuKeys`: the arrows or I J K L, Enter, Esc, collected in order since the last read) and
+  the pointer (`pointer.ts`: the `PointerSource` port over the renderer's canvas, in view
+  pixels by `toView`); Esc with nobody picked goes back to the pause screen, keeping the
+  queue. On resuming, the queued subs go to the engine as `substitute` commands with the
+  next tick, so a recording has them. The line-ups name a newcomer from the bench and leave
+  the bench players who came on off the bench list.
+- **Sound** (`sound/`, #27, [ADR-0028](docs/adr/0028-match-sound-from-log-and-state.md)).
+  The loop hands every tick to the **sound director** (`soundDirector`), which decides what
+  sounds and tells an `AudioOut`; it only reads the state, so the engine and its hash are
+  untouched. Three layers: the referee and the crowd's moments from the event log (a foul
+  clashes and whistles; a won steal jabs; half and full time blow; the kickoff and a penalty whistle once set; a shot or a
+  card gasps; a goal roars, the crowd up for 4 s); the ball from its state tick by tick, since
+  the log keeps no touches (a kick when it becomes untouchable, a trap when the last touch
+  changes, a bounce, the woodwork or the net from a sharp untouched jolt) and the players
+  from theirs (a tackle begun: a slide scrapes, a standing one jabs; a missed steal jabs);
+  and the crowd's
+  murmur, set each frame from how near either goal the ball is (neutral ground: both ends
+  alike), lower when dead, hushed when paused. Each cue has a minimum gap, so a burst of
+  steps never stutters. Training has no crowd. `webAudioOut` synthesises it all (square and
+  triangle waves, coarse noise; no recordings, P1), resumes on the first key and goes quiet
+  in a hidden tab. M, − and + are presses, read once each (− and + by character, so any
+  layout works); `settings.ts` steps the volume 0–10 on a squared curve and keeps it in local
+  storage (`aftertouch.sound`), parsed at the edge. A meter (`Frame.sound`) shows for 1.5 s.
+  `startMatch` takes `sound: false` for a silent match.
+  `playWelcome` plays the home screens' welcome tune once (a square lead over a triangle
+  bass, on its own context, at the saved volume, waiting for the first key or click); the
+  demo starts it with the intro and stops it on leaving the intro and the menu.
 - **A recording is the sheet, the seed and the human's commands:** replays, tests, bug reports.
+- **Replays re-simulate; they store no pictures** (`replay/`, #30,
+  [ADR-0030](docs/adr/0030-replays-re-simulate-from-a-recording.md)). The match loop's
+  **recorder** keeps every command it sends to `step`, by tick, and every 20 s of play
+  (`CHECKPOINT_TICKS`) a copy of the state with an empty event log and the log's length then
+  (about 27 KB; 7 MB for 90 minutes). The engine only appends to the log (the clock counts it
+  by position), so restoring a checkpoint rebuilds its log from the match's. The **replayer**
+  restores the latest checkpoint at or before a tick, re-runs the ticks between unseen (at
+  most 1,200, a few ms) and steps on with the recorded commands, never past the last tick
+  recorded; the **playback** adds a camera and a sound director of its own and steps it by
+  wall time at a speed. Two uses: after each **goal**, a second after it (the ball is dead),
+  the match stands still while the 5 s before it (not before the half's kickoff) and 1 s after
+  play again with their sound, marked REPLAY (`Frame.replay`); Space, Enter or Esc skips it;
+  not in drills (`goalReplays: false`) nor when a whistle for half or full time came first.
+  And the **viewer** (`createReplayViewer`, `startReplay`): the whole recording from its start,
+  Space or Enter to stand still, Up and Down for 1, 2 or 4 times, Left and Right from goal to
+  goal (5 s before each), Esc back; it shows the tick, for bug reports. The match's state is
+  never touched: a replay is another `MatchState` the renderer draws like any other.
 - **Menus (pause, tactic, subs) are drawn on the canvas in pixel art**, no HTML overlay
   ([ADR-0009](docs/adr/0009-canvas-menus.md)).
 - **The outside world sits behind small interfaces** (`ports.ts`): `Renderer`, `InputSource`,
-  `WallClock`, later `AudioOut`. Its logic is tested with fakes.
+  `PointerSource`, `WallClock`, `AudioOut`. Its logic is tested with fakes.
 - **Training mode: drills** (#84, #124), shipped in the demo
   ([ADR-0024](docs/adr/0024-demo-screens-on-canvas-and-public-training.md)): the engine's
   `training/` holds them as data, places one (`placeDrill`: the clock stopped, so there is
   no time limit and the score bar shows no minute; unlisted players out of play,
   `still` ones without AI, `booked` ones on a yellow, and with `booking` the referee shows a
-  yellow for every foul instead of rolling, the state's `drillBooking`, null in a match) and
+  yellow for every foul instead of rolling, the state's `drillBooking`, null in a match;
+  with `restart: 'throwIn'` the run starts from a throw-in the human takes, set up as the
+  referee would, from a ball on the touchline) and
   says how a run ended (`drillEnd`, a foul with its card, once the card has shown for 2 s and
   a sent-off player has walked off), via the public
   `@aftertouch/engine/training`. Only `@aftertouch/client/training` (`startDrill`, frozen at
@@ -199,8 +291,9 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
 
   ```ts
   playMatch(el: HTMLElement, sheet: MatchSheet): Promise<MatchReport> // resolves at full time
-  startMatch(el, sheet, { onFullTime, onQuit? }): { stop(), loop } // the same, with a handle to stop it;
-  //   onQuit lets Esc or Q on the pause screen quit (the demo passes it; the manager need not)
+  startMatch(el, sheet, { onFullTime, onQuit?, sound? }): { stop(), loop } // the same, with a handle to stop it;
+  //   onQuit lets Esc or Q on the pause screen quit (the demo passes it; the manager need not);
+  //   sound: false plays it silent
   simulateMatch(sheet: MatchSheet): MatchReport // the engine, headless
   ```
 

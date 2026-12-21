@@ -2,7 +2,7 @@ import { defendedEnd, endsMirror } from './ends.ts'
 import { nearestTo } from './nearest.ts'
 import { CENTRE_CIRCLE_RADIUS_M } from './pitch.ts'
 import { keepAway, placeTaker } from './restart.ts'
-import type { MatchState } from './state.ts'
+import { NO_PLAYER, type MatchState } from './state.ts'
 
 /** Where the taker's team-mate waits beside the ball for the first pass, along the halfway line. */
 export const KICKOFF_PARTNER_X_M = 4
@@ -39,22 +39,22 @@ export function kickOff(state: MatchState): void {
   ball.vx = 0
   ball.vy = 0
   ball.vz = 0
-  ball.lastTouch = -1
+  ball.lastTouch = NO_PLAYER
   ball.untouchableTicks = 0
-  ball.carrier = -1
-  ball.passTo = -1
-  ball.hands = -1
+  ball.carrier = NO_PLAYER
+  ball.passTo = NO_PLAYER
+  ball.hands = NO_PLAYER
   ball.handsTicks = 0
   ball.aftertouch.ticksLeft = 0
   restart.x = 0
   restart.y = 0
   const side = restart.side
-  const taker = nearestTo(state, side, 0, 0, -1, false)
+  const taker = nearestTo(state, side, 0, 0, NO_PLAYER, false)
   const partner = nearestTo(state, side, 0, 0, taker, false)
   const mate = state.players[partner]
   if (mate === undefined) {
     // A drill's lone player (#85): no partner, so they face the goal they attack.
-    if (taker !== -1) placeTaker(state, taker, state.players[taker]!.facing)
+    if (taker !== NO_PLAYER) placeTaker(state, taker, state.players[taker]!.facing)
   } else {
     mate.x = KICKOFF_PARTNER_X_M
     mate.y = 0

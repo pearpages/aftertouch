@@ -10,13 +10,16 @@ import {
   FORCE_FULL_FROM,
   PASS_INTO_SPACE_FROM,
   forceBand,
+  NO_PLAYER,
 } from '@aftertouch/engine'
 import { PIXELS_PER_METRE, VIEW_HEIGHT_PX, VIEW_WIDTH_PX } from '../camera/camera.ts'
-import type { Camera, Charge, Frame, Renderer } from '../ports.ts'
-import { pixelScreen, type Paint } from './pixel-screen.ts'
+import type { Camera, Charge, Frame, Renderer, SoundSettings } from '../ports.ts'
+import { pixelScreen, type Paint, type PixelScreen } from './pixel-screen.ts'
 import { tossCoin, tossWinner } from './toss.ts'
 import { pauseScreen } from './pause-screen.ts'
-import { tacticBanner } from '../input/tactics.ts'
+import { drawLineups } from './lineup-view.ts'
+import { drawSubs } from './subs-view.ts'
+import { MAX_VOLUME } from '../sound/settings.ts'
 import { BALL_FRAMES, BALL_SIZE_PX, ballFrameOf, ballShadowOf, paintBallFrames } from './ball.ts'
 import { BALL, drawOrder } from './depth.ts'
 import {
@@ -47,7 +50,11 @@ import {
 import { RED_CARD, RED_CARD_EDGE, flashesWhite, redCardStack, stackWidth } from './red-cards.ts'
 import { refereeTracker, type RefereeBody } from './referee.ts'
 import { ringAt } from './lock-ring.ts'
-import { kickWatch, scoredAgoTicks } from './moments.ts'
+import { kickWatch, scoredAgoTicks, tackleWatch } from './moments.ts'
+import { refereeCall } from './calls.ts'
+import { captionName, captionWatch, inkOn, type CaptionLook } from './caption.ts'
+import { textWidthPx } from './pixel-font.ts'
+import { drawReplayMark } from './replay-mark.ts'
 import {
   ATLAS,
   CELEBRATE_TICKS,
@@ -82,18 +89,25 @@ const MINIMAP_PX_PER_M = 0.5
 
 /**
  * A Renderer that draws into a canvas it adds to `host`, rescaling with the window.
- * Returns it with `dispose`, which removes the canvas and stops listening.
+ * Returns it with `dispose`, which removes the canvas and stops listening, and with its
+ * `element` and `toView`, for a pointer over it (#171).
  */
-export function canvasRenderer(host: HTMLElement): Renderer & { dispose(): void } {
+export function canvasRenderer(host: HTMLElement): Renderer & {
+  dispose(): void
+  readonly element: HTMLCanvasElement
+  toView: PixelScreen['toView']
+} {
   const screen = pixelScreen(host)
   const players = playerArt()
   const ballSprite = ballArt()
   const goals = goalArt()
   const flag = flagArt()
   const referee = refereeTracker()
+  const caption = captionWatch()
   let frame: Frame | null = null
 
-  const paintFrame = ({ ctx }: Paint) => {
+  const paintFrame = (paint: Paint) => {
+    const { ctx } = paint
     const f = frame!
     drawPitch(ctx, f.camera)
     // During the toss, only the empty pitch under the coin: the line-ups would give it away.
@@ -105,8 +119,14 @@ export function canvasRenderer(host: HTMLElement): Renderer & { dispose(): void 
     const ref = referee.update(ball.x, ball.y, tick + f.alpha)
     drawBodies(ctx, f, players, ballSprite, goals, flag, ref)
     drawMinimap(ctx, f)
+    caption.observe(ball, tick)
+    drawCaption(paint, f, caption.look(tick + f.alpha))
     drawScore(ctx, f)
-    if (f.paused) drawPauseScreen(ctx, f)
+    if (f.lineups) drawLineups(paint, f.sheet, f.state, 'TAB, SPACE OR ESC TO PLAY ON')
+    else if (f.subs !== null) drawSubs(paint, f.sheet, f.subs)
+    else if (f.paused) drawPauseScreen(ctx, f)
+    if (f.replay !== null) drawReplayMark(paint, f.state.tick, f.replay)
+    if (f.sound !== null) drawSoundMeter(ctx, f.sound)
   }
 
   return {
@@ -115,6 +135,8 @@ export function canvasRenderer(host: HTMLElement): Renderer & { dispose(): void 
       screen.draw(paintFrame)
     },
     dispose: screen.dispose,
+    element: screen.element,
+    toView: screen.toView,
   }
 }
 
@@ -223,10 +245,12 @@ const lerp = (a: number, b: number, t: number): number => a + (b - a) * t
 function playerArt() {
   const strides = runDistances()
   const kicks = kickWatch()
+  const tackles = tackleWatch()
   const atlases = new Map<string, HTMLCanvasElement>()
   return {
     run: strides.advance,
     kicks,
+    tackles,
     atlas(id: string, kit: SpriteKit, number?: number): HTMLCanvasElement {
       const key = `${id} ${kit.shirt} ${kit.shorts} ${kit.stripes ?? ''}`
       let atlas = atlases.get(key)
@@ -256,6 +280,51 @@ function shirtNumbers(sheet: Frame['sheet']): Map<string, number> {
     numbersBySheet.set(sheet, numbers)
   }
   return numbers
+}
+
+/** Each player's name by id, read once per sheet. */
+const namesBySheet = new WeakMap<Frame['sheet'], Map<string, string>>()
+function playerNames(sheet: Frame['sheet']): Map<string, string> {
+  let names = namesBySheet.get(sheet)
+  if (names === undefined) {
+    names = new Map()
+    for (const team of [sheet.home, sheet.away]) {
+      for (const player of [...team.starters, ...team.bench]) names.set(player.id, player.name)
+    }
+    namesBySheet.set(sheet, names)
+  }
+  return names
+}
+
+/**
+ * The possession caption, bottom left (the minimap is bottom right): the shirt number on a
+ * chip in the team's shirt colour, then the name on the HUD's dark strip. It slides in from the
+ * left edge and fades as `captionWatch` says.
+ */
+function drawCaption(paint: Paint, frame: Frame, look: CaptionLook | null): void {
+  if (look === null) return
+  const { ctx } = paint
+  const p = frame.state.players[look.slot]
+  if (p === undefined) return
+  const team = p.side === 'home' ? frame.sheet.home : frame.sheet.away
+  const number = String(shirtNumbers(frame.sheet).get(p.id) ?? '')
+  const name = captionName(playerNames(frame.sheet).get(p.id) ?? '')
+  const pad = 3
+  const chipW = textWidthPx(number) + pad * 2
+  const nameW = textWidthPx(name) + pad * 2
+  const h = 11
+  const top = VIEW_HEIGHT_PX - h - 4
+  const width = chipW + nameW
+  const left = Math.round(4 - (1 - look.slideIn) * (width + 4))
+  ctx.save()
+  ctx.globalAlpha = look.opacity
+  ctx.fillStyle = team.kit.shirt
+  ctx.fillRect(left, top, chipW, h)
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.6)'
+  ctx.fillRect(left + chipW, top, nameW, h)
+  paint.text(number, left + pad, top + 2, { colour: inkOn(team.kit.shirt) })
+  paint.text(name, left + chipW + pad, top + 2, { colour: LINE })
+  ctx.restore()
 }
 
 /** Each side's keeper kit, picked once per sheet. */
@@ -406,13 +475,18 @@ function drawBodies(
   const { state, previous, alpha, camera, sheet } = frame
   const { restart } = state
   // The carrier the human's player is locked on (#57), marked at their feet.
-  const locked = state.players[frame.controlled]?.lockedOn ?? -1
+  const locked = state.players[frame.controlled]?.lockedOn ?? NO_PLAYER
   // The rival with the ball at their feet or in their hands, marked over their head.
   const humanSide = state.control.side
-  const held = state.ball.carrier !== -1 ? state.ball.carrier : state.ball.hands
+  const held = state.ball.carrier !== NO_PLAYER ? state.ball.carrier : state.ball.hands
   const rivalWithBall =
-    humanSide !== 'none' && held >= 0 && state.players[held]!.side !== humanSide ? held : -1
+    humanSide !== 'none' && held !== NO_PLAYER && state.players[held]!.side !== humanSide
+      ? held
+      : NO_PLAYER
   art.kicks.observe(state.ball, state.tick)
+  art.tackles.observe(state)
+  // Fouled (#142): on the ground while the ball is dead after the foul.
+  const fall = art.tackles.fallen(restart)
   const scored = {
     home: scoredAgoTicks(state.events, 'home', state.tick, CELEBRATE_TICKS),
     away: scoredAgoTicks(state.events, 'away', state.tick, CELEBRATE_TICKS),
@@ -457,9 +531,15 @@ function drawBodies(
       kickAgoTicks: art.kicks.agoTicks(i, state.tick),
       scoredAgoTicks: p.setAside ? Infinity : scored[p.side],
       throwingIn: restart.kind === 'throwIn' && restart.waiting && restart.taker === i,
+      threwIn: restart.kind === 'throwIn' && !restart.waiting && restart.taker === i,
       keeper: p.position === 'GK',
+      pokeAgoTicks: art.tackles.pokeAgoTicks(i, state.tick),
+      fallen: fall !== null && fall.on === i,
     })
-    const { sprite, mirror } = spriteFor(pose, p.facing)
+    const { sprite, mirror } = spriteFor(
+      pose,
+      fall !== null && fall.on === i ? fall.facing : p.facing,
+    )
     // Centred over the player's spot, the feet (or the body, lying) on it.
     const left = sx - Math.floor(sprite.width / 2)
     const top = sy - sprite.spotY
@@ -516,7 +596,10 @@ function drawReferee(
       kickAgoTicks: Infinity,
       scoredAgoTicks: Infinity,
       throwingIn: false,
+      threwIn: false,
       keeper: false,
+      pokeAgoTicks: Infinity,
+      fallen: false,
     },
   )
   const { sprite, mirror } = spriteFor(pose, referee.facing)
@@ -651,7 +734,7 @@ function drawBall(ctx: CanvasRenderingContext2D, frame: Frame, art: ReturnType<t
   ctx.fillStyle = 'rgba(0, 0, 0, 0.3)'
   ctx.fillRect(sx - Math.floor(shadowW / 2) + 1, sy, shadowW, shadowH)
   // Turning only while it rolls on the grass; in the air or in hands it holds its frame.
-  const rolling = ball.z < 0.05 && ball.hands === -1
+  const rolling = ball.z < 0.05 && ball.hands === NO_PLAYER
   const distanceM = art.rolled.advance(
     0,
     rolling ? Math.hypot(ball.vx, ball.vy) : 0,
@@ -745,11 +828,11 @@ function drawScore(ctx: CanvasRenderingContext2D, frame: Frame): void {
   x += awayCardsW
   ctx.fillStyle = LINE
   ctx.fillText(clock, x, 6)
-  if (frame.paused) return
+  if (frame.paused || frame.lineups) return
   if (state.clock.phase !== 'play')
     banner(ctx, state.clock.phase === 'halfTime' ? 'HALF TIME' : 'FULL TIME')
   else {
-    const call = refereeCall(state)
+    const call = refereeCall(state.events, state.tick, whoFouled(frame))
     if (call !== null) banner(ctx, call)
   }
 }
@@ -794,6 +877,36 @@ function drawToss(ctx: CanvasRenderingContext2D, frame: Frame, progress: number)
   ctx.textAlign = 'start'
 }
 
+/**
+ * The volume, for a moment after M, − or + (#27), top right: a speaker and ten bars rising
+ * left to right, lit up to the volume; muted, the speaker is crossed out and the bars dim.
+ * No words, so it needs no translation.
+ */
+function drawSoundMeter(ctx: CanvasRenderingContext2D, sound: SoundSettings): void {
+  const barW = 2
+  const gap = 1
+  const width = 10 + MAX_VOLUME * (barW + gap) + 4
+  const left = VIEW_WIDTH_PX - width - 4
+  const top = 4
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.45)'
+  ctx.fillRect(left, top, width, 11)
+  // The speaker: a box and its cone.
+  ctx.fillStyle = sound.muted ? '#9e9e9e' : LINE
+  ctx.fillRect(left + 3, top + 4, 2, 3)
+  ctx.fillRect(left + 5, top + 3, 1, 5)
+  ctx.fillRect(left + 6, top + 2, 1, 7)
+  if (sound.muted) {
+    ctx.fillStyle = RED_CARD
+    for (let i = 0; i < 7; i++) ctx.fillRect(left + 2 + i, top + 2 + i, 1, 1)
+  }
+  for (let step = 0; step < MAX_VOLUME; step++) {
+    const lit = step < sound.volume
+    ctx.fillStyle = !lit ? 'rgba(232, 245, 233, 0.2)' : sound.muted ? '#757575' : MARKER
+    const height = 2 + Math.round((step * 6) / (MAX_VOLUME - 1))
+    ctx.fillRect(left + 11 + step * (barW + gap), top + 9 - height, barW, height)
+  }
+}
+
 /** The coin's radius, in pixels. */
 const TOSS_COIN_PX = 22
 
@@ -811,7 +924,13 @@ function drawPauseScreen(ctx: CanvasRenderingContext2D, frame: Frame): void {
     paused = {
       state: frame.state,
       tick,
-      text: pauseScreen(buildReport(frame.state), frame.sheet, frame.canQuit),
+      text: pauseScreen(
+        buildReport(frame.state),
+        frame.sheet,
+        frame.canQuit,
+        frame.state.control.side === 'none',
+        frame.canSub,
+      ),
     }
   }
   const { summary, keys } = paused.text
@@ -839,24 +958,14 @@ function drawPauseScreen(ctx: CanvasRenderingContext2D, frame: Frame): void {
 const PAUSE_TOP_PX = 34
 const PAUSE_LINE_PX = 10
 
-/** How long a card, a penalty or the stoppage board stays on screen (1.5 s). */
-const CALL_TICKS = 90
-
-/**
- * The referee's latest card or penalty, the fourth official's stoppage board (+3), or a new
- * tactic (ADR-0021), while it is fresh, as banner text; otherwise null.
- */
-function refereeCall(state: Frame['state']): string | null {
-  for (let i = state.events.length - 1; i >= 0; i--) {
-    const event = state.events[i]!
-    if (state.tick - event.tick > CALL_TICKS) return null
-    if (event.type === 'penalty') return 'PENALTY'
-    if (event.type === 'redCard') return 'RED CARD'
-    if (event.type === 'yellowCard') return 'YELLOW CARD'
-    if (event.type === 'stoppageTime') return `+${event.minutes}`
-    if (event.type === 'tacticChange') return tacticBanner(event)
+/** A player as the referee's banner names them (#143): their team and shirt number. */
+function whoFouled(frame: Frame): (slot: number) => string {
+  const { state, sheet } = frame
+  return (slot) => {
+    const p = state.players[slot]!
+    const team = p.side === 'home' ? sheet.home : sheet.away
+    return `${team.name.toUpperCase()} ${shirtNumbers(sheet).get(p.id) ?? ''}`.trim()
   }
-  return null
 }
 
 function clockText(frame: Frame): string {
@@ -869,6 +978,9 @@ function clockText(frame: Frame): string {
 
 function banner(ctx: CanvasRenderingContext2D, text: string): void {
   ctx.font = '16px monospace'
+  // A long team name shrinks the text to fit the view, with a margin.
+  const fits = Math.floor((16 * (VIEW_WIDTH_PX - 24)) / ctx.measureText(text).width)
+  if (fits < 16) ctx.font = `${fits}px monospace`
   ctx.textBaseline = 'middle'
   const width = ctx.measureText(text).width + 16
   ctx.fillStyle = 'rgba(0, 0, 0, 0.6)'
