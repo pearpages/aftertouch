@@ -81,8 +81,8 @@ changes the rival's tactic too, and both teams start on 6, the balanced 4-4-2. A
 ball going out, with no time limit and no clock; the strip above the pitch says how it ended.
 In `pnpm dev` only, <http://localhost:5173/#/sprites> shows every player sprite, scaled up, in both sample kits: Barcelona's striped shirt and Madrid's white.
 
-The plan: a standalone demo at <https://aftertouch.pearpages.com> for friendlies, keyboard and
-gamepad on the desktop, and a package that Futbol Manager embeds.
+Play the demo at <https://aftertouch.pearpages.com>, with the keyboard on the desktop. Still to
+come: gamepad, and a package that Futbol Manager embeds.
 
 Playing now: run with I J K L (up, left, down, right) onto the ball to dribble it; it stays at your feet when you turn or stop. Hold F
 and let go to shoot; the longer you

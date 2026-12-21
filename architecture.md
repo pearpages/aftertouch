@@ -357,3 +357,10 @@ its facade, on a match a bot plays and records (`tests/support/recorded-match.ts
 Later: AI-vs-AI harness bands (#5). Locally, `pnpm test -- --run`, never watch mode. CI
 runs lint, typecheck, format, build, tests and `pnpm coverage` (per-package floors, ADR-0022)
 on every push and PR.
+
+### How it's deployed
+
+A push to `main` that passes every check deploys `packages/demo/dist` to GitHub Pages, served
+at `aftertouch.pearpages.com` (a CNAME to `pearpages.github.io`; the custom domain is set in the
+repository's Pages settings, so no `CNAME` file). The `deploy` job in `ci.yml` runs only
+after `check`, and it alone may write to Pages. Pull requests never deploy.

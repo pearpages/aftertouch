@@ -38,7 +38,8 @@ Small: a static site with no backend, no accounts and no network calls of its ow
 
 Minimal runtime dependencies: the engine and contract have none, the client needs none beyond
 the browser. Lockfile committed. CI (`.github/workflows/ci.yml`) runs with read-only
-permissions, its actions pinned by full commit SHA. @vitest/coverage-v8 is a dev dependency only, never shipped. Dependabot (`.github/dependabot.yml`) opens
+permissions, its actions pinned by full commit SHA; only its `deploy` job, on a push to `main`
+after every check passes, gets `pages: write` and `id-token: write` to publish the demo. @vitest/coverage-v8 is a dev dependency only, never shipped. Dependabot (`.github/dependabot.yml`) opens
 weekly update PRs for npm packages and those actions; each bump still updates
 [docs/stack.md](docs/stack.md).
 
