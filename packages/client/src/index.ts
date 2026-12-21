@@ -5,6 +5,8 @@ import { keyboardInput } from './input/keyboard.ts'
 import { pointerInput } from './input/pointer.ts'
 import { createMatchLoop, type MatchLoop } from './loop/match-loop.ts'
 import { canvasRenderer } from './render/canvas-renderer.ts'
+import type { Recording } from './replay/recording.ts'
+import { createReplayViewer, type ReplayViewer } from './replay/viewer.ts'
 import { browserSound } from './sound/browser-sound.ts'
 
 /**
@@ -60,6 +62,43 @@ export function startMatch(
 }
 
 /**
+ * Watches a recorded match again in `host` (#30): a match's `loop.recording`, once it has
+ * reached full time. Space stands it still, Up and Down change the speed, Left and Right go
+ * from goal to goal, and Esc calls `onBack`; the tick shows, to report a bug at an exact
+ * moment. `stop` removes the screen and the listeners.
+ *
+ * @example
+ * const replay = startReplay(element, match.loop.recording, { onBack: () => replay.stop() })
+ */
+export function startReplay(
+  host: HTMLElement,
+  recording: Recording,
+  options: { onBack?: () => void; sound?: boolean } = {},
+): { stop(): void; viewer: ReplayViewer } {
+  const renderer = canvasRenderer(host)
+  const input = keyboardInput(window)
+  const sound = browserSound(options.sound ?? true)
+  const viewer = createReplayViewer(
+    recording,
+    { clock: browserClock, input, renderer, audio: sound.audio },
+    {
+      ...(options.onBack && { onBack: options.onBack }),
+      ...(sound.settings.settings && { sound: sound.settings.settings }),
+    },
+  )
+  viewer.start()
+  return {
+    viewer,
+    stop() {
+      viewer.stop()
+      input.dispose()
+      renderer.dispose()
+      sound.audio.dispose()
+    },
+  }
+}
+
+/**
  * Plays a match in `host` and resolves with the match report at full time: the call Futbol
  * Manager makes. The screen stays on the final score; remove `host`'s content to clear it.
  *
@@ -70,6 +109,8 @@ export function playMatch(host: HTMLElement, sheet: MatchSheet): Promise<MatchRe
 }
 
 export { createMatchLoop, type MatchLoop } from './loop/match-loop.ts'
+export type { Recording } from './replay/recording.ts'
+export type { ReplayViewer } from './replay/viewer.ts'
 export { playWelcome } from './sound/welcome.ts'
 export {
   PALETTE,
@@ -91,6 +132,7 @@ export type {
   InputSource,
   InputState,
   Renderer,
+  ReplayMark,
   SoundCue,
   SoundSettings,
   WallClock,

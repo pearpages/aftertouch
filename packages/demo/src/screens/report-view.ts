@@ -1,6 +1,6 @@
 import { PALETTE, pixelScreen } from '@aftertouch/client'
 import { drawBackdrop } from './backdrop-view.ts'
-import { leavesReport, type ReportText } from './report.ts'
+import { leavesReport, opensReplay, type ReportText } from './report.ts'
 
 /** Where the stats' three columns sit: the home value's right edge, the name's middle, the away value's left edge. */
 const STAT_HOME_X = 264
@@ -9,9 +9,14 @@ const STAT_AWAY_X = 504
 /**
  * The full-time report on the canvas (#129): FULL TIME, the score, the goals, and each side's
  * stats, over the floodlit backdrop. Enter, Space, Esc, a click or a tap goes back to the menu
- * (`onBack`, once). Returns what removes it.
+ * (`onBack`, once); R watches the match again (`onReplay`, #30). Returns what removes it.
  */
-export function mountReport(host: HTMLElement, text: ReportText, onBack: () => void): () => void {
+export function mountReport(
+  host: HTMLElement,
+  text: ReportText,
+  onBack: () => void,
+  onReplay: () => void,
+): () => void {
   const screen = pixelScreen(host, { fine: true })
   let frameId = 0
   let startMs = -1
@@ -23,6 +28,13 @@ export function mountReport(host: HTMLElement, text: ReportText, onBack: () => v
     onBack()
   }
   const onKey = (e: KeyboardEvent) => {
+    if (opensReplay(e.code) && !left) {
+      e.preventDefault()
+      left = true
+      dispose()
+      onReplay()
+      return
+    }
     if (!leavesReport(e.code)) return
     e.preventDefault()
     leave()
@@ -52,7 +64,7 @@ export function mountReport(host: HTMLElement, text: ReportText, onBack: () => v
         p.text(away, STAT_AWAY_X, y, { size: 2, shadow: PALETTE.night })
       })
       if (Math.floor(ms / 500) % 2 === 0)
-        p.text('ENTER FOR THE MENU', mid, p.heightPx - 36, {
+        p.text('ENTER FOR THE MENU  R FOR THE REPLAY', mid, p.heightPx - 36, {
           size: 2,
           align: 'center',
           colour: PALETTE.ink,

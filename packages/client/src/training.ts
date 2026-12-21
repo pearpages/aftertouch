@@ -51,6 +51,7 @@ export function createDrillLoop(
       from: state,
       tacticKeys: drill.tacticKeys === true,
       subs: false,
+      goalReplays: false,
       ...(options.onTactic && { onTactic: options.onTactic }),
       sound: { ...options.sound, crowd: false },
     },

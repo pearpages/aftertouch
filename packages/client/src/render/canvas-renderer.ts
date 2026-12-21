@@ -54,6 +54,7 @@ import { kickWatch, scoredAgoTicks, tackleWatch } from './moments.ts'
 import { refereeCall } from './calls.ts'
 import { captionName, captionWatch, inkOn, type CaptionLook } from './caption.ts'
 import { textWidthPx } from './pixel-font.ts'
+import { drawReplayMark } from './replay-mark.ts'
 import {
   ATLAS,
   CELEBRATE_TICKS,
@@ -124,6 +125,7 @@ export function canvasRenderer(host: HTMLElement): Renderer & {
     if (f.lineups) drawLineups(paint, f.sheet, f.state, 'TAB, SPACE OR ESC TO PLAY ON')
     else if (f.subs !== null) drawSubs(paint, f.sheet, f.subs)
     else if (f.paused) drawPauseScreen(ctx, f)
+    if (f.replay !== null) drawReplayMark(paint, f.state.tick, f.replay)
     if (f.sound !== null) drawSoundMeter(ctx, f.sound)
   }
 

@@ -31,6 +31,8 @@ describe('the demo screen flow (#126)', () => {
     ['watch', 'fullTime', 'report'],
     ['match', 'fullTime', 'report'],
     ['report', 'backToMenu', 'menu'],
+    ['report', 'watchReplay', 'replay'],
+    ['replay', 'leaveReplay', 'report'],
     ['training', 'backToMenu', 'menu'],
   ])('goes from %s on %s to %s', (from, event, to) => {
     expect(nextScreen(from, event)).toBe(to)

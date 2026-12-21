@@ -140,6 +140,16 @@ export interface Frame {
   readonly toss: number | null
   /** The sound settings, shown for a moment after M, − or + changed them; null otherwise. */
   readonly sound: SoundSettings | null
+  /** A replay is on screen (#30), not the match being played; null in play. */
+  readonly replay: ReplayMark | null
+}
+
+/** How the renderer marks a replay (#30), so nobody takes it for live play. */
+export interface ReplayMark {
+  /** How fast it plays: 1, 2 or 4 times; 0 while the viewer stands still. */
+  readonly speed: number
+  /** The replay viewer, not a goal's replay: its keys show, and the tick, for bug reports. */
+  readonly viewer: boolean
 }
 
 /** How loud the match is (#27): kept between matches by the host. */

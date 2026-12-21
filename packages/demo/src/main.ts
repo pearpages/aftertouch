@@ -1,4 +1,10 @@
-import { playWelcome, startMatch, type TacticKey } from '@aftertouch/client'
+import {
+  playWelcome,
+  startMatch,
+  startReplay,
+  type Recording,
+  type TacticKey,
+} from '@aftertouch/client'
 import { validateSheet, type MatchSheet } from '@aftertouch/contract'
 import { sampleSheet } from './sample-sheets.ts'
 import {
@@ -29,6 +35,8 @@ let screen: Screen = firstScreen(location.hash)
 let leave: () => void = () => {}
 /** The last match's report, for the report screen. */
 let lastReport: ReportText | null = null
+/** The last match as played, for its replay from the report (#30). */
+let lastRecording: Recording | null = null
 /** The next friendly's sheet: made for its line-ups, then played. */
 let nextSheet: MatchSheet | null = null
 /** The tactic picked on the line-ups for the side the number keys change, if any. */
@@ -64,7 +72,14 @@ function mount(s: Screen): () => void {
     case 'watch':
       return playMatch(host!, nextSheet!, s === 'watch')
     case 'report':
-      return mountReport(host!, lastReport!, () => on('backToMenu'))
+      return mountReport(
+        host!,
+        lastReport!,
+        () => on('backToMenu'),
+        () => on('watchReplay'),
+      )
+    case 'replay':
+      return replay(host!, lastRecording!)
     case 'training':
       return training(host!)
   }
@@ -133,6 +148,7 @@ function playMatch(host: HTMLElement, sheet: MatchSheet, watching: boolean): () 
     // The pitch shows FULL TIME for a moment, then the report takes over (#129).
     onFullTime: (report) => {
       lastReport = reportText(report, sheet)
+      lastRecording = match.loop.recording
       whistle = window.setTimeout(() => on('fullTime'), FULL_TIME_PAUSE_MS)
     },
     onQuit: () => on('quit'),
@@ -145,6 +161,16 @@ function playMatch(host: HTMLElement, sheet: MatchSheet, watching: boolean): () 
     clearTimeout(whistle)
     match.stop()
   }
+}
+
+/**
+ * The last match again (#30), from the report and back to it on Esc. In `pnpm dev` only, the
+ * viewer is on `window.aftertouch`, to read its tick from the console.
+ */
+function replay(host: HTMLElement, recording: Recording): () => void {
+  const shown = startReplay(host, recording, { onBack: () => on('leaveReplay') })
+  if (import.meta.env.DEV) Object.assign(window, { aftertouch: shown })
+  return () => shown.stop()
 }
 
 /** How long FULL TIME stays on the pitch before the report. */

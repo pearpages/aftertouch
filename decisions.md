@@ -40,6 +40,7 @@ accepted.
 | [0027](docs/adr/0027-grace-for-every-ball-won-from-a-rival.md) | Grace for every ball won from a rival, a touch included | Accepted | 2026-12-18 |
 | [0028](docs/adr/0028-match-sound-from-log-and-state.md) | Match sound inferred from the event log and the state, synthesised in the client | Accepted | 2026-12-18 |
 | [0029](docs/adr/0029-4-2-3-1-on-key-5.md) | A ninth formation, 4-2-3-1, in contract version 3, on key 5 | Accepted | 2026-12-19 |
+| [0030](docs/adr/0030-replays-re-simulate-from-a-recording.md) | Replays re-simulate from a recording: commands and checkpoints, not pictures | Accepted | 2026-12-21 |
 
 ## Format
 

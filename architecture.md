@@ -32,7 +32,7 @@ imports `client` and `contract`.
 | contract | The match sheet and match report types, their version, `validateSheet`, and builders for tests (`@aftertouch/contract/testing`) | No dependencies |
 | engine | Simulation, rules, AI, clock, the event log and the report | Its tsconfig has no DOM lib, so it cannot touch the browser |
 | client | Game loop, renderer, camera, input, menus, sound, i18n | Reads engine state; never writes it |
-| demo | The standalone friendlies site | A flow of screens (#126): menu, then the starting line-ups (Enter kicks off, Esc goes back), then a match with two sample sheets, or Watch Match (the same sheets with `humanSide: 'none'`: the AI plays both, the number keys coach the home side through `coachSide`) (Esc or Q pauses, and quits from the pause screen; the report follows full time and leads back, #129) or Training mode at `#/training` (#124). Dev only: `window.aftertouch` (the match), `#/sprites` |
+| demo | The standalone friendlies site | A flow of screens (#126): menu, then the starting line-ups (Enter kicks off, Esc goes back), then a match with two sample sheets, or Watch Match (the same sheets with `humanSide: 'none'`: the AI plays both, the number keys coach the home side through `coachSide`) (Esc or Q pauses, and quits from the pause screen; the report follows full time and leads back, #129, or with R to the match's replay, #30, and Esc back to the report) or Training mode at `#/training` (#124). Dev only: `window.aftertouch` (the match), `#/sprites` |
 
 ### Inside the engine
 
@@ -144,7 +144,8 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
 ### Inside the demo
 
 - **Screens** (`screens/`, #126): `flow.ts` says which screen follows which (intro → menu →
-  line-ups → match and its report, or Training, and back; `lineups-view.ts` draws the client's
+  line-ups → match and its report, and from the report its replay (`startReplay`, #30), or
+  Training, and back; `lineups-view.ts` draws the client's
   `drawLineups` over the backdrop; the number keys pick the human's or coached side's tactic
   there, and the sheet and tactic it shows are the ones the match then plays), `nav.ts` reads the keys and finds the row
   under a pointer, `menu.ts` is the menu's state, `intro.ts` the intro's timeline (#128: what
@@ -169,10 +170,11 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
 
 - **A fixed-step loop with an accumulator** (`loop/`): the engine steps at 60 Hz and the
   renderer interpolates the last two states, ≤ 5 steps a frame.
-- **Folders:** `loop/` (fixed step, match), `input/` (keyboard, I J K L to binary
+- **Folders:** `loop/` (fixed step, match, bodies), `replay/` (recording, replayer, playback,
+  goal replays, viewer, the replay's frame), `input/` (keyboard, I J K L to binary
   angles), `camera/` (view size, lagged follow, clamped), `input/` also the menu keys and the pointer, `sound/` (director, settings, Web
   Audio), `render/` (pixel screen,
-  bitmap font, integer scale, sprites, ball, goal, flag, referee, lock ring, kits, markers, red cards, moments, caption, depth, line-ups, radar, subs, renderer), `ports.ts`, `index.ts` (`startMatch`).
+  bitmap font, integer scale, sprites, ball, goal, flag, referee, lock ring, kits, markers, red cards, moments, caption, depth, line-ups, radar, subs, replay mark, renderer), `ports.ts`, `index.ts` (`startMatch`, `startReplay`).
 - **Pixels:** a 384 × 216 canvas at 5 px per metre, integer-scaled, smoothing off.
   `pixelScreen(host)` (#125) owns that canvas for the match and every demo screen: the view,
   the whole-number upscale, resizing, and `toView` for pointers. With `fine: true` its view
@@ -251,6 +253,23 @@ to change: the laws → referee, the ball's feel → physics, the AI's play → 
   bass, on its own context, at the saved volume, waiting for the first key or click); the
   demo starts it with the intro and stops it on leaving the intro and the menu.
 - **A recording is the sheet, the seed and the human's commands:** replays, tests, bug reports.
+- **Replays re-simulate; they store no pictures** (`replay/`, #30,
+  [ADR-0030](docs/adr/0030-replays-re-simulate-from-a-recording.md)). The match loop's
+  **recorder** keeps every command it sends to `step`, by tick, and every 20 s of play
+  (`CHECKPOINT_TICKS`) a copy of the state with an empty event log and the log's length then
+  (about 27 KB; 7 MB for 90 minutes). The engine only appends to the log (the clock counts it
+  by position), so restoring a checkpoint rebuilds its log from the match's. The **replayer**
+  restores the latest checkpoint at or before a tick, re-runs the ticks between unseen (at
+  most 1,200, a few ms) and steps on with the recorded commands, never past the last tick
+  recorded; the **playback** adds a camera and a sound director of its own and steps it by
+  wall time at a speed. Two uses: after each **goal**, a second after it (the ball is dead),
+  the match stands still while the 5 s before it (not before the half's kickoff) and 1 s after
+  play again with their sound, marked REPLAY (`Frame.replay`); Space, Enter or Esc skips it;
+  not in drills (`goalReplays: false`) nor when a whistle for half or full time came first.
+  And the **viewer** (`createReplayViewer`, `startReplay`): the whole recording from its start,
+  Space or Enter to stand still, Up and Down for 1, 2 or 4 times, Left and Right from goal to
+  goal (5 s before each), Esc back; it shows the tick, for bug reports. The match's state is
+  never touched: a replay is another `MatchState` the renderer draws like any other.
 - **Menus (pause, tactic, subs) are drawn on the canvas in pixel art**, no HTML overlay
   ([ADR-0009](docs/adr/0009-canvas-menus.md)).
 - **The outside world sits behind small interfaces** (`ports.ts`): `Renderer`, `InputSource`,

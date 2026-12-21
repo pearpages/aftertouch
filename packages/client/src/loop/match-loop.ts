@@ -19,12 +19,17 @@ import {
   type InputState,
   type PointerSource,
   type Renderer,
+  type ReplayMark,
   type SoundSettings,
   type WallClock,
 } from '../ports.ts'
 import { openSubs, subsAfterKey, subsAfterPointer, type SubsState } from '../render/subs.ts'
 import { soundDirector } from '../sound/director.ts'
 import { adjustSound, DEFAULT_SOUND, gainOf, type SoundKey } from '../sound/settings.ts'
+import { goalReplays, skipsGoalReplay } from '../replay/goal-replay.ts'
+import { createRecorder, type Recording } from '../replay/recording.ts'
+import { replayFrame } from '../replay/replay-frame.ts'
+import { newBodies, rememberBodies } from './bodies.ts'
 import { stepsDue } from './fixed-step.ts'
 
 export interface MatchLoop {
@@ -37,12 +42,13 @@ export interface MatchLoop {
    * time the switch key goes down.
    */
   readonly commandsSent: number
+  /** The match as played so far, to play again (#30): complete once it reaches full time. */
+  readonly recording: Recording
   start(): void
   stop(): void
 }
 
 const NONE: readonly Command[] = []
-const BODIES = 23 // 22 players and the ball
 /** Ticks shoot must be held for full power (0.5 s), the hardest shot; a one-tick tap is power 0. */
 export const FULL_POWER_TICKS = 30
 /** How long the coin toss before kickoff lasts, in milliseconds: the spin, then the result. */
@@ -58,6 +64,9 @@ export const FULL_FORCE_TICKS = 30
 export const SOUND_SHOWN_MS = 1500
 /** With the tactic keys on, both sides start on key 6, 4-4-2 Balanced (index 5, ADR-0029). */
 const START_TACTIC_KEY = 5
+
+/** A goal's replay plays at normal speed, with no keys to show. */
+const GOAL_REPLAY_MARK: ReplayMark = { speed: 1, viewer: false }
 
 const SOUND_KEYS: readonly SoundKey[] = ['mute', 'quieter', 'louder']
 
@@ -163,11 +172,16 @@ export function createMatchLoop(
      * off (a drill); never with no human side (P3).
      */
     subs?: boolean
+    /**
+     * After each goal, its replay (#30): the match stands still while the seconds before it
+     * play again, and Space, Enter or Esc skips it. True unless the host turns it off (a drill).
+     */
+    goalReplays?: boolean
   } = {},
 ): MatchLoop {
   const state = options.from ?? createMatch(sheet)
   const camera = newCamera(state.ball.x, state.ball.y)
-  const previous = { x: new Float64Array(BODIES), y: new Float64Array(BODIES) }
+  const previous = newBodies()
   let carryMs = 0
   let lastMs = 0
   let direction: BinaryAngle | null = null
@@ -209,15 +223,13 @@ export function createMatchLoop(
   /** Until when the volume meter shows; −∞ until a sound key is pressed. */
   let soundShownUntilMs = -Infinity
   audio.volume(gainOf(soundSettings))
+  const recorder = createRecorder(sheet, state)
+  const replays =
+    options.goalReplays === false
+      ? null
+      : goalReplays(recorder.recording, audio, { crowd: options.sound?.crowd ?? true })
 
-  const remember = () => {
-    state.players.forEach((p, i) => {
-      previous.x[i] = p.x
-      previous.y[i] = p.y
-    })
-    previous.x[BODIES - 1] = state.ball.x
-    previous.y[BODIES - 1] = state.ball.y
-  }
+  const remember = () => rememberBodies(state, previous)
 
   const tick = () => {
     remember()
@@ -227,9 +239,11 @@ export function createMatchLoop(
       queuedCommands.length = 0
     }
     commandsSent += commands.length
+    recorder.beforeStep(state, commands)
     step(state, commands)
     sound.afterTick(state)
     followTarget(camera, state.ball.x, state.ball.y)
+    replays?.afterTick(state)
   }
 
   const humanCommands = (): readonly Command[] => {
@@ -317,6 +331,16 @@ export function createMatchLoop(
     const quitPressed = held.quit && !quitHeld
     pauseHeld = held.pause
     quitHeld = held.quit
+    const replay = replays?.showing ?? null
+    if (replay !== null) {
+      // A goal's replay has the screen: the match stands still, and the keys only skip it.
+      const skip = skipsGoalReplay(pausePressed, quitPressed, held.menuKeys)
+      const alpha = replays!.frame(nowMs - lastMs, skip)
+      lastMs = nowMs
+      carryMs = 0
+      deps.renderer.draw(replayFrame(replay, alpha, sheet, GOAL_REPLAY_MARK, soundShown(nowMs)))
+      return
+    }
     if (subs !== null && !subs.closed) {
       // The subs screen has the keys and the pointer: nothing else happens until it closes.
       for (const key of held.menuKeys) subs = subsAfterKey(subs, key)
@@ -344,7 +368,11 @@ export function createMatchLoop(
     const due = stepsDue(still ? 0 : carryMs, still ? 0 : nowMs - lastMs)
     lastMs = nowMs
     carryMs = due.carryMs
-    for (let i = 0; i < due.steps; i++) tick()
+    for (let i = 0; i < due.steps; i++) {
+      tick()
+      // A goal's replay starts: the match stops on this tick until it is over.
+      if (replays?.showing) break
+    }
     if (!reported && state.clock.phase === 'fullTime') {
       reported = true
       options.onFullTime?.(buildReport(state))
@@ -398,8 +426,12 @@ export function createMatchLoop(
       subs: subs !== null && !subs.closed ? subs : null,
       charge: chargeOf(shootTicks, passTicks, tackling, stealing),
       toss,
-      sound: nowMs < soundShownUntilMs ? soundSettings : null,
+      sound: soundShown(nowMs),
+      replay: null,
     })
+
+  /** The sound settings while the meter shows, after M, − or +; null otherwise. */
+  const soundShown = (nowMs: number) => (nowMs < soundShownUntilMs ? soundSettings : null)
 
   // Drill tactics start both sides on key 5, the human's last so its banner shows.
   if (options.tacticKeys) {
@@ -420,6 +452,7 @@ export function createMatchLoop(
     get commandsSent() {
       return commandsSent
     },
+    recording: recorder.recording,
     start() {
       if (cancel !== null) return
       lastMs = deps.clock.now()
